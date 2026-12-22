@@ -17,7 +17,7 @@ const moduller = {
   "../ortak/proje.js": proje,
   "./kota.js": modul("export const nodeCalistir = null;"),
   "../ortak/tema.js": modul("export const renk = null, OLCU = {};"),
-  "../ortak/parcalar.js": modul("export const dugme = null, anahtar = null, baslik = null, ikon = null, mesaj = null, iskelet = null;"),
+  "../ortak/parcalar.js": modul("export const dugme = null, anahtar = null, baslik = null, ikon = null, mesaj = null, iskelet = null, camPencere = null, camAlan = null, kose = () => 8;"),
   "./nobet.js": modul('export const surenler = ["istek", "suruyor", "aciliyor"];'),
 };
 

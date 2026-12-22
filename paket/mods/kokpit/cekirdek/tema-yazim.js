@@ -1,6 +1,6 @@
 // Temayı düzen dosyasına yazan tek sıra ve henüz okunamayan seçim. Saf: herdr kullanmaz.
 // layout.set büyük düzeni reddettiği için dosya metin olarak yazılır; Herdr canlı yükler.
-import { temaDuzeni, temaImzasi, VARSAYILAN_SECIM } from "./temalar.js";
+import { eskiImza, temaDuzeni, temaImzasi, VARSAYILAN_SECIM } from "./temalar.js";
 
 function gez(dugum, is) {
   if (!dugum) return;
@@ -47,7 +47,9 @@ export function temaYazari({ oku, yaz, secim, acik, paket, sonKayit, kayitYaz })
       const son = sonKayit();
       const kaydet = (yeni) => kayitYaz({ imza: yeni, paket: ozet });
       const yenilendi = ozet !== null && ozet !== son?.paket && paketDuzeni(duzen);
-      if (!elle && imza !== son?.imza && !yenilendi) return;
+      // Önceki sürümün kaydı da "son uygulanan hâl" sayılır.
+      const sonHal = imza === son?.imza || (son?.imza != null && eskiImza(duzen) === son.imza);
+      if (!elle && !sonHal && !yenilendi) return;
       const hedef = temaDuzeni(duzen, secim());
       if (imza === temaImzasi(hedef)) return kaydet(imza);
       ekranlariKoru(hedef, acik());

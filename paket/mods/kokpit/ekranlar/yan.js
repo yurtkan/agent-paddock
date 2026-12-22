@@ -4,9 +4,9 @@ import { agents, checking, notify, panes, run, setAgentOrder } from "herdr";
 import { programAraci } from "../cekirdek/ozet.js";
 import { kotaBasligi, kotaIcerigi, kotaNotu } from "../ortak/kota-gorunum.js";
 import { kotaIzle } from "../ortak/kota-veri.js";
-import { ajanAdi, ajanDurumu, aracKaresi, baslik, durumNoktasi, mesaj } from "../ortak/parcalar.js";
+import { ajanAdi, ajanDurumu, aracKaresi, baslik, durumNoktasi, mesaj, camAcik, camKart, camSatir, kose } from "../ortak/parcalar.js";
 import { etkinEkran, listeDurumu, projeAdi, projeAjanlari, seciliProje, yerelAjanlar, yerelSpaceler } from "../ortak/proje.js";
-import { DURUM_AD, OLCU, renk } from "../ortak/tema.js";
+import { DURUM_AD, renk } from "../ortak/tema.js";
 import { uzakAjanlariSec, uzakTerminalOku } from "./nobet.js";
 
 const SIRA = { blocked: 0, done: 1, working: 2, idle: 3 };
@@ -25,7 +25,7 @@ function ajanSatiri(ajan, proje, hal) {
   const t = renk();
   const ad = ajanAdi(ajan);
   const durum = DURUM_AD[hal] ?? "Açık";
-  return Button.new(`yan-ajan-${ajan.address}`).w_full().flex().flex_none().items_center().h(56).px(8).rounded(OLCU.kose)
+  const satir = Button.new(`yan-ajan-${ajan.address}`).w_full().flex().flex_none().items_center().h(56).px(8).rounded(kose("dugme"))
     .border_1().border_color("#00000000")
     .when(ajan.focused, (el) => el.bg(t.selected))
     .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak)).cursor_pointer()
@@ -38,6 +38,7 @@ function ajanSatiri(ajan, proje, hal) {
       .child(h_flex().items_center().justify_between().gap(8)
         .child(kotaNotu(proje).min_w_0().truncate())
         .child(durumNoktasi(hal, { yazili: true }))));
+  return camSatir(satir, ajan.focused);
 }
 
 export default class Yan {
@@ -75,12 +76,19 @@ export default class Yan {
   render() {
     const t = renk();
     const simdi = Date.now();
-    return v_flex().id("yan-panel").size_full().min_h(0).border_l_1().border_color(t.border)
-      .bg(t.sayfa).overflow_y_scrollbar().px(16).py(20)
-      .child(v_flex().flex_none().gap(8)
-        .child(kotaBasligi("terminal", "Kullanım"))
-        .child(kotaIcerigi(simdi, true)))
-      .child(v_flex().flex_none().gap(12).mt(24).pt(20).border_t_1().border_color(t.border)
-        .child(baslik("Açık ajanlar")).child(v_flex().mx(-8).child(this.ajanlar())));
+    const kullanim = v_flex().flex_none().gap(8)
+      .child(kotaBasligi("terminal", "Kullanım"))
+      .child(kotaIcerigi(simdi, true));
+    const ajanlar = v_flex().flex_none().gap(12)
+      .child(baslik("Açık ajanlar")).child(v_flex().mx(-8).child(this.ajanlar()));
+    const panel = v_flex().id("yan-panel").size_full().min_h(0).overflow_y_scrollbar();
+    // Cam açıkken iki yüzen kart; ayraçların yerini kartlar arası boşluk alır.
+    if (camAcik()) {
+      const kart = (el) => camKart(el.p(12).border_1());
+      return panel.p(8).gap(8).child(kart(kullanim)).child(kart(ajanlar));
+    }
+    return panel.border_l_1().border_color(t.border).bg(t.sayfa).px(16).py(20)
+      .child(kullanim)
+      .child(ajanlar.mt(24).pt(20).border_t_1().border_color(t.border));
   }
 }

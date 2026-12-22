@@ -6,8 +6,8 @@ import { knownAgents, spaces, run, props, closeOverlay, checking } from "herdr";
 import { ajanArgv } from "../cekirdek/ayarlar.js";
 import { programAraci } from "../cekirdek/ozet.js";
 import { ayarDosyasi, ayarOku, onayGerekli, talimatOnayla } from "../ortak/ayarlar.js";
-import { renk, OLCU } from "../ortak/tema.js";
-import { ikon, dugme, talimatKutusu } from "../ortak/parcalar.js";
+import { renk } from "../ortak/tema.js";
+import { ikon, dugme, talimatKutusu, camSatir, camPencere, kose } from "../ortak/parcalar.js";
 import { seciliProje, projeAdi, projeMenuAc } from "../ortak/proje.js";
 
 // Seçili proje; "Tüm projeler"de etkin space. null: açılacak yer yok.
@@ -88,20 +88,20 @@ export default class BaslatMenu {
 
   satir(anahtar, simge, ad, ajan) {
     const t = renk();
-    return Button.new(`baslat-${anahtar}`).track_focus(this.odak.get(anahtar))
-      .flex().flex_none().items_center().justify_start().gap(12).h(32).px(12).rounded(OLCU.kose).cursor_pointer()
+    return camSatir(Button.new(`baslat-${anahtar}`).track_focus(this.odak.get(anahtar))
+      .flex().flex_none().items_center().justify_start().gap(12).h(32).px(12).rounded(kose("dugme")).cursor_pointer()
       .border_1().border_color("#00000000").text_color(t.foreground)
       .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.odak))
       .on_click((_e, cx) => this.baslat(cx, ajan))
       .child(simge)
-      .child(div().flex_1().truncate().child(ad));
+      .child(div().flex_1().truncate().child(ad)));
   }
 
   render() {
     const t = renk();
     const h = hedef();
-    const govde = v_flex().id("baslat-menu").size_full().p(8).gap(4).bg(t.popover).text_size(14)
-      .on_key_down((e, cx) => this.tus(e, cx));
+    const govde = camPencere(v_flex().id("baslat-menu").size_full().p(8).gap(4).bg(t.popover).text_size(14)
+      .on_key_down((e, cx) => this.tus(e, cx)));
     const not = (metin) => div().px(12).py(4).text_size(13).text_color(t.muted).child(metin);
     if (!h) return govde
       .child(not("Açılacak proje yok. Önce bir proje seç."))

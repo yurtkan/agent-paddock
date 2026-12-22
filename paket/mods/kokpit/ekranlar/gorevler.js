@@ -19,7 +19,7 @@ import { bekleyenler } from "../ortak/bildirimler.js";
 import {
   anahtarYol, duzendekiEkran, ekranaGit, etkinEkran, listeDurumu, platform, projeAdi, projeler, seciliProje, yeniProjeAc, yerelSpaceler, yiginda } from "../ortak/proje.js";
 import { ajanBul, bagliAjanDurumu, IZINDE, projeAjani, projeAjanTerminalleri, soruYanitla, yerelTumAjanlar } from "../ortak/yanit.js";
-import { ajanAdi, ajanCipi, aracAdi, aracKaresi, baglanti, baslik, dugme, ikon, iskelet, mesaj, talimatKutusu, Secici } from "../ortak/parcalar.js";
+import { ajanAdi, ajanCipi, aracAdi, aracKaresi, baglanti, baslik, dugme, ikon, iskelet, mesaj, talimatKutusu, Secici, camAcik, camAlan, camKart, camSatir, kose } from "../ortak/parcalar.js";
 import { ARAC_AD, OLCU, renk } from "../ortak/tema.js";
 
 const SUTUNLAR = [["plan", "Plan"], ["yapiliyor", "Yapılıyor"], ["denetim", "Denetim"], ["bekliyor", "Seni bekliyor"], ["bitti", "Bitti"]];
@@ -81,7 +81,7 @@ function gorevMetni(yol, gorev, rol, devam, pano, surdurulen, kaydedilecek, tali
 // Küçük seçim düğmesi: seçili olanı vurgular.
 function secenek(id, metin, secili, tikla, { kapali = false, arac = null } = {}) {
   const t = renk();
-  return Button.new(id).flex().flex_none().items_center().gap(8).min_h(28).px(8).rounded(4)
+  const oge = Button.new(id).flex().flex_none().items_center().gap(8).min_h(28).px(8).rounded(kose("cip"))
     .border_1().border_color(secili ? t.accent : t.border).text_size(13).text_color(t.foreground)
     .when(secili, (el) => el.bg(t.selected))
     .when(!kapali, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.foreground))
@@ -89,6 +89,7 @@ function secenek(id, metin, secili, tikla, { kapali = false, arac = null } = {})
     .when(kapali, (el) => el.disabled(true).opacity(0.45))
     .when(Boolean(arac), (el) => el.child(aracKaresi(arac)))
     .child(div().max_w(280).truncate().child(metin));
+  return camSatir(oge, secili);
 }
 
 const etiket = (metin) => div().text_size(13).text_color(renk().muted).child(metin);
@@ -702,7 +703,7 @@ export default class Gorevler {
     const devam = this.devamDugmeleri(k);
     const hedef = this.tasima?.ajan && this.tasima.aktif && this.tasima.kart === a;
     let ac = Button.new(`kart-ac-${a}`).accessibility_label(`T-${gorev.no}, ${gorev.ad}`)
-      .flex().flex_col().items_start().w_full().rounded(4).cursor_pointer()
+      .flex().flex_col().items_start().w_full().rounded(kose("cip")).cursor_pointer()
       .border_1().border_color("#00000000").focus((s) => s.border_color(t.odak))
       .on_key_down((e, cx) => this.kartTusu(e, cx, k))
       .on_click((_e, cx) => {
@@ -711,8 +712,10 @@ export default class Gorevler {
       });
     const odak = this.odak.get(anahtarOdak(yol, gorev.no, gorev.asama));
     if (odak) ac = ac.track_focus(odak);
-    return v_flex().id(`kart-${a}`).flex_none().p(12).rounded(OLCU.kose).bg(t.raised)
-      .border_1().border_color(secili || hedef ? t.accent : t.border)
+    const zemin = v_flex().id(`kart-${a}`).flex_none().p(12).rounded(kose("alan")).bg(t.raised).border_1().border_color(t.border);
+    // Kart, sütunun camından bir ton açık durur; seçim kenarlığı onun üstüne yazılır.
+    return camKart(zemin, { secili: true })
+      .when(Boolean(secili || hedef), (el) => el.border_color(t.accent))
       .hover((s) => s.border_color(secili || hedef ? t.accent : t.muted))
       .when(hedef, (el) => el.border_dashed())
       .when(this.tasima?.aktif && !this.tasima.ajan && anahtarGorev(this.tasima.yol, this.tasima.no) === a, (el) => el.opacity(0.35))
@@ -761,8 +764,10 @@ export default class Gorevler {
     const s = this.tasima;
     const hedef = s?.aktif && !s.ajan && s.hedef === asama;
     const sira = asama === "bekliyor";
-    return v_flex().id(`sutun-${asama}`).flex_1().flex_basis(0).min_w(160).py(12).px(8).rounded(12).bg(t.surface)
-      .border_1().border_color(hedef ? t.accent : sira ? t.sutunSira : "#00000000")
+    const zemin = v_flex().id(`sutun-${asama}`).flex_1().flex_basis(0).min_w(160).py(12).px(8).rounded(12).bg(t.surface)
+      .border_1().border_color("#00000000");
+    return camKart(zemin)
+      .when(Boolean(hedef || sira), (el) => el.border_color(hedef ? t.accent : t.sutunSira))
       .when(hedef, (el) => el.border_dashed())
       .on_window_mouse_move((e, cx) => {
         const d = this.tasima;
@@ -831,7 +836,7 @@ export default class Gorevler {
       .child(div().w(80).flex_none().py(8).text_color(t.muted).child(ad))
       .child(div().flex_1().min_w_0().child(icerik));
     const altBaslik = (metin) => div().font_medium().child(metin);
-    return v_flex().id("gorev-ayrinti").flex_none().p(16).rounded(12).bg(t.raised).border_1().border_color(t.border)
+    return camKart(v_flex().id("gorev-ayrinti").flex_none().p(16).rounded(12).bg(t.raised).border_1().border_color(t.border))
       .child(baslik(gorev.ad))
       .child(v_flex().gap(8).py(16).text_size(13)
         .child(satir("Aşama", this.secici("asama", "Aşama", SUTUNLAR, gorev.asama, (asama, cx) => this.tasi(cx, k, asama), { kapali: mesgul })))
@@ -842,7 +847,7 @@ export default class Gorevler {
         .when(!yazan && gorev.asama !== "bitti" && ajanlar.length > 0, (el) => el.child(satir("Ajan",
           this.secici("ajan-bagla", "Ajan", ajanlar.map((x) => [x.address, secimAdi(x)]), null,
             (adres, cx) => this.ajanBagla(cx, k, ajanlar.find((x) => x.address === adres)), { kapali: mesgul, bos: "Ajan bağla" })))))
-      .when(Boolean(gorev.soru), (el) => el.child(v_flex().gap(8).p(12).mb(16).rounded(OLCU.kose).bg(t.blockbg)
+      .when(Boolean(gorev.soru), (el) => el.child(v_flex().gap(8).p(12).mb(16).rounded(kose("alan")).bg(t.blockbg)
         .child(etiket(soruAdresi ? `${ajanAdi(soruAdresi)} soruyor` : "Ajan bağlı değil"))
         .child(div().font_medium().child(gorev.soru.metin))
         .child(sira().children(gorev.soru.secenekler.map((s, i) => dugme(`yanit-${i}`, div().min_w_0().child(s),
@@ -860,7 +865,7 @@ export default class Gorevler {
       .child(altBaslik("Kabul ölçütü"))
       .child(v_flex().pt(8).pb(16).text_size(13)
         .children(gorev.olcut.map((o, i) => Button.new(`olcut-${i}`)
-          .flex().flex_none().items_start().gap(8).py(4).rounded(4).cursor_pointer()
+          .flex().flex_none().items_start().gap(8).py(4).rounded(kose("cip")).cursor_pointer()
           .border_1().border_color("#00000000").text_color(t.foreground)
           .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
           .accessibility_label(`${o.ad}, ${o.tamam ? "tamam" : "tamam değil"}`)
@@ -905,7 +910,7 @@ export default class Gorevler {
 
   alan(girdi) {
     const t = renk();
-    return h_flex().min_h(36).px(12).py(4).items_center().rounded(OLCU.kose).border_1().border_color(t.border).bg(t.raised)
+    return camAlan(h_flex().min_h(36).px(12).py(4).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.raised))
       .child(girdi.flex_1().text_color(t.foreground));
   }
 
@@ -917,7 +922,7 @@ export default class Gorevler {
     const secim = (alanAdi, sec) => sira().children(ARACLAR.map((x) =>
       secenek(`form-${alanAdi}-${x}`, ARAC_AD[x], form[alanAdi] === x, (cx) => { sec(x); cx.notify(); }, { arac: x })));
     const kapali = this.mesgul.has("form") || form.yukleniyor || Boolean(form.ayarHata);
-    return v_flex().id("gorev-form").flex_none().gap(8).pb(16)
+    const govde = v_flex().id("gorev-form").flex_none().gap(8).pb(16)
       .child(h_flex().items_start().flex_wrap().gap(8)
         // Dar alanda ad kendi satırına yayılır.
         .child(this.alan(Input.new(this.ad)).flex_1().min_w(240))
@@ -931,8 +936,8 @@ export default class Gorevler {
       .when(form.yukleniyor, (el) => el.child(etiket("Proje ayarları okunuyor…")))
       .when(Boolean(form.ayarHata), (el) => el.child(mesaj("Proje ayarları okunamadı", form.ayarHata, { hata: true })))
       .when(Boolean(form.hata), (el) => el.child(mesaj("Görev eklenemedi", form.hata, { hata: true })))
-      .when(this.ayrintiAcik && !form.yukleniyor && !form.ayarHata, (el) => el.child(v_flex().gap(8).p(16).rounded(12)
-        .bg(t.surface).border_1().border_color(t.border)
+      .when(this.ayrintiAcik && !form.yukleniyor && !form.ayarHata, (el) => el.child(camKart(v_flex().gap(8).p(16).rounded(12)
+        .bg(t.surface).border_1().border_color(t.border))
         .child(etiket("Yazan"))
         .child(secim("yazan", (x) => {
           form.yazan = x;
@@ -949,6 +954,8 @@ export default class Gorevler {
           })))))
         .child(etiket("Ölçütler"))
         .child(this.alan(Textarea.new(this.olcutler).h(96)))));
+    // Cam açıkken form duvar kâğıdının üstünde durmasın.
+    return camAcik() ? camKart(govde.p(12).mb(12)) : govde;
   }
 
   // Bir göreve bağlı olmayan, başka ajan da yönetmeyen ajanlar.
@@ -962,8 +969,9 @@ export default class Gorevler {
     const yoneten = new Set(tumu.map((a) => a.parent));
     const liste = tumu.filter((a) => spaceler.has(a.space) && programAraci(a.program) && !bagli.has(a.address) && !yoneten.has(a.address));
     if (!liste.length) return null;
-    return h_flex().id("serbest").flex_none().flex_wrap().items_center().gap(12).px(12).py(8).mb(12).rounded(OLCU.kose)
-      .border_1().border_dashed().border_color(t.muted).text_size(13)
+    const serit = h_flex().id("serbest").flex_none().flex_wrap().items_center().gap(12).px(12).py(8).mb(12).rounded(kose("alan"))
+      .border_1().border_color(t.muted).text_size(13);
+    return camKart(serit).border_dashed().border_color(t.muted)
       .child("Göreve bağlı değil")
       .children(liste.map((ajan) => ajanCipi(`serbest-${ajan.address}`, {
         arac: programAraci(ajan.program), ad: ajanAdi(ajan, this.dizin.terminaller), durum: this.soranlar.has(ajan.address) ? "blocked" : ajan.status,

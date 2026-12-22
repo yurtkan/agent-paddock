@@ -1,5 +1,6 @@
 // Sekme ve bölme kapatmanın tek kuralı.
-import { spaces, panes, terminals, run, openOverlay } from "herdr";
+import { spaces, panes, terminals, run, openOverlay, shared } from "herdr";
+import { secimCoz } from "../cekirdek/temalar.js";
 import { govdeSec, yardimcilar } from "./proje.js";
 
 /** Onaysız kapatır. Sekmenin son bölmesi sekmeyle birlikte kapanır (Herdr sormasın). */
@@ -28,5 +29,6 @@ export function kapatIste(hedef) {
   const metin = ajan
     ? `${ajan.program?.key ?? "Ajan"} çalışıyor. Kapatırsan işi yarıda kalır. ${ek}`.trim()
     : `${ek} Kapatırsan işleri yarıda kalır.`;
-  openOverlay({ mod: "kokpit", kind: "dialog", modal: true, width: 400, height: 180, props: { parca: "onay", ...hedef, metin } });
+  openOverlay({ mod: "kokpit", kind: "dialog", modal: true, width: 400, height: 180,
+    ...(secimCoz(shared("kokpit.tema")).cam && { frame: "none" }), props: { parca: "onay", ...hedef, metin } });
 }

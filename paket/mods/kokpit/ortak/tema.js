@@ -3,8 +3,12 @@
 import { shared, theme } from "herdr";
 import { palet } from "../cekirdek/temalar.js";
 
-/** Tema penceresinin seçimi: { tema, vurgu, zemin }. */
+/** Tema penceresinin seçimi: { tema, vurgu, zemin, cam, saydamlik }. */
 export const TEMA = "kokpit.tema";
+/** Seçili görsel dosyası bulunamayınca yazılan söz. */
+export const TEMA_GORSEL_HATA = "kokpit.temaGorselHata";
+/** Kaydırıcı sürüklenirken gösterilen, henüz seçime yazılmamış saydamlık. */
+export const TEMA_ONIZLEME = "kokpit.saydamlikOnizleme";
 
 export function renk() {
   const p = palet(shared(TEMA));

@@ -14,7 +14,7 @@ const moduller = {
   "gpui-kit": modul("export const div = null;"),
   "gpui-base": modul("export const Button = null, h_flex = null, ScrollHandle = null;"),
   "../ortak/tema.js": modul("export const renk = null, OLCU = {};"),
-  "../ortak/parcalar.js": modul("export const ajanAdi = null, aracKaresi = null, ikon = null;"),
+  "../ortak/parcalar.js": modul("export const ajanAdi = null, aracKaresi = null, ikon = null, camAcik = () => false, camAlan = (el) => el, camKart = (el) => el, camSatir = (el) => el, kose = () => 8;"),
   "../ortak/kapat.js": modul("export const kapatIste = null;"),
   "./bolme.js": modul("export const bolmeDugmeleri = null;"),
 };

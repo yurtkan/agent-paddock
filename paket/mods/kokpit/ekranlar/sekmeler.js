@@ -3,8 +3,8 @@
 import { div } from "gpui-kit";
 import { h_flex, Button, ScrollHandle } from "gpui-base";
 import { panes, run } from "herdr";
-import { renk, OLCU } from "../ortak/tema.js";
-import { ajanAdi, aracKaresi, ikon } from "../ortak/parcalar.js";
+import { renk } from "../ortak/tema.js";
+import { ajanAdi, aracKaresi, ikon, camAcik, camKart, camSatir, kose } from "../ortak/parcalar.js";
 import { anahtarYol, seciliProje, yerelSpaceler, ajanMenusuAc } from "../ortak/proje.js";
 import { kapatIste } from "../ortak/kapat.js";
 import { bolmeDugmeleri } from "./bolme.js";
@@ -17,7 +17,7 @@ export default class Sekmeler {
   dugme(id, ad, tikla) {
     const t = renk();
     return Button.new(id).accessibility_label(ad)
-      .flex().flex_none().items_center().justify_center().size(28).rounded(OLCU.kose).cursor_pointer()
+      .flex().flex_none().items_center().justify_center().size(28).rounded(kose("dugme")).cursor_pointer()
       .border_1().border_color("#00000000").text_color(t.muted)
       .hover((s) => s.bg(t.hover).text_color(t.foreground)).focus((s) => s.border_color(t.odak))
       .on_click(tikla);
@@ -40,8 +40,10 @@ export default class Sekmeler {
       ? ajanAdi({ address: ic.terminal, pane_name: ic.name, title: ic.title, program: ic.program })
       : s.named ? s.name : ic?.name || ic?.program?.name || s.name;
     const kapatGorunur = s.active || this.ustundeki === s.id;
-    return h_flex().id(`sekme-satir-${s.id}`).relative().flex_none().items_center().h(36).rounded(OLCU.kose)
-      .when(s.active, (el) => el.bg(t.selected)).hover((h) => h.bg(s.active ? t.selected : t.hover))
+    const satir = h_flex().id(`sekme-satir-${s.id}`).relative().flex_none().items_center().h(36).rounded(kose("dugme"))
+      .when(s.active, (el) => el.bg(t.selected));
+    // Etkin sekme tam haptır.
+    return camSatir(satir, s.active).rounded(kose("dugme")).hover((h) => h.bg(s.active ? t.selected : t.hover))
       .on_hover((ustunde, cx) => {
         const id = ustunde ? s.id : this.ustundeki === s.id ? null : this.ustundeki;
         if (id === this.ustundeki) return;
@@ -49,7 +51,7 @@ export default class Sekmeler {
         cx.notify();
       })
       .child(Button.new(`sekme-${s.id}`)
-        .flex().flex_none().items_center().gap(8).h(36).pl(s.active ? 11 : kapatGorunur ? 6 : 11).pr(s.active ? 18 : kapatGorunur ? 16 : 11).rounded(OLCU.kose).cursor_pointer()
+        .flex().flex_none().items_center().gap(8).h(36).pl(s.active ? 11 : kapatGorunur ? 6 : 11).pr(s.active ? 18 : kapatGorunur ? 16 : 11).rounded(kose("dugme")).cursor_pointer()
         .border_1().border_color("#00000000").text_size(14)
         .text_color(s.active ? t.foreground : t.muted)
         .when(s.active, (el) => el.font_medium()).selected(s.active)
@@ -61,7 +63,7 @@ export default class Sekmeler {
       // Görünmezken fare hedefi de olmaz.
       .when(kapatGorunur, (el) => el.child(this.dugme(`sekme-kapat-${s.id}`, `${ad} sekmesini kapat`, () => kapatIste({ sekme: s.id }))
         // Sağ iç boşlukta durur. Üzerine gelinen sekmede ad 5 px sola kayar; sekme genişlemez.
-        .absolute().right(0).top(8).w(12).h(20).rounded(4).text_size(10)
+        .absolute().right(0).top(8).w(12).h(20).rounded(kose("cip")).text_size(10)
         .focus((h) => h.text_color(t.foreground).border_color(t.odak))
         .child("✕")));
   }
@@ -100,8 +102,9 @@ export default class Sekmeler {
     const uzakBos = uzak?.durum === "loading" ? "Uzak makineye bağlanılıyor…"
       : uzak?.durum === "unavailable" ? `${uzak.makine} bağlantısı yok.`
         : uzak && !ogeler.length ? "Bu makinede açık terminal yok." : null;
-    return h_flex().size_full().min_w_0().items_center().px(12)
-      .bg(t.zemin).border_b_1().border_color(t.border)
+    const serit = h_flex().size_full().min_w_0().items_center().px(12)
+      .bg(t.zemin).border_b_1().border_color(t.border);
+    const dolu = camKart(serit)
       .child(div().w(0).flex_grow_1().min_w_0().h_full().overflow_hidden()
         .child(h_flex().id("sekme-serit").size_full().items_center().gap(4)
           .overflow_x_scrollbar().track_scroll(this.kaydir)
@@ -113,5 +116,7 @@ export default class Sekmeler {
           .children(ogeler)
           .when(Boolean(uzakBos), (el) => el.child(div().truncate().text_size(13).text_color(t.muted).child(uzakBos)))))
       .child(denetimler);
+    // Cam açıkken şerit yüzen kapsüldür; terminalin kendisi dolu kalır.
+    return camAcik() ? div().size_full().py(4).child(dolu) : dolu;
   }
 }

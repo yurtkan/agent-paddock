@@ -3,7 +3,7 @@ import { v_flex, h_flex, Input, InputState, Textarea, TextareaState } from "gpui
 import { checking, closeOverlay } from "herdr";
 import { ARACLAR, VARSAYILAN, ayarlariDogrula } from "../cekirdek/ayarlar.js";
 import { ayarOku, ayarYaz } from "../ortak/ayarlar.js";
-import { baslik, dugme, iskelet, mesaj } from "../ortak/parcalar.js";
+import { baslik, dugme, iskelet, mesaj, camAlan, camPencere } from "../ortak/parcalar.js";
 import { projeAdi } from "../ortak/proje.js";
 import { ARAC_AD, renk } from "../ortak/tema.js";
 
@@ -54,8 +54,8 @@ export default class Ayarlar {
 
   render() {
     const t = renk();
-    const alan = (girdi) => div().px(8).py(4).rounded(4).border_1().border_color(t.border).child(girdi.w_full());
-    return v_flex().size_full().gap(12).p(16).bg(t.popover).text_color(t.foreground)
+    const alan = (girdi) => camAlan(div().px(8).py(4).rounded(4).border_1().border_color(t.border)).child(girdi.w_full());
+    return camPencere(v_flex().size_full().gap(12).p(16).bg(t.popover).text_color(t.foreground))
       .child(baslik(`${projeAdi(this.p.yol)} · Ayarlar`))
       .child(v_flex().id("ayarlar-govde").flex_1().min_h(0).overflow_y_scrollbar().gap(12)
         .when(!this.kayit && !this.hata, (el) => el.child(iskelet()))

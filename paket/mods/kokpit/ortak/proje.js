@@ -129,11 +129,13 @@ export const menuEni = () => (darMi() ? 56 : OLCU.menu);
 export function projeMenuAc() {
   // Satır 48 px; "Tüm projeler", ayraç, "Yeni proje ekle" ve iç boşluklar.
   const yukseklik = Math.min(480, Math.max(1, projeler().length) * 48 + 48 + 17 + 44 + 18);
-  openOverlay({ mod: "kokpit", kind: "popup", at: { x: menuEni() + 8, y: OLCU.ust - 4 }, width: 360, height: yukseklik, props: { parca: "proje-menu" } });
+  openOverlay({ mod: "kokpit", kind: "popup", at: { x: menuEni() + 8, y: OLCU.ust - 4 }, width: 360, height: yukseklik,
+    ...(secimCoz(shared(TEMA)).cam && { frame: "none" }), props: { parca: "proje-menu" } });
 }
 
 export const ajanMenusuAc = () =>
-  openOverlay({ mod: "kokpit", kind: "popup", width: 260, height: 320, props: { parca: "baslat-menu" } });
+  openOverlay({ mod: "kokpit", kind: "popup", width: 260, height: 320,
+    ...(secimCoz(shared(TEMA)).cam && { frame: "none" }), props: { parca: "baslat-menu" } });
 
 export function yerelAjanlar() {
   const yerel = new Set(yerelSpaceler().map((s) => s.id));

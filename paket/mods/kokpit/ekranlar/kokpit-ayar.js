@@ -1,48 +1,69 @@
-// Kokpit ayarları. Her değişiklik anında kaydedilir.
+// Kokpit ayarları: solda sekmeler, sağda gövde. Her değişiklik anında kaydedilir.
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Button } from "gpui-base";
-import { closeOverlay } from "herdr";
-import { ayarAc, kokpitAyar, kokpitAyarYaz } from "../ortak/ayarlar.js";
-import { anahtar, baslik, dugme } from "../ortak/parcalar.js";
-import { projeler } from "../ortak/proje.js";
+import { checking, closeOverlay } from "herdr";
+import { baslik, camPencere, dugme, camSatir, kose } from "../ortak/parcalar.js";
 import { renk } from "../ortak/tema.js";
+import { BildirimSekmesi, GenelSekme, OfisSekmesi } from "./ayar/basit.js";
+import { KullanimSekmesi } from "./ayar/kullanim.js";
+import { ProjelerSekmesi } from "./ayar/projeler.js";
+import { TemaAyari } from "./tema-ayari.js";
+
+// Yeni modül buraya bir satırla eklenir. gorunum: constructor(cx, props) + ciz(cx).
+const SEKMELER = [
+  { kimlik: "genel", ad: "Genel", gorunum: GenelSekme },
+  { kimlik: "gorunum", ad: "Görünüm", gorunum: TemaAyari },
+  { kimlik: "kullanim", ad: "Kullanım", gorunum: KullanimSekmesi },
+  { kimlik: "bildirimler", ad: "Bildirimler", gorunum: BildirimSekmesi },
+  { kimlik: "ofis", ad: "Ofis", gorunum: OfisSekmesi },
+  { kimlik: "projeler", ad: "Projeler", gorunum: ProjelerSekmesi },
+];
 
 export default class KokpitAyar {
-  constructor(_view, props) { this.p = props; }
+  constructor(_view, props) {
+    this.p = props;
+    this.secili = 0;
+    this.gorunumler = new Map();
+  }
 
-  render() {
+  init(cx) {
+    this.odak = SEKMELER.map(() => cx.focus_handle());
+    for (const s of SEKMELER) this.gorunumler.set(s.kimlik, new s.gorunum(cx, this.p));
+    if (!checking()) cx.timer.after(0, () => this.odak[this.secili].focus());
+  }
+
+  sec(i, cx) {
+    this.secili = i;
+    cx.notify();
+  }
+
+  tus(e, cx) {
+    const yon = e.key === "down" ? 1 : e.key === "up" ? -1 : 0;
+    if (!yon) return;
+    cx.stop_propagation();
+    this.sec((this.secili + yon + SEKMELER.length) % SEKMELER.length, cx);
+    this.odak[this.secili].focus();
+  }
+
+  render(cx) {
     const t = renk();
-    const ayar = kokpitAyar();
-    const secim = (id, ad, secenekler, secili, yaz) => v_flex().flex_none().gap(4)
-      .child(div().text_size(13).text_color(t.muted).child(ad))
-      .child(anahtar(id, secenekler, secili, (deger, cx) => {
-        yaz(deger);
-        cx.notify();
-      }));
-    const liste = projeler();
-    return v_flex().size_full().gap(12).p(16).bg(t.popover).text_color(t.foreground).text_size(14).line_height("20px")
+    const sekme = SEKMELER[this.secili];
+    return camPencere(v_flex().size_full().gap(12).p(16).bg(t.popover).text_color(t.foreground).text_size(14).line_height("20px")
       .child(baslik("Kokpit ayarları"))
-      .child(v_flex().id("kokpit-ayar-govde").flex_1().min_h(0).overflow_y_scrollbar().gap(12)
-        .child(secim("ayar-acilis", "Açılışta", [["son", "Son ekran"], ["genel", "Genel bakış"]], ayar.acilis,
-          (acilis) => kokpitAyarYaz({ acilis })))
-        .child(secim("ayar-bildirim", "Bildirim kartları", [["goster", "Göster"], ["gizle", "Gösterme"]], ayar.bildirim ? "goster" : "gizle",
-          (deger) => kokpitAyarYaz({ bildirim: deger === "goster" })))
-        .child(secim("ayar-hareket", "Ofis hareketleri", [["acik", "Açık"], ["kapali", "Kapalı"]], ayar.ofisHareket ? "acik" : "kapali",
-          (deger) => kokpitAyarYaz({ ofisHareket: deger === "acik" })))
-        .child(v_flex().flex_none().gap(4)
-          .child(div().text_size(13).text_color(t.muted).child("Projeler"))
-          .children(liste.map((p, i) => Button.new(`ayar-proje-${i}`).accessibility_label(`${p.ad} proje ayarları`)
-            .flex().flex_none().items_center().gap(12).h(36).px(8).rounded(8).cursor_pointer()
+      .child(h_flex().flex_1().min_h(0).items_start().gap(16)
+        .child(v_flex().w(128).flex_none().h_full().gap(4)
+          .on_key_down((e, cx) => this.tus(e, cx))
+          .children(SEKMELER.map((s, i) => camSatir(Button.new(`ayar-sekme-${s.kimlik}`).track_focus(this.odak[i])
+            .accessibility_label(i === this.secili ? `${s.ad}, seçili` : s.ad).selected(i === this.secili)
+            .flex().flex_none().items_center().justify_start().w_full().h(32).px(8).rounded(kose("dugme")).cursor_pointer()
             .border_1().border_color("#00000000")
-            .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
-            // Proje penceresi bunun üstünde kalmasın diye önce bu kapanır.
-            .on_click(() => {
-              closeOverlay(this.p.overlay);
-              ayarAc(p.yol);
-            })
-            .child(div().flex_1().min_w_0().truncate().child(p.ad))
-            .child(div().text_size(13).text_color(t.muted).child("Proje ayarları"))))
-          .when(!liste.length, (el) => el.child(div().text_size(13).text_color(t.muted).child("Henüz proje yok.")))))
-      .child(h_flex().flex_none().child(dugme("kokpit-ayar-kapat", "Kapat", () => closeOverlay(this.p.overlay))));
+            .when(i === this.secili, (el) => el.bg(t.selected)), i === this.secili)
+            .hover((s2) => s2.bg(i === this.secili ? t.selected : t.hover)).focus((s2) => s2.border_color(t.odak))
+            .on_click((_e, cx) => this.sec(i, cx))
+            .child(s.ad))))
+        // Kimlik sekmeye bağlı: her sekme kendi kaydırma yerini tutar.
+        .child(v_flex().id(`kokpit-ayar-govde-${sekme.kimlik}`).flex_1().min_w_0().h_full().overflow_y_scrollbar().gap(12)
+          .child(this.gorunumler.get(sekme.kimlik).ciz(cx))))
+      .child(h_flex().flex_none().child(dugme("kokpit-ayar-kapat", "Kapat", () => closeOverlay(this.p.overlay)))));
   }
 }

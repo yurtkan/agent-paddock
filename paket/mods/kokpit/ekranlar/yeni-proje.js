@@ -4,8 +4,8 @@ import { randomUUID } from "crypto";
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Button, InputState, Input } from "gpui-base";
 import { exec, home, notify, pickFolder, closeOverlay, readTextFile, shared, setShared, checking, writeTextFile } from "herdr";
-import { renk, OLCU } from "../ortak/tema.js";
-import { dugme, anahtar, baslik, ikon, mesaj, iskelet } from "../ortak/parcalar.js";
+import { renk } from "../ortak/tema.js";
+import { dugme, anahtar, baslik, ikon, mesaj, iskelet, camPencere, camAlan, kose } from "../ortak/parcalar.js";
 import { klasorAdi, platform, anahtarYol, yeniKimlik } from "../ortak/proje.js";
 import { mutlakMi } from "../cekirdek/yol.js";
 import { bosPano, yaz } from "../cekirdek/pano.js";
@@ -185,7 +185,7 @@ export default class YeniProje {
     const t = renk();
     return v_flex().gap(4)
       .child(div().text_size(13).text_color(t.muted).child(etiket))
-      .child(h_flex().h(40).px(12).items_center().rounded(OLCU.kose).border_1().border_color(t.border).bg(t.sayfa)
+      .child(camAlan(h_flex().h(40).px(12).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.sayfa))
         .child(Input.new(durum).flex_1().disabled(this.mesgul).text_color(t.foreground)));
   }
 
@@ -200,7 +200,7 @@ export default class YeniProje {
         .child(this.alan("Klasör yolu", this.yol).flex_1().min_w_0())
         .child(dugme("yeni-sec", "Klasör seç", (cx) => this.sec(cx), { kapali: this.mesgul }).h(40)))
       .child(this.alan("Proje adı", this.ad))
-      .child(Button.new("yeni-pano").flex().flex_none().items_center().justify_start().w_full().gap(8).h(28).rounded(4).cursor_pointer()
+      .child(Button.new("yeni-pano").flex().flex_none().items_center().justify_start().w_full().gap(8).h(28).rounded(kose("cip")).cursor_pointer()
         .border_1().border_color("#00000000").focus((s) => s.border_color(t.odak))
         .accessibility_label(`Pano dosyası oluştur, ${this.pano ? "seçili" : "seçili değil"}`)
         .disabled(this.mesgul)
@@ -220,7 +220,7 @@ export default class YeniProje {
       github: ["İndir ve aç", (cx) => this.indir(cx)],
       bos: ["Oluştur ve aç", (cx) => this.olustur(cx)],
     }[this.kaynak];
-    const kutu = v_flex().id("yeni-proje").max_h_full().min_h(0).p(20).gap(16).rounded(12)
+    const kutu = camPencere(v_flex().id("yeni-proje").max_h_full().min_h(0).p(20).gap(16).rounded(12)
       .border_1().border_color(t.border).bg(t.popover).text_size(14).text_color(t.foreground)
       .child(baslik("Yeni proje ekle"))
       .child(anahtar("kaynak", KAYNAKLAR, this.kaynak, (k, cx) => {
@@ -235,7 +235,7 @@ export default class YeniProje {
         .when(Boolean(hata), (el) => el.child(mesaj("Proje eklenemedi", hata, { hata: true }))))
       .child(h_flex().flex_none().gap(8)
         .child(dugme("yeni-tamam", this.mesgul ? "Bekle…" : etiket, eylem, { birincil: true, kapali: this.mesgul }))
-        .child(dugme("yeni-vazgec", "Vazgeç", () => this.kapat())));
+        .child(dugme("yeni-vazgec", "Vazgeç", () => this.kapat()))));
     // Pencere dikeyde ortalandığı için boyu %76: kutu üstten %12'de durur.
     return v_flex().size_full().child(kutu);
   }

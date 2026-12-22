@@ -1,9 +1,10 @@
+import { exists } from "fs/promises";
 import { div } from "gpui-kit";
 import { v_flex, Button } from "gpui-base";
-import { checking, settings, shared, window } from "herdr";
-import { renk, OLCU, TEMA } from "../ortak/tema.js";
-import { ikon, suruklemesiz } from "../ortak/parcalar.js";
-import { EKRANLAR, etkinEkran, ekranaGit, listeDurumu, projeler, seciliProje, temaUygula, darMi, TEMA_ISTEK } from "../ortak/proje.js";
+import { appHome, checking, notify, setShared, settings, shared, window } from "herdr";
+import { renk, OLCU, TEMA, TEMA_GORSEL_HATA } from "../ortak/tema.js";
+import { camAcik, camSatir, camYuzey, ikon, kose, suruklemesiz } from "../ortak/parcalar.js";
+import { EKRANLAR, etkinEkran, ekranaGit, listeDurumu, projeler, seciliProje, temaUygula, temaSec, temaSecimi, darMi, TEMA_ISTEK } from "../ortak/proje.js";
 import { etkinMakine, makineAdi, makineSimgesi, MAKINE_DUGME_BOYU, MENU_ALT, MENU_ALT_PAYI } from "../ortak/ayarlar.js";
 import { secimGecerli } from "../cekirdek/temalar.js";
 import { PanoErisim } from "../ortak/pano.js";
@@ -20,7 +21,10 @@ export default class Menu {
     if (checking()) return;
     // Tema dosyaya buradan yazılır. Açılışta: kurulum düzeni yenilediyse seçili tema geri uygulanır.
     this.temaIstek = shared(TEMA_ISTEK);
-    const temaYaz = (cx) => cx.spawn(async () => { await temaUygula(); });
+    const temaYaz = (cx) => cx.spawn(async () => {
+      await this.gorselDenetle();
+      await temaUygula();
+    });
     cx.timer.after(0, (cx) => { if (secimGecerli(shared(TEMA))) temaYaz(cx); });
     cx.timer.every(250, (cx) => {
       if (shared(TEMA_ISTEK) === this.temaIstek) return;
@@ -29,6 +33,16 @@ export default class Menu {
     });
     cx.timer.after(0, (cx) => this.erisim.esitle(cx));
     cx.timer.every(500, (cx) => this.erisim.esitle(cx));
+  }
+
+  // Seçili görsel silinmişse Manzara'ya döner ve söyler.
+  async gorselDenetle() {
+    const { zemin, gorsel } = temaSecimi();
+    if (zemin !== "gorsel" || !gorsel || await exists(`${appHome()}/${gorsel}`)) return;
+    const soz = "Seçili görsel bulunamadı, Manzara'ya dönüldü.";
+    setShared(TEMA_GORSEL_HATA, soz);
+    notify({ title: "Arka plan değişti", body: soz, level: "warning" });
+    temaSec({ zemin: "manzara" });
   }
 
   close() { this.erisim.kapat(); }
@@ -71,12 +85,12 @@ export default class Menu {
     const satirlar = MENU_ALT.map(([kimlik, ad, simge, ac], i) => {
       const makineDugmesi = kimlik === "makineler";
       const yazi = makineDugmesi ? makineAdi(makine) : ad;
-      return suruklemesiz(Button.new(`menu-${kimlik}`))
+      return camSatir(suruklemesiz(Button.new(`menu-${kimlik}`))
         .track_focus(this.odakAlt[i])
         .tab_index(EKRANLAR.length + i + 1)
         .accessibility_label(makineDugmesi ? `Makineler, ${yazi}` : ad)
         .when(dar, (el) => el.tooltip(yazi).justify_center())
-        .flex().flex_none().items_center().gap(8).h(MAKINE_DUGME_BOYU).px(dar ? 0 : 8).rounded(OLCU.kose).cursor_pointer()
+        .flex().flex_none().items_center().gap(8).h(MAKINE_DUGME_BOYU).px(dar ? 0 : 8).rounded(kose("satir")).cursor_pointer()
         .border_1().border_color(makineDugmesi ? t.border : "#00000000")
         .when(makineDugmesi, (el) => el.bg(t.surface))
         .text_size(13).text_color(t.muted)
@@ -85,7 +99,7 @@ export default class Menu {
         .on_click((_e, cx) => ac(cx))
         .child(ikon(makineDugmesi ? makineSimgesi(makine) : simge, 16).text_color(t.muted))
         .when(!dar, (el) => el.child(div().flex_1().min_w_0().truncate().child(yazi)))
-        .when(!dar && makineDugmesi, (el) => el.child(ikon("up", 14)));
+        .when(!dar && makineDugmesi, (el) => el.child(ikon("up", 14))));
     });
     return v_flex().id("menu-alt").min_h(MAKINE_DUGME_BOYU).gap(4)
       .on_key_down((e, cx) => this.altTus(e, cx))
@@ -105,10 +119,15 @@ export default class Menu {
     const dar = darMi();
     // Üst boşluk dışında: beş ekran, ayraçlı alt grup ve aralar 413 px tutar.
     const sigar = globalThis.window.viewport_size().height / (settings().zoom ?? 1) >= ust + 413;
-    return v_flex().id("menu").size_full().pt(ust).px(dar ? 8 : 12).pb(MENU_ALT_PAYI).gap(4).text_size(14).line_height("20px")
+    const cam = camAcik();
+    // Panel kenardan 8 px içeride (dar menüde 4); satırlar yatayda en çok 4 px içeri kayar.
+    const pay = dar ? 4 : 8;
+    return v_flex().id("menu").size_full().pt(ust).px(dar ? 8 : cam ? 16 : 12).pb(MENU_ALT_PAYI).gap(4).text_size(14).line_height("20px")
       .on_key_down((e, cx) => this.tus(e, cx))
+      // İlk çocuk: satırların arkasında kalır, yerleşime katılmaz.
+      .when(cam, (el) => el.child(camYuzey(div().absolute().top(pay).bottom(pay).left(pay).right(pay), 20)))
       .children(EKRANLAR.map(([kimlik, ad, simge], i) =>
-        suruklemesiz(Button.new(`menu-${kimlik}`))
+        camSatir(suruklemesiz(Button.new(`menu-${kimlik}`))
           .track_focus(this.odak[i])
           .tab_index(i + 1)
           .accessibility_label(kimlik === "genel" && bekleyen ? `${ad}, ${bekleyen} bekleyen` : ad)
@@ -123,7 +142,7 @@ export default class Menu {
           .when(!dar, (el) => el.child(div().flex_1().child(ad)))
           .when(kimlik === "genel" && bekleyen > 0, (el) => el.child(
             div().when(dar, (b) => b.absolute().top(0).right(0)).min_w(20).h(20).px(4).flex().items_center().justify_center().rounded(8)
-              .bg(t.blocked).text_color(t.rozet).text_size(12).font_semibold().child(String(bekleyen))))))
+              .bg(t.blocked).text_color(t.rozet).text_size(12).font_semibold().child(String(bekleyen)))), kimlik === etkin)))
       // Yer varken grup dibe yaslı durur; yalnız alçak pencerede kayar.
       .child(div().flex_1().min_h(8))
       .child(this.altGrup(sigar));

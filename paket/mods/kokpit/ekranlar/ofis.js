@@ -12,7 +12,7 @@ import { PanoErisim } from "../ortak/pano.js";
 import {
   ekranaGit, etkinEkran, listeDurumu, projeler, projeSec, seciliProje, yeniProjeAc,
 } from "../ortak/proje.js";
-import { ajanAdi, aracKaresi, baglanti, baslik, dugme, durumNoktasi, iskelet, mesaj } from "../ortak/parcalar.js";
+import { ajanAdi, aracKaresi, baglanti, baslik, dugme, durumNoktasi, iskelet, mesaj, camAcik, camAlan, camKart, camSatir, kose } from "../ortak/parcalar.js";
 import { ARAC_AD, DURUM_AD, OLCU, renk } from "../ortak/tema.js";
 import { soruYanitla, yerelTumAjanlar } from "../ortak/yanit.js";
 
@@ -291,7 +291,7 @@ export default class Ofis {
         .child("Açık ajan yok. Boş masaya tıklayıp görev ekleyebilirsin.")))
       .children(gosterilen.map(([durum, ad]) => {
         const basili = this.suzgec === durum;
-        return Button.new(`ofis-suz-${durum}`).flex().items_center().gap(8).h(28).px(12).rounded(OLCU.kose)
+        const sayac = Button.new(`ofis-suz-${durum}`).flex().items_center().gap(8).h(28).px(12).rounded(kose("dugme"))
           .border_1().border_color("#00000000").bg(t.surface).cursor_pointer().text_size(13)
           .text_color(t[durum] ?? t.muted).font_semibold()
           .when(basili, (el) => el.bg(t.selected))
@@ -304,6 +304,7 @@ export default class Ofis {
           })
           .child(durumNoktasi(durum))
           .child(`${sayilar[durum]} ${ad}`);
+        return camSatir(sayac, basili);
       }));
   }
 
@@ -519,7 +520,7 @@ export default class Ofis {
         dugme(`ofis-yanit-${id}-${i}`, div().min_w_0().child(s), (cx) => this.yanitGonder(cx, kisi, s), { birincil: i === 0, kapali })
           .h_auto().min_h(OLCU.dugme).py(8).max_w_full().accessibility_label(s))))
       .child(h_flex().items_center().gap(8)
-        .child(h_flex().flex_1().min_w_0().min_h(36).px(12).py(4).items_center().rounded(OLCU.kose).border_1().border_color(t.border).bg(t.zemin)
+        .child(camAlan(h_flex().flex_1().min_w_0().min_h(36).px(12).py(4).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.zemin))
           .child(Input.new(this.yanit).flex_1().min_w_0()))
         .child(dugme("ofis-serbest-yanit", "Gönder", (cx) => this.taslagiGonder(cx), { kapali })))
       .when(this.yanitHata.has(id), (el) => el.child(div().text_size(13).text_color(t.blocked).child(this.yanitHata.get(id))));
@@ -531,8 +532,10 @@ export default class Ofis {
     const okunan = this.ekrandaki?.adres === ajan.address ? this.ekrandaki : null;
     const not = (metin) => div().text_size(13).text_color(t.muted).child(metin);
     const kutu = v_flex().id("ofis-panel").flex_none().min_h(0).overflow_y_scrollbar();
-    return (altta ? kutu.w_full().h(Math.min(PANEL_BOY, Math.floor(this.boyut.boy / 2))) : kutu.w(PANEL_EN).h_full())
-      .rounded(12).bg(t.raised).border_1().border_color(t.border)
+    const zemin = (altta ? kutu.w_full().h(Math.min(PANEL_BOY, Math.floor(this.boyut.boy / 2))) : kutu.w(PANEL_EN).h_full())
+      .rounded(12).bg(t.raised).border_1().border_color(t.border);
+    // Alt boşluk: içteki dolu bölümler yuvarlak köşeden taşmasın.
+    return (camAcik() ? camKart(zemin.pb(12)) : zemin)
       .child(v_flex().flex_none().px(16).py(12)
         .child(h_flex().items_center().justify_between().gap(8)
           .child(h_flex().flex_1().min_w_0().items_center().gap(8)

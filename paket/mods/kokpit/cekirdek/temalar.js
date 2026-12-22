@@ -21,8 +21,15 @@ export const VURGULAR = [
   ["#f28b82", "Kırmızı"], ["#eed08a", "Sarı"], ["#a5d98a", "Yeşil"],
 ];
 
-export const ZEMINLER = [["manzara", "Manzara"], ["cam", "Cam"], ["duz", "Düz"]];
-export const VARSAYILAN_SECIM = { tema: "kokpit", vurgu: null, zemin: "manzara" };
+export const ZEMINLER = [["manzara", "Manzara"], ["cam", "Masaüstü"], ["gorsel", "Görsel"], ["duz", "Düz"]];
+export const VARSAYILAN_SECIM = { tema: "kokpit", vurgu: null, zemin: "manzara", cam: true, saydamlik: 70, arkaSaydamlik: 60, gorsel: null };
+export const SAYDAMLIK_EN_COK = 90;
+
+// Kullanıcının görseli uygulama klasörüne kopyalanır; kayıtta yalnız oraya göre yol durur.
+const GORSEL_YOLU = /^backgrounds\/kokpit-[0-9a-f]+\.(png|jpg|jpeg|webp)$/;
+/** Seçilen dosyanın küçük harfli uzantısı; çizilemeyen türse null. */
+export const gorselUzantisi = (yol) => /\.(png|jpg|jpeg|webp)$/i.exec(yol)?.[1].toLowerCase() ?? null;
+const yuzde = (deger, enCok, yoksa) => (Number.isFinite(deger) ? Math.min(enCok, Math.max(0, Math.round(deger))) : yoksa);
 
 export const renkGecerli = (renk) => typeof renk === "string" && /^#[0-9a-f]{6}$/i.test(renk);
 
@@ -31,6 +38,11 @@ export function secimCoz(deger) {
     tema: TEMALAR.some((t) => t.id === deger?.tema) ? deger.tema : VARSAYILAN_SECIM.tema,
     vurgu: renkGecerli(deger?.vurgu) ? deger.vurgu.toLowerCase() : null,
     zemin: ZEMINLER.some(([z]) => z === deger?.zemin) ? deger.zemin : VARSAYILAN_SECIM.zemin,
+    // Eski kayıtta bu iki alan yoktur.
+    cam: deger?.cam !== false,
+    saydamlik: yuzde(deger?.saydamlik, SAYDAMLIK_EN_COK, VARSAYILAN_SECIM.saydamlik),
+    arkaSaydamlik: yuzde(deger?.arkaSaydamlik, 100, VARSAYILAN_SECIM.arkaSaydamlik),
+    gorsel: typeof deger?.gorsel === "string" && GORSEL_YOLU.test(deger.gorsel) ? deger.gorsel : null,
   };
 }
 
@@ -72,6 +84,64 @@ export function palet(secim) {
   return { ...t, vurgu, vurguYazi, vurguUstu, odak: odakRengi(vurgu, t) };
 }
 
+const alfaKodu = (alfa) => Math.round(alfa * 255).toString(16).padStart(2, "0");
+
+/** Masaüstü zemininde kökün renk katmanı: 0 → dolu, 100 → katman yok. Sınır konmaz; okunmazsa uyarılır. */
+export const kokAlfa = (secim) => 1 - secimCoz(secim).arkaSaydamlik / 100;
+
+/** manzara.jpg'nin en açık yeri (ay). */
+export const MANZARA_EN_ACIK = "#585141";
+
+const harmanla = (ust, alt, alfa) => "#" + kanallar(ust)
+  .map((k, i) => Math.round(k * alfa + kanallar(alt)[i] * (1 - alfa)).toString(16).padStart(2, "0")).join("");
+
+// Arkasında ne olacağı bilinmeyen zeminler (masaüstü, kullanıcının görseli).
+const bilinmeyenArka = (zemin) => zemin === "cam" || zemin === "gorsel";
+
+const alfalar = new Map();
+// istenen alfa, soluk yazı arka üstünde 4.5:1 kalacak kadar yükseltilir. Her çizimde sorulduğu için saklanır.
+function okunurZemin(secim, renk, istenen, arka) {
+  const { tema } = secimCoz(secim);
+  const anahtar = `${tema}|${renk}|${istenen}|${arka}`;
+  if (!alfalar.has(anahtar)) {
+    const p = palet(secim);
+    let alfa = istenen;
+    while (arka && alfa < 1 && karsitlik(p.soluk, harmanla(renk, arka, Math.round(alfa * 255) / 255)) < 4.5) alfa += 0.01;
+    alfalar.set(anahtar, `${renk}${alfaKodu(Math.min(1, alfa))}`);
+  }
+  return alfalar.get(anahtar);
+}
+
+/** Cam yüzen yüzeyin (menü paneli, kapsül) zemini. Masaüstü ve görselde kullanıcının saydamlığı
+ *  kısıtlanmaz (arkaUyarisi söyler). */
+export const camZemini = (secim, saydamlik = secimCoz(secim).saydamlik) =>
+  okunurZemin(secim, palet(secim).yan, 1 - saydamlik / 100,
+    bilinmeyenArka(secimCoz(secim).zemin) ? null : MANZARA_EN_ACIK);
+
+/** Cam kartın zemini (alan: kart | secili | blok); alfa en az .82, arkası beyaz olsa da okunur. */
+export const kartZemini = (secim, alan = "kart") =>
+  okunurZemin(secim, palet(secim)[alan], 1 - (secimCoz(secim).saydamlik / SAYDAMLIK_EN_COK) * 0.18,
+    bilinmeyenArka(secimCoz(secim).zemin) ? "#ffffff" : MANZARA_EN_ACIK);
+
+/** Kart dışında duran yazının arkasındaki hapın zemini. Arkası bilinen zeminlerde ve cam kapalıyken null. */
+export function etiketZemini(secim) {
+  const { zemin, cam } = secimCoz(secim);
+  return cam && bilinmeyenArka(zemin) ? kartZemini(secim) : null;
+}
+
+/** Arka plan bembeyazsa sol menü ya da kapsül yazısı 4.5:1 altına düşer mi? */
+export function arkaUyarisi(secim) {
+  const { zemin, cam, gorsel } = secimCoz(secim);
+  if (!bilinmeyenArka(zemin) || (zemin === "gorsel" && !gorsel)) return false;
+  const p = palet(secim);
+  let arka = zemin === "cam" ? harmanla(p.sayfa, "#ffffff", kokAlfa(secim)) : "#ffffff";
+  if (cam) {
+    const panel = camZemini(secim);
+    arka = harmanla(panel.slice(0, 7), arka, parseInt(panel.slice(7), 16) / 255);
+  }
+  return karsitlik(p.soluk, arka) < 4.5;
+}
+
 // Uyarı ve durum renkleri her temada aynıdır.
 export function temaRenkleri(secim) {
   const p = palet(secim);
@@ -87,13 +157,17 @@ export function temaRenkleri(secim) {
 // Düzende sabit renk taşıyan düğümler: id → palet alanı.
 const DUGUMLER = { ekranlar: "sayfa", "gorev-terminal-kutu": "zemin", main: "terminal", "terminal-soru": "terminal", ofis: "ofis" };
 
+// Cam kapalıyken ekran yığınının dolu çerçevesi (cam açıkken kalkar) ve açıkken dolu kalanların köşesi.
+const YIGIN = { radius: 12, border: { width: 1, color: "border" } };
+const CAM_GOVDE_KOSE = 16;
+
 function gez(dugum, is) {
   is(dugum);
   for (const c of dugum.children ?? []) gez(c, is);
 }
 
 export function temaDuzeni(duzen, secim) {
-  const { zemin } = secimCoz(secim);
+  const { zemin, cam, gorsel } = secimCoz(secim);
   const p = palet(secim);
   const yeni = JSON.parse(JSON.stringify(duzen));
   // Yalnız Kokpit'in yönettiği renkler değişir; eklenmiş ansi vb. renkler kalır.
@@ -101,16 +175,34 @@ export function temaDuzeni(duzen, secim) {
   delete yeni.window_blur;
   if (zemin === "manzara") yeni.background = { image: "mods/kokpit/manzara.jpg", fit: "cover" };
   else if (zemin === "duz") yeni.background = { gradient: [p.kabuk, p.zemin], angle: 165 };
-  else {
-    // Kök zemini saydam kalırsa pencere bembeyaz olur.
+  else if (zemin === "cam") {
+    // window_blur olmadan pencere saydam olmaz, renk siyahın üstüne biner.
     yeni.window_blur = true;
-    yeni.background = `${p.sayfa}d9`;
-  }
+    yeni.background = `${p.sayfa}${alfaKodu(kokAlfa(secim))}`;
+  } else yeni.background = { image: gorsel ?? "mods/kokpit/manzara.jpg", fit: "cover" };
   gez(yeni, (d) => {
     const alan = DUGUMLER[d.id];
-    if (!alan) return;
-    d.background = p[alan];
-    if (d.content?.pane) d.content.pane.background = p[alan];
+    if (alan) {
+      d.background = p[alan];
+      if (d.content?.pane) d.content.pane.background = p[alan];
+    }
+    // İçerik duvar kâğıdının üstünde yüzer; terminal ve ofis dolu zeminde kalır.
+    if (d.id === "ekranlar") {
+      if (cam) {
+        delete d.background;
+        delete d.border;
+        delete d.radius;
+      } else Object.assign(d, { radius: YIGIN.radius, border: { ...YIGIN.border } });
+    } else if (d.id === "terminal") {
+      if (cam) Object.assign(d, { background: p.sayfa, radius: CAM_GOVDE_KOSE });
+      else {
+        delete d.background;
+        delete d.radius;
+      }
+    } else if (d.id === "ofis") {
+      if (cam) d.radius = CAM_GOVDE_KOSE;
+      else delete d.radius;
+    }
   });
   return yeni;
 }
@@ -118,13 +210,30 @@ export function temaDuzeni(duzen, secim) {
 const sirali = (v) => (Array.isArray(v) ? v.map(sirali) : v && typeof v === "object"
   ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sirali(v[k])])) : v);
 
-/** Düzenin yalnızca temaya bağlı alanları; iki düzen aynı temada mı diye karşılaştırılır. */
-export function temaImzasi(duzen) {
+const imza = (duzen, cerceve) => {
   const liste = [duzen.colors, duzen.window_blur === true];
   gez(duzen, (d) => {
     if (d === duzen || DUGUMLER[d.id]) liste.push(d.background, d.content?.pane?.background);
+    if (cerceve && (d.id === "ekranlar" || d.id === "ofis")) liste.push(d.radius, d.border);
+    if (cerceve && d.id === "terminal") liste.push(d.background, d.radius);
   });
   return JSON.stringify(sirali(liste));
+};
+
+/** Düzenin yalnızca temaya bağlı alanları; iki düzen aynı temada mı diye karşılaştırılır. */
+export const temaImzasi = (duzen) => imza(duzen, true);
+
+/** Cam öncesi sürümün kaydettiği imza. Çerçeve alanları o sürümün paketindeki gibi değilse
+ *  (elle değiştirilmişse) null. */
+export function eskiImza(duzen) {
+  let eski = true;
+  gez(duzen, (d) => {
+    const kenar = JSON.stringify(sirali(d.border));
+    if (d.id === "ekranlar") eski &&= d.radius === YIGIN.radius && kenar === JSON.stringify(sirali(YIGIN.border));
+    if (d.id === "ofis") eski &&= d.radius === undefined && d.border === undefined;
+    if (d.id === "terminal") eski &&= d.radius === undefined && d.background === undefined;
+  });
+  return eski ? imza(duzen, false) : null;
 }
 
 /** Kayıt bizim yazdığımız biçimde mi; değilse açılışta düzene dokunulmaz. */

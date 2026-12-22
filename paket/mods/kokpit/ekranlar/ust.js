@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, Button } from "gpui-base";
 import { run, window, checking, keys, setShared, shared } from "herdr";
 import { renk, OLCU } from "../ortak/tema.js";
-import { anahtar, dugme, ikon, suruklemesiz } from "../ortak/parcalar.js";
+import { anahtar, camAcik, camEtiket, camGrup, dugme, ikon, kose, suruklemesiz } from "../ortak/parcalar.js";
 import { EKRANLAR, ekranaGit, etkinEkran, seciliProje, yerelAjanlar, projeMenuAc, darMi, menuEni } from "../ortak/proje.js";
 import { araAc } from "../ortak/git.js";
 import { Bildirimler } from "../ortak/bildirimler.js";
@@ -65,9 +65,10 @@ export default class Ust {
 
   aramaAlani(kisayol) {
     const t = renk();
+    const cam = camAcik();
     return suruklemesiz(Button.new("ara")).accessibility_label("Ara ve git")
-      .flex().items_center().gap(8).w(darMi() ? 36 : 340).min_w_0().flex_shrink(1).h(OLCU.dugme).px(darMi() ? 8 : 12).rounded(OLCU.kose)
-      .cursor_pointer().bg(t.camDugme).border_1().border_color(t.border).text_color(t.muted)
+      .flex().items_center().gap(8).w(darMi() ? 36 : 340).min_w_0().flex_shrink(1).h(OLCU.dugme).px(darMi() ? 8 : 12).rounded(kose("dugme"))
+      .cursor_pointer().bg(cam ? "#00000040" : t.camDugme).border_1().border_color(cam ? "#ffffff14" : t.border).text_color(t.muted)
       .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
       .on_click(() => araAc())
       .child(ikon("find", 18).text_color(t.muted))
@@ -103,27 +104,42 @@ export default class Ust {
     const beklenen = w?.platform === "macos" ? "cmd-k" : "ctrl-shift-k";
     const kisayol = keys().some((k) => k.keys === beklenen && k.action === "kokpit.ara")
       ? (beklenen === "cmd-k" ? "⌘K" : "Ctrl+Shift+K") : "";
-    return h_flex().size_full().items_center().gap(12).pl(8).pr(16).text_size(14).line_height("20px")
-      .child(suruklemesiz(Button.new("proje-secici"))
-        .flex().items_center().gap(8).h(OLCU.dugme).px(12).mr(4).rounded(OLCU.kose).flex_none().cursor_pointer()
-        .bg(t.camDugme).border_1().border_color(t.border).font_medium().text_color(t.foreground)
-        .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
-        .on_click(() => projeMenuAc())
-        .child(div().max_w(240).truncate().child(secili?.ad ?? "Tüm projeler"))
-        .when(baskaBekleyen > 0, (el) => el.child(div().text_size(13).text_color(t.blocked).child(`${baskaBekleyen} başka projede`)))
-        .child(ikon("down").text_color(t.muted)))
-      .child(div().flex_1().min_w_0().truncate().text_size(20).line_height("28px").font_semibold()
-        .text_color(t.foreground).child(ekran[1]))
-      .when(Boolean(soyle), (el) => el.child(div().id("soyle").max_w(280).min_w_0().truncate().text_size(13)
-        .text_color(soyle.hata ? t.blocked : t.done).tooltip(soyle.metin).child(soyle.metin)))
-      .child(this.aramaAlani(kisayol))
-      .when(gorevler, (el) => el.children(this.gorevDenetimleri(cx)))
-      .when(gorevler || ekran[0] === "genel", (el) => el.child(dugme("yeni-gorev",
+    const cam = camAcik();
+    const secici = suruklemesiz(Button.new("proje-secici"))
+      .flex().items_center().gap(8).h(OLCU.dugme).px(cam ? 16 : 12).rounded(kose("dugme")).cursor_pointer()
+      .when(!cam, (el) => el.mr(4).flex_none())
+      .when(cam, (el) => el.min_w_0())
+      .bg(cam ? "#ffffff1a" : t.camDugme).border_1().border_color(cam ? "#00000000" : t.border).font_medium().text_color(t.foreground)
+      .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
+      .on_click(() => projeMenuAc())
+      .child(div().max_w(cam && darMi() ? 120 : 240).min_w_0().truncate().child(secili?.ad ?? "Tüm projeler"))
+      .when(baskaBekleyen > 0, (el) => el.child(div().text_size(13).text_color(t.blocked).child(`${baskaBekleyen} başka projede`)))
+      .child(ikon("down").text_color(t.muted));
+    const ad = div().min_w_0().truncate().text_size(20).line_height("28px").font_semibold()
+      .text_color(t.foreground).child(ekran[1]);
+    const not = soyle ? div().id("soyle").max_w(280).min_w_0().truncate().text_size(13)
+      .text_color(soyle.hata ? t.blocked : t.done).tooltip(soyle.metin).child(soyle.metin) : null;
+    const denetimler = [
+      this.aramaAlani(kisayol),
+      ...(gorevler ? this.gorevDenetimleri(cx) : []),
+      ...(gorevler || ekran[0] === "genel" ? [dugme("yeni-gorev",
         h_flex().items_center().gap(8).child(ikon("plus", 18).text_color(t.accent_foreground)).child("Yeni görev"),
         () => {
           gorevIste("yeni");
           ekranaGit("gorevler");
-        }, { birincil: true }).accessibility_label("Yeni görev")))
+        }, { birincil: true }).accessibility_label("Yeni görev")] : []),
+    ];
+    // Cam açıkken denetimler iki kapsülde toplanır; pencere düğmeleri dışarıda kalır.
+    const kapsul = () => h_flex().h(48).px(6).items_center().gap(8).min_w_0().border_1();
+    const cubuk = h_flex().size_full().items_center().gap(12).pl(8).pr(16).text_size(14).line_height("20px");
+    if (cam) {
+      cubuk.child(camGrup(kapsul().pl(18).gap(12).child(ad).child(secici)))
+        .child(h_flex().flex_1().min_w_0().when(Boolean(not), (el) => el.child(camEtiket(not))))
+        .child(camGrup(kapsul().children(denetimler)));
+    } else {
+      cubuk.child(secici).child(ad.flex_1()).when(Boolean(not), (el) => el.child(not)).children(denetimler);
+    }
+    return cubuk
       .when(Boolean(w?.buttons), (el) => el.child(h_flex().gap(4)
         .child(this.pencereDugmesi("kucult", "Küçült", "window.minimize", div().w(12).h(1).bg(t.foreground)))
         .child(this.pencereDugmesi("buyut", w.maximized ? "Geri yükle" : "Büyüt", "window.maximize", div().size(w.maximized ? 8 : 10).border_1().border_color(t.foreground)))

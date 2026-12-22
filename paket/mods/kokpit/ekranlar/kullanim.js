@@ -4,18 +4,22 @@ import { settings, window as herdrPenceresi } from "herdr";
 import { bitenGorevGunleri, yazanSayaci } from "../cekirdek/kullanim.js";
 import { ARACLAR } from "../cekirdek/ozet.js";
 import { haftalikNoktalar, tahmin } from "../cekirdek/kota.js";
-import { olcumZamani, sinirDolu, sure, yenilenmeGecti } from "../cekirdek/sure.js";
+import { olcumZamani, kotaDurumu, sinirDolu, sure, yenilenmeGecti } from "../cekirdek/sure.js";
+import { dolguRengi, gorunenYuzde } from "../cekirdek/kullanim-ayar.js";
+import { kullanimAyari } from "../ortak/ayarlar.js";
 import { kotaIzle, kotaVerisi } from "../ortak/kota-veri.js";
-import { kotaAltBaslik, kotaBasligi, kotaIcerigi, kotaKaydi, kotaNotu } from "../ortak/kota-gorunum.js";
+import { kotaAltBaslik, kotaBasligi, kotaIcerigi, kotaKaydi, kotaNotu, kritikYazi } from "../ortak/kota-gorunum.js";
 import { PanoErisim } from "../ortak/pano.js";
-import { aracKaresi, baslik, iskelet, mesaj } from "../ortak/parcalar.js";
+import { aracKaresi, baslik, camAcik, camBolum, iskelet, mesaj } from "../ortak/parcalar.js";
 import { etkinEkran, listeDurumu, projeler, seciliProje } from "../ortak/proje.js";
 import { ARAC_AD, OLCU, renk } from "../ortak/tema.js";
 
 const GUN_ADLARI = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
 
-function haftalikGrafik(arac, hafta, gecmis, olcum, simdi, eski) {
+function haftalikGrafik(arac, hafta, gecmis, olcum, simdi, eski, ayar) {
   const t = renk();
+  const kalan = ayar.goster === "kalan";
+  const { seviye } = kotaDurumu(hafta, olcum, simdi, ayar);
   const gecti = yenilenmeGecti(hafta.yenilenme, simdi);
   const ongoru = gecti ? null : tahmin(hafta, olcum);
   const son = ongoru?.tahminYuzde ?? null;
@@ -24,8 +28,8 @@ function haftalikGrafik(arac, hafta, gecmis, olcum, simdi, eski) {
     .child(aracKaresi(arac.id))
     .child(h_flex().flex_wrap().gap(4)
       .child(kotaAltBaslik(son === null ? ad : `${ad}: yenilenene kadar tahmin`))
-      .when(son !== null, (el) => el.child(kotaAltBaslik(`%${Math.round(son)}`)
-        .text_color(ongoru.asiyor ? t.blocked : t.foreground)))
+      .when(son !== null, (el) => el.child(kotaAltBaslik(`%${gorunenYuzde(son, ayar.goster)}`)
+        .text_color(seviye === "kritik" ? kritikYazi(ayar) : t.foreground)))
       .when(eski || gecti, (el) => el.child(kotaNotu("Eski ölçüm"))));
   const govde = v_flex().flex_1().min_w_0().gap(8).child(baslik);
   const noktalar = Number.isFinite(hafta.yenilenme) ? haftalikNoktalar(gecmis, arac.id, hafta, olcum) : [];
@@ -34,16 +38,19 @@ function haftalikGrafik(arac, hafta, gecmis, olcum, simdi, eski) {
   const baslangic = hafta.yenilenme - hafta.pencereDk * 60_000;
   const ustSinir = Math.max(110, son ?? 0, ...noktalar.map(([, yuzde]) => yuzde));
   const x = (zaman) => `${100 * (zaman - baslangic) / (hafta.yenilenme - baslangic)}%`;
-  const y = (yuzde) => `${99 - 98 * yuzde / ustSinir}%`;
+  // "Kalan"da grafik dikey olarak çevrilir: sınır çizgisi altta kalır.
+  const y = (yuzde) => `${kalan ? 1 + 98 * yuzde / ustSinir : 99 - 98 * yuzde / ustSinir}%`;
   const ciz = (yol, renk) => window.paint_path(yol.build(), renk).absolute().top(0).left(0).size_full();
   const sinir = PathBuilder.stroke(2).dash_array([2, 4]).move_to("0%", y(100)).line_to("100%", y(100));
   const [ilkZaman, ilkYuzde] = noktalar[0];
   const gercek = PathBuilder.stroke(2).move_to(x(ilkZaman), y(ilkYuzde));
   for (const [zaman, yuzde] of noktalar.slice(1)) gercek.line_to(x(zaman), y(yuzde));
 
-  const cizgiRengi = ongoru?.asiyor ? t.blocked : t.accent;
+  const cizgiRengi = dolguRengi(ayar, seviye, t.accent, t[arac.id]);
   const grafik = div().relative().h(144).w_full()
-    .accessibility_label(`Haftalık kullanım grafiği. Son ölçüm %${Math.round(hafta.yuzde)}. Sınır %100.`)
+    .accessibility_label(kalan
+      ? `Haftalık kalan kullanım grafiği. Son ölçüm: %${gorunenYuzde(hafta.yuzde, ayar.goster)} kaldı. Sınır %0.`
+      : `Haftalık kullanım grafiği. Son ölçüm %${Math.round(hafta.yuzde)}. Sınır %100.`)
     .child(ciz(PathBuilder.stroke(2).move_to("0%", y(0)).line_to("100%", y(0)), t.track))
     .child(ciz(sinir, t.muted)).child(ciz(gercek, cizgiRengi));
   if (son !== null) {
@@ -57,14 +64,14 @@ function haftalikGrafik(arac, hafta, gecmis, olcum, simdi, eski) {
   return govde.child(grafik).child(kotaNotu(aciklama).line_height("20px"));
 }
 
-function haftalikTahmin(simdi, sutun) {
+function haftalikTahmin(simdi, sutun, ayar) {
   const veri = kotaVerisi();
   const grafikler = [];
-  for (const arac of veri.araclar ?? []) {
+  for (const arac of (veri.araclar ?? []).filter((a) => ayar.araclar.includes(a.id))) {
     const { kayit, eski } = kotaKaydi(arac, veri.hata);
     const hafta = kayit?.pencereler.find((p) => p.id === "hafta");
     if (!hafta || sinirDolu(hafta.yuzde)) continue;
-    grafikler.push(haftalikGrafik(arac, hafta, veri.gecmis ?? [], olcumZamani(kayit, simdi), simdi, eski));
+    grafikler.push(haftalikGrafik(arac, hafta, veri.gecmis ?? [], olcumZamani(kayit, simdi), simdi, eski, ayar));
   }
   const el = v_flex().gap(12).child(baslik("Haftalık tahmin"));
   if (veri.gecmisHatasi) el.child(kotaNotu(veri.gecmisHatasi, true));
@@ -157,9 +164,12 @@ export default class Kullanim {
   render(cx) {
     this.erisim.esitle(cx);
     const simdi = Date.now();
-    return v_flex().id("kullanim").size_full().overflow_y_scrollbar().gap(32).p(OLCU.bosluk)
+    const ayar = kullanimAyari();
+    const cam = camAcik();
+    return v_flex().id("kullanim").size_full().overflow_y_scrollbar().gap(cam ? 16 : 32).p(OLCU.bosluk)
       .on_size_change(({ width }, cx) => {
-        const en = width / settings().zoom;
+        // Eşikler bölümlerin iç enine göredir: cam kartın dolgusu düşülür.
+        const en = width / settings().zoom - (camAcik() ? 34 : 0);
         const sutun = en >= 832;
         const grafikSutun = en >= 600;
         const gunAraligi = Math.min(24, Math.max(8, Math.round(en * 0.02 / 4) * 4));
@@ -169,12 +179,13 @@ export default class Kullanim {
         this.grafikSutun = grafikSutun;
         cx.notify();
       })
-      .child(v_flex().gap(12).child(kotaBasligi("kullanim", "Kullanılan sınırlar", simdi))
-        .child(kotaIcerigi(simdi, false, this.sutun)))
-      .child(haftalikTahmin(simdi, this.grafikSutun))
-      .child(this.panoBolumu("Son 7 günde biten görevler", (gorevler) => bitenGorevler(gorevler, simdi, this.gunAraligi ?? 24)))
-      .child(this.panoBolumu("Projelere göre yazan", (gorevler) => gorevler.length
+      // Kaydırılan sütunda kartlar ezilmesin: flex_none.
+      .child(camBolum(v_flex().flex_none().gap(12).child(kotaBasligi("kullanim", "Kullanılan sınırlar", simdi))
+        .child(kotaIcerigi(simdi, false, this.sutun))))
+      .when(ayar.tahmin, (el) => el.child(camBolum(haftalikTahmin(simdi, this.grafikSutun, ayar).flex_none())))
+      .child(camBolum(this.panoBolumu("Son 7 günde biten görevler", (gorevler) => bitenGorevler(gorevler, simdi, this.gunAraligi ?? 24)).flex_none()))
+      .child(camBolum(this.panoBolumu("Projelere göre yazan", (gorevler) => gorevler.length
         ? projeDagilimi(projeleriAl(), gorevler, this.sutun)
-        : mesaj("Henüz görev yok", "İlk görevle birlikte görünür.")));
+        : mesaj("Henüz görev yok", "İlk görevle birlikte görünür.")).flex_none()));
   }
 }

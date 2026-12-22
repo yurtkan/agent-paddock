@@ -4,7 +4,7 @@ import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { checking, focused, notify, panes, run, settings, window } from "herdr";
 import { terminalSorusu } from "../cekirdek/terminal-soru.js";
 import { renk } from "../ortak/tema.js";
-import { dugme, mesaj, iskelet } from "../ortak/parcalar.js";
+import { dugme, mesaj, iskelet, camAcik, camAlan, camKart, kose } from "../ortak/parcalar.js";
 import {
   etkinEkran, yiginda, projeler, seciliProje, yerelSpaceler, listeDurumu, projeAc, yeniKimlik, projeMenuAc, yeniProjeAc, ajanMenusuAc,
 } from "../ortak/proje.js";
@@ -101,8 +101,8 @@ class TerminalSoru {
     const t = renk();
     const { soru } = kayit.gorev;
     const kapali = this.mesgul.has(id);
-    return v_flex().id(SERIT).size_full().min_h(0).bg(t.blockbg).overflow_y_scrollbar()
-      .child(v_flex().flex_none().gap(12).px(20).py(16).border_t_1().border_color(t.blockCizgi)
+    return camKart(v_flex().id(SERIT).size_full().min_h(0).bg(t.blockbg).overflow_y_scrollbar(), { uyari: true })
+      .child(v_flex().flex_none().gap(12).px(20).py(16).when(!camAcik(), (el) => el.border_t_1().border_color(t.blockCizgi))
         .on_size_change(({ height }, cx) => {
           const boy = Math.min(200, Math.ceil(height / settings().zoom));
           cx.spawn(async (cx) => {
@@ -116,8 +116,8 @@ class TerminalSoru {
             (cx) => this.gonder(cx, kayit, s), { birincil: i === 0, kapali })
             .h_auto().min_h(36).max_w_full().py(8).accessibility_label(s)))
           .child(h_flex().flex_1().flex_basis(180).min_w(180).items_center().gap(8)
-            .child(h_flex().flex_1().min_w_0().h(36).px(12).items_center().rounded(8)
-              .border_1().border_color(t.border).bg(t.raised)
+            .child(camAlan(h_flex().flex_1().min_w_0().h(36).px(12).items_center().rounded(kose("alan"))
+              .border_1().border_color(t.border).bg(t.raised))
               .child(Input.new(this.yanit).flex_1().min_w_0().accessibility_label("Ajan için yanıt")))
             .child(dugme("terminal-yanit-gonder", "Gönder", (cx) => this.gonder(cx, kayit, this.yanit.value()), { kapali }))))
         .when(this.hata?.id === id, (el) => el.child(div().text_size(13).text_color(t.blocked).child(this.hata.metin))));

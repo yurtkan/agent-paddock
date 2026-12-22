@@ -4,7 +4,7 @@ import { div, svg, image } from "gpui-kit";
 import { h_flex, Button } from "gpui-base";
 import { panes, run, home } from "herdr";
 import { renk } from "../ortak/tema.js";
-import { ajanAdi, ajanDurumu, ikon, durumNoktasi } from "../ortak/parcalar.js";
+import { ajanAdi, ajanDurumu, ikon, durumNoktasi, kose } from "../ortak/parcalar.js";
 import { kapatIste } from "../ortak/kapat.js";
 
 function kisaKlasor(cwd) {
@@ -16,7 +16,7 @@ function kisaKlasor(cwd) {
 function dugme(pane, simge, ad, tikla) {
   const t = renk();
   return Button.new(`bolme-${simge}-${pane}`).accessibility_label(ad)
-    .flex().flex_none().items_center().justify_center().size(24).rounded(4).cursor_pointer()
+    .flex().flex_none().items_center().justify_center().size(24).rounded(kose("cip")).cursor_pointer()
     .border_1().border_color("#00000000")
     .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
     .on_click((_e, cx) => {

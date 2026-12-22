@@ -16,7 +16,7 @@ import { ekranaGit, etkinEkran, listeDurumu, platform, projeAdi, projeler, proje
 import { bekleyenler } from "../ortak/bildirimler.js";
 import { bosaltilir, Taslaklar } from "../cekirdek/etkilesim.js";
 import { soruKimligi } from "../cekirdek/hiz.js";
-import { ajanAdi, ajanCipi, anahtar, aracAdi, aracKaresi, baglanti, baslik, dugme, durumNoktasi, iskelet, mesaj } from "../ortak/parcalar.js";
+import { ajanAdi, ajanCipi, anahtar, aracAdi, aracKaresi, baglanti, baslik, camAcik, camAlan, camBolum, camEtiket, camKart, camNot, dugme, durumNoktasi, iskelet, kose, mesaj } from "../ortak/parcalar.js";
 import { ARAC_AD, DURUM_AD, OLCU, renk } from "../ortak/tema.js";
 
 const GORUNUM = "kokpit.genel.gorunum";
@@ -37,9 +37,10 @@ function terminaleGit(ajan) {
   }
 }
 
-const bolum = (id, ad, sag = null, boy = null) => v_flex().id(id).flex_none().min_w_0()
+// kartsiz: başlık bir kartın içinde değil, doğrudan arka planın üstünde.
+const bolum = (id, ad, sag = null, boy = null, { kartsiz = false } = {}) => v_flex().id(id).flex_none().min_w_0()
   .child(h_flex().items_center().justify_between().gap(12).when(Boolean(boy), (el) => el.h(boy)).mb(12)
-    .child(baslik(ad))
+    .child(kartsiz ? camEtiket(baslik(ad)) : baslik(ad))
     .when(Boolean(sag), (el) => el.child(sag)));
 
 const gorunur = () => window()?.visible === true && etkinEkran() === "genel";
@@ -53,14 +54,15 @@ function dugum(id, ajan, arac, ust, alt, bekliyor = false) {
       .when(Boolean(ajan), (el) => el.child(aracKaresi(arac)))
       .child(div().min_w_0().truncate().when(Boolean(ajan), (el) => el.font_medium()).child(ust)))
     .child(satir().text_color(t.muted).child(alt));
-  if (!ajan) return v_flex().w_full().px(12).py(8).rounded(OLCU.kose).border_1().border_dashed()
+  if (!ajan) return v_flex().w_full().px(12).py(8).rounded(camAcik() ? kose("kart") : OLCU.kose).border_1().border_dashed()
     .border_color(t.border).text_size(13).text_color(t.muted).child(icerik);
-  return Button.new(id).flex().flex_col().w_full().px(12).py(8).rounded(OLCU.kose).cursor_pointer()
+  const kutu = camKart(Button.new(id).flex().flex_col().w_full().px(12).py(8).rounded(OLCU.kose).cursor_pointer()
     .bg(t.raised).border_1().border_color(bekliyor ? t.blocked : t.border).text_size(13).text_color(t.foreground)
     .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
     .accessibility_label(`${ust}, ${alt}, ${bekliyor ? DURUM_AD.blocked : DURUM_AD[ajan.status] ?? "Açık"}`)
     .on_click(() => terminaleGit(ajan))
-    .child(icerik);
+    .child(icerik), { secili: true });
+  return bekliyor ? kutu.border_color(t.blocked) : kutu;
 }
 
 export default class Genel {
@@ -199,8 +201,8 @@ export default class Genel {
   // Seni bekleyen kartının iskeleti. sakin: biten işin onayı, turuncu değil.
   bekleyenKart(sakin) {
     const t = renk();
-    return v_flex().flex_none().w_full().p(16).rounded(12).border_1()
-      .bg(sakin ? t.raised : t.blockbg).border_color(sakin ? t.border : t.blockCizgi);
+    return camKart(v_flex().flex_none().w_full().p(16).rounded(12).border_1()
+      .bg(sakin ? t.raised : t.blockbg).border_color(sakin ? t.border : t.blockCizgi), { uyari: !sakin });
   }
 
   kartUstu(arac, ad, proje, sagda) {
@@ -236,9 +238,9 @@ export default class Genel {
           (cx) => this.yanitGonder(cx, k, s, adres), { birincil: i === 0, kapali })
           .h_auto().min_h(OLCU.dugme).py(4).max_w_full().accessibility_label(s)))
         .when(Boolean(girdi), (el) => el.child(h_flex().flex_1().flex_basis(180).min_w(180).gap(8)
-          .child(h_flex().flex_1().min_w_0().h(OLCU.dugme).px(12).items_center().rounded(OLCU.kose)
+          .child(camAlan(h_flex().flex_1().min_w_0().h(OLCU.dugme).px(12).items_center().rounded(OLCU.kose)
             .border_1().border_color(t.border).bg(t.raised)
-            .child(Input.new(girdi).flex_1().text_color(t.foreground)))
+            .child(Input.new(girdi).flex_1().text_color(t.foreground))))
           .child(dugme(`genel-gonder-${id}`, "Gönder", (cx) => this.serbestYanit(cx, id), { kapali })))))
       .when(this.yanitHata.has(id), (el) => el.child(kotaNotu(this.yanitHata.get(id), true).pt(8)));
   }
@@ -254,7 +256,7 @@ export default class Genel {
   }
 
   bekleyenBolumu(veri, liste, simdi) {
-    const el = bolum("genel-bekleyen", "Seni bekleyenler", null, 36);
+    const el = bolum("genel-bekleyen", "Seni bekleyenler", null, 36, { kartsiz: true });
     const durum = listeDurumu();
     if (durum === "loading" || veri.durum === "yukleniyor") return el.child(iskelet());
     if (durum === "unavailable") el.child(mesaj("Ajanlara ulaşılamadı", "Herdr çalışıyor mu, kontrol et.", { hata: true }));
@@ -396,7 +398,7 @@ export default class Genel {
     const dal = git?.dal ?? p.dal;
     const ne = git?.commit ? (simdi - git.commit.zaman < 60_000 ? git.commit.ileti : `${git.commit.ileti}, ${sureOnce(git.commit.zaman, simdi)}`) : "Henüz commit yok";
     const bitti = gorevler.filter((k) => k.gorev.asama === "bitti").length;
-    return Button.new(`genel-proje-${p.yol}`).flex().flex_col().items_start().justify_start().flex_1().flex_basis(236).min_w(236)
+    return camKart(Button.new(`genel-proje-${p.yol}`).flex().flex_col().items_start().justify_start().flex_1().flex_basis(236).min_w(236)
       .p(16).rounded(12).bg(t.raised).border_1().border_color(t.border).cursor_pointer().text_color(t.foreground)
       .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
       .accessibility_label(`${p.ad} projesinin görevleri`)
@@ -419,16 +421,16 @@ export default class Genel {
         : satir(gorevler.length ? `${gorevler.length} görevden ${bitti} bitti` : "Görev yok"))
       .child(h_flex().gap(16).pt(4)
         .when(calisan > 0, (el) => el.child(durumNoktasi("working", { metin: `${calisan} çalışıyor` })))
-        .when(sira > 0, (el) => el.child(durumNoktasi("blocked", { metin: `${sira} bekliyor` })))));
+        .when(sira > 0, (el) => el.child(durumNoktasi("blocked", { metin: `${sira} bekliyor` }))))));
   }
 
   projeBolumu(veri, tumu, bekleyen, simdi) {
-    const el = bolum("genel-projeler", "Projeler");
+    const el = bolum("genel-projeler", "Projeler", null, null, { kartsiz: true });
     const durum = listeDurumu();
     if (durum === "loading" || veri.durum === "yukleniyor") return el.child(iskelet());
     if (durum === "unavailable") el.child(mesaj("Açık projeler okunamadı", "herdr-core'a ulaşılamıyor. Herdr'ı yeniden başlat.", { hata: true }));
     const liste = this.gosterilen();
-    if (!liste.length) return el.child(kotaNotu("Gösterilecek proje yok."));
+    if (!liste.length) return el.child(camNot(kotaNotu("Gösterilecek proje yok.")));
     return el.child(h_flex().flex_wrap().items_stretch().gap(12).children(liste.map((p) => this.projeKutusu(p, veri, tumu, bekleyen, simdi))));
   }
 
@@ -463,11 +465,12 @@ export default class Genel {
     const solEn = Math.max(320, (this.genislik || 800) - 2 * OLCU.bosluk - (genis ? 32 + SAG : 0));
     const sol = v_flex().min_w_0().gap(32)
       .child(this.bekleyenBolumu(veri, bekleyen, simdi))
-      .child(this.ajanBolumu(veri, ajanlar, solEn))
+      // Kartın dolgusu ve kenarlığı şemaya kalan eni daraltır.
+      .child(camBolum(this.ajanBolumu(veri, ajanlar, solEn - (camAcik() ? 34 : 0))))
       .child(this.projeBolumu(veri, this.tumu, bekleyen, simdi));
     const sag = v_flex().flex_none().gap(32)
-      .child(v_flex().gap(12).child(kotaBasligi("genel", "Kullanım")).child(kotaIcerigi(simdi, true)))
-      .child(this.dagilim(veri));
+      .child(camBolum(v_flex().gap(12).child(kotaBasligi("genel", "Kullanım")).child(kotaIcerigi(simdi, true)), 12))
+      .child(camBolum(this.dagilim(veri), 12));
     // Sol sütuna açık genişlik: esnek bırakılırsa satırlar en dar haline göre ölçülüp kartlar uzuyor.
     return kok.child((genis ? h_flex().items_start() : v_flex()).flex_none().w_full().gap(32)
       .child(genis ? sol.flex_none().w(solEn) : sol.w_full())

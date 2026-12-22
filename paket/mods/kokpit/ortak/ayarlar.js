@@ -1,5 +1,7 @@
 import { hc, readTextFile, openOverlay, run, settings, shared, setShared, spaces } from "herdr";
 import { ayarlariCoz } from "../cekirdek/ayarlar.js";
+import { kullanimAyarCoz } from "../cekirdek/kullanim-ayar.js";
+import { secimCoz } from "../cekirdek/temalar.js";
 import { anahtarYol, ekranaGit, menuEni, projeSec, projeler, seciliProje } from "./proje.js";
 import { nodeCalistir } from "./kota.js";
 
@@ -21,7 +23,7 @@ export async function ayarYaz(yol, ayarlar, onceki) {
 }
 
 export const ayarAc = (yol) =>
-  openOverlay({ mod: "kokpit", kind: "dialog", modal: true, width: 520, height: 480, props: { parca: "ayarlar", yol } });
+  openOverlay({ mod: "kokpit", kind: "dialog", modal: true, width: 520, height: 480, ...camCercevesi(), props: { parca: "ayarlar", yol } });
 
 const ONAY = "kokpit.talimatOnayi";
 export const onayGerekli = (yol, talimat) => Boolean(talimat && shared(ONAY)?.[anahtarYol(yol)] !== talimat);
@@ -31,18 +33,31 @@ export const talimatOnayla = (yol, talimat) => setShared(ONAY, { ...shared(ONAY)
 export const kokpitAyar = () => ({ acilis: "son", bildirim: true, ofisHareket: true, ...shared("kokpit.ayar") });
 export const kokpitAyarYaz = (degisiklik) => setShared("kokpit.ayar", { ...kokpitAyar(), ...degisiklik });
 
-// Boy proje sayısına göre: üç seçici ve her proje 40 px.
-export const kokpitAyarAc = () => openOverlay({ mod: "kokpit", kind: "dialog", width: 440,
-  height: Math.min(600, 348 + 40 * Math.max(1, projeler().length)), props: { parca: "kokpit-ayar" } });
+/** Kullanım göstergesinin ayarları; yan panel, Kullanım ve Genel bakış buradan okur. */
+export const kullanimAyari = () => kullanimAyarCoz(shared("kokpit.ayar.kullanim"));
+export const kullanimAyarYaz = (degisiklik) => setShared("kokpit.ayar.kullanim", { ...kullanimAyari(), ...degisiklik });
+
+// Cam açıkken pencere kendi köşesini çizer; Herdr'ın çerçevesi çift kenar yapardı.
+const camCercevesi = () => (secimCoz(shared("kokpit.tema")).cam ? { frame: "none" } : {});
+
+export function kokpitAyarAc() {
+  // Küçük pencereye sığar.
+  const zoom = settings().zoom ?? 1;
+  const { width, height } = globalThis.window.viewport_size();
+  const sigdir = (en, pencere) => Math.max(1, Math.min(en, Math.floor(pencere / zoom) - 24));
+  openOverlay({ mod: "kokpit", kind: "dialog", width: sigdir(680, width), height: sigdir(560, height),
+    ...camCercevesi(), props: { parca: "kokpit-ayar" } });
+}
 
 // Tema penceresi menünün yanında, alta dayalı açılır.
 export function temaAc() {
   const zoom = settings().zoom ?? 1;
   const boy = globalThis.window.viewport_size().height;
   // Herdr açılır pencereyi içeriğe göre boylar; alttan hizalamak için boy sabit verilir.
-  const height = Math.max(1, Math.min(492, Math.floor(boy / zoom) - 24));
+  // 680: Masaüstü/Görsel satırları ve uyarı dahil bütün gövde. Sığmazsa gövde kayar.
+  const height = Math.max(1, Math.min(680, Math.floor(boy / zoom) - 24));
   openOverlay({ mod: "kokpit", kind: "popup", at: { x: (menuEni() + 8) * zoom, y: boy - (height + 12) * zoom },
-    width: 340, height, props: { parca: "tema-menu", boy: height } });
+    width: 340, height, ...camCercevesi(), props: { parca: "tema-menu", boy: height } });
 }
 
 export const MAKINE_SATIR_BOYU = 32;

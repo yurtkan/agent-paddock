@@ -8,7 +8,7 @@ import { ayarAc, MENU_ALT } from "../ortak/ayarlar.js";
 import { yerelTumAjanlar } from "../ortak/yanit.js";
 import { ajanaGit, araCanli, araKapandi, araKapat, goreveGit } from "../ortak/git.js";
 import { DURUM_AD, renk } from "../ortak/tema.js";
-import { ajanAdi, ajanDurumu } from "../ortak/parcalar.js";
+import { ajanAdi, ajanDurumu, camPencere, camAlan, camSatir, kose } from "../ortak/parcalar.js";
 
 const ASAMA_AD = { plan: "Plan", yapiliyor: "Yapılıyor", denetim: "Denetim", bekliyor: "Seni bekliyor", bitti: "Bitti" };
 
@@ -126,22 +126,23 @@ export default class Ara {
     const t = renk();
     const sonuclar = this.sonuclar();
     const { durum, hatalar } = this.erisim.oku();
-    const kutu = v_flex().id("ara").track_focus(this.odak).h(450).min_h(0).p(8).rounded(12)
+    const kutu = camPencere(v_flex().id("ara").track_focus(this.odak).h(450).min_h(0).p(8).rounded(12)
       .border_1().border_color(t.border).bg(t.popover).text_color(t.foreground)
       .text_size(14).line_height("20px")
       .on_key_down((e, cx) => this.tus(e, cx))
-      .child(h_flex().flex_none().h(44).px(12).mb(8).items_center().rounded(8).border_1().border_color(t.border).bg(t.popover)
+      .child(camAlan(h_flex().flex_none().h(44).px(12).mb(8).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.popover))
         .child(Input.new(this.girdi).w_full().text_size(16)))
       .child(v_flex().id("ara-sonuclar").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.kaydir)
-        .children(sonuclar.map((s, i) => Button.new(`ara-${i}`).h(40).flex().flex_none().items_center().gap(12).px(12).rounded(8)
-          .bg(i === this.secili ? t.selected : t.popover).hover((el) => el.bg(t.hover)).cursor_pointer()
+        .children(sonuclar.map((s, i) => camSatir(Button.new(`ara-${i}`).h(40).flex().flex_none().items_center().gap(12).px(12)
+          .rounded(kose("dugme")).bg(i === this.secili ? t.selected : t.popover), i === this.secili)
+          .hover((el) => el.bg(t.hover)).cursor_pointer()
           .on_click((_e, cx) => this.git(s, cx))
           .child(div().flex_1().min_w_0().truncate().child(s.ad))
           .child(div().max_w(240).truncate().text_size(13).text_color(t.muted).child(s.alt))))
         .when(!sonuclar.length, (el) => el.child(div().px(4).py(8).text_size(13).text_color(t.muted)
           .child(durum === "yukleniyor" ? "Panolar okunuyor…" : "Sonuç yok. Daha kısa bir kelime dene."))))
       .when(Boolean(this.hata || hatalar.length), (el) => el.child(div().px(4).text_color(t.blocked)
-        .child(this.hata ?? hatalar[0].mesaj)));
+        .child(this.hata ?? hatalar[0].mesaj))));
     // Pencere dikeyde ortalandığı için boyu %76: kutu üstten %12'de durur.
     return v_flex().size_full().child(kutu)
       .child(div().flex_1().on_mouse_down("left", () => araKapat(this.p.overlay)));

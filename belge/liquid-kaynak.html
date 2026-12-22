@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kokpit Liquid Glass demosu</title>
+<meta name="claude:search" content="Kokpit masaüstü uygulaması için çalışan bir Liquid Glass denemesi. Cam türü, saydamlık, bulanıklık ve kırılma ayarlanır; sekmeli ayarlar penceresinde kullanım çubuklarının renkleri, uyarı sınırları ve kalan ya da kullanılan gösterimi denenir. Koyu, camlı arayüz.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#eaf3f1;--soft:#b4c7c4;--vurgu:#8fdccb;--vurguYazi:#06211d;--kart:#142123;--zemin:30 48 51;--normal:#8fdccb;--dikkat:#eec27a;--kritik:#ff8f7d;--tint:.45;--blur:14px;--rim:.6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#070d0f;color:var(--ink);font:14px/1.45 Geist,system-ui,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--vurgu);outline-offset:2px}
+h1,h2,h3,p{margin:0}h2{font-size:15px;font-weight:600}h3{font-size:14px;font-weight:600}
+.soft{color:var(--soft)}.row{display:flex;align-items:center;gap:10px}.sp{flex:1}
+#karsi{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px}
+#karsi h1{font-size:15px;font-weight:600}#karsi p{color:var(--soft);font-size:13px;flex:1 1 300px}
+#pen{position:relative;flex:1;min-height:0;margin:0 12px 12px;border-radius:18px;overflow:hidden;background:#0e191b url(MANZARA) center/cover;isolation:isolate}
+#ic{position:absolute;inset:0;overflow-y:auto;padding:76px 16px 24px 220px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-content:start;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+.kart{background:var(--kart);border-radius:16px;padding:16px;box-shadow:0 1px 2px #0005}
+.kolon{display:grid;gap:16px;align-content:start}
+/* cam */
+.cam{position:absolute;border-radius:22px;background:rgb(var(--zemin)/var(--tint));box-shadow:0 10px 34px #0006,inset 0 1px 0 rgb(255 255 255/calc(var(--rim)*.25));z-index:3}
+.cam::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;opacity:var(--rim);background:linear-gradient(135deg,#fff 0,#ffffff40 22%,#ffffff12 50%,#ffffff30 78%,#ffffffc0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#yan{left:12px;top:12px;bottom:12px;width:192px;padding:46px 8px 8px;display:flex;flex-direction:column;gap:2px}
+#yan i{position:absolute;top:18px;width:12px;height:12px;border-radius:50%}
+#yan button,.sek button{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 12px;border-radius:14px;text-align:left}
+#yan button:hover,.sek button:hover{background:#ffffff12}.sek button{flex:none}#yan button:active,.dug:active{transform:scale(.97)}
+#yan [aria-current],.sek [aria-selected=true]{background:#ffffff24;font-weight:500}
+#yan button:disabled{opacity:.5;cursor:default;background:none}
+#ust{left:220px;top:12px;height:48px;padding:0 6px 0 18px;border-radius:24px;display:flex;align-items:center;gap:12px}
+#ust b{font-size:16px;font-weight:600}
+#ara{right:16px;top:12px;height:48px;border-radius:24px;padding:0 6px;display:flex;align-items:center;gap:6px}
+.dug{min-height:36px;padding:0 16px;border-radius:18px;background:#ffffff1a;font-weight:500}.dug:hover{background:#ffffff2a}
+.ana{background:var(--vurgu);color:var(--vurguYazi)}.ana:hover{background:color-mix(in srgb,var(--vurgu),#fff 25%)}
+/* ayarlar */
+#ayar{left:calc(50% - 250px);top:88px;width:620px;height:min(560px,calc(100% - 104px));display:flex;flex-direction:column;border-radius:26px;z-index:5}
+#ayar[hidden]{display:none}
+#bas{padding:14px 14px 8px 20px;cursor:grab;touch-action:none}#bas:active{cursor:grabbing}
+#ayar .iki{display:grid;grid-template-columns:150px minmax(0,1fr);flex:1;min-height:0}
+.sek{padding:4px 8px 12px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+#govde{overflow-y:auto;padding:4px 20px 20px 12px;display:grid;gap:18px;align-content:start;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+.alan{display:grid;gap:8px}.alan>small,.not{font-size:13px;color:var(--soft)}
+.seg{display:flex;padding:3px;border-radius:16px;background:#0005}.seg button{flex:1 0 auto;min-height:32px;padding:0 10px;border-radius:13px;white-space:nowrap}
+.seg [aria-pressed=true]{background:#ffffff2e;font-weight:500;box-shadow:0 1px 3px #0005}
+.sat{display:flex;align-items:center;gap:12px;min-height:32px}.sat>span:first-child{flex:1}
+.sat output{width:44px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:180px;accent-color:var(--vurgu)}input:disabled{opacity:.35}
+input[type=color]{width:44px;height:28px;padding:0;border:0;border-radius:9px;background:none;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:1px solid #ffffff40;border-radius:9px}
+input[type=checkbox]{appearance:none;width:42px;height:25px;border-radius:13px;background:#ffffff2b;position:relative;cursor:pointer;margin:0;transition:background .15s}
+input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform .18s}
+input[type=checkbox]:checked{background:var(--vurgu)}input[type=checkbox]:checked::after{transform:translateX(17px)}
+.renkler{display:flex;gap:8px}.renkler button{width:32px;height:32px;border-radius:50%;border:3px solid transparent;background-clip:padding-box}.renkler [aria-pressed=true]{outline:2px solid #fff}
+/* kullanım */
+.kul{display:grid;gap:18px}.kul .ar{display:grid;gap:8px}.kare{width:9px;height:9px;border-radius:3px}
+.cub{position:relative;height:8px;border-radius:4px;background:#ffffff1c;flex:1}.cub b{display:block;height:100%;border-radius:4px;transition:width .25s}
+.cub u{position:absolute;top:-4px;width:2px;height:16px;border-radius:1px;background:#fff}
+.lim{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:13px}.lim strong{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;min-width:38px}.lim p{grid-column:2/-1;color:var(--soft)}
+.halkalar{display:flex;gap:18px}.halka{text-align:center;font-size:13px}.halka svg{display:block;width:76px}
+.buyuk{display:flex;gap:26px}.buyuk strong{display:block;font-size:28px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+.pro{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.pro div{display:grid;gap:4px}
+.is{display:grid;gap:10px}.is li span:first-child{flex:none;width:34px}.is li{display:flex;gap:12px;padding:10px 0;border-top:1px solid #ffffff14}.is{list-style:none;padding:0;margin:8px 0 0}
+#kulsay{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));align-items:start}
+@media(max-width:1000px){#ic{grid-template-columns:minmax(0,1fr)}#ayar{left:auto;right:12px;width:min(620px,calc(100% - 24px))}}
+@media(max-width:720px){#yan{width:60px}#yan button{padding:0 14px;font-size:0;gap:0}#yan i{display:none}#yan{padding-top:8px}#ic{padding-left:86px}#ust{left:86px;padding-right:18px}#ust .dug{display:none}#ayar .iki{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.sek{flex-direction:row;padding:0 12px 10px}.sek button{white-space:nowrap}#govde{padding-left:20px}input[type=range]{width:110px}.seg{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header id="karsi"><h1>Kokpit cam demosu</h1><div class="seg" id="mod" style="background:#ffffff12"></div><p id="modnot"></p></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="suz"></defs></svg>
+<main id="pen">
+ <div id="ic"></div>
+ <nav id="yan" class="cam" aria-label="Ekranlar"><i style="left:18px;background:#ff5f57"></i><i style="left:38px;background:#febc2e"></i><i style="left:58px;background:#28c840"></i>
+  <button data-e="genel"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 7l6-5 6 5v7H2z"/></svg>Genel bakış</button>
+  <button data-e="kullanim"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 13a6.5 6.5 0 1111 0M8 9l3-3"/></svg>Kullanım</button>
+  <span class="sp"></span>
+  <button id="ac"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 5h7m4 0h3M1 11h3m4 0h7"/><circle cx="10" cy="5" r="2"/><circle cx="6" cy="11" r="2"/></svg>Kokpit ayarları</button></nav>
+ <div id="ust" class="cam"><b id="ekad"></b><button class="dug">Tüm projeler</button></div>
+ <div id="ara" class="cam"><button class="dug ana">Yeni görev</button></div>
+ <section id="ayar" class="cam" role="dialog" aria-label="Kokpit ayarları"><div id="bas" class="row"><h2>Kokpit ayarları</h2><span class="soft" style="font-size:13px">Sürükleyip camı dene</span><span class="sp"></span><button class="dug" id="kapat">Kapat</button></div>
+  <div class="iki"><div class="sek" role="tablist" id="sek"></div><div id="govde" role="tabpanel"></div></div></section>
+</main>
+<script>{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const S={mod:'tam',ekran:'genel',sekme:'kullanim',cam:true,say:70,blur:7,kir:70,rim:70,vurgu:'#8fdccb',
+ goster:'kullanilan',bicim:'cubuk',renk:'sade',normal:'#8fdccb',dikkat:'#eec27a',kritik:'#ff8f7d',d:80,k:95,hiz:true,cizgi:false,not:true,sifir:true,
+ a_claude:true,a_codex:true,a_agy:true,acilis:'son',bild:true,ses:false,ofis:true,isik:true};
+const ARAC=[['claude','Claude','#d8896a',[['5 saat',41,43,'2 sa 51 dk'],['Hafta',80,66,'2 g 9 sa']]],['codex','Codex','#dfe6e5',[['5 saat',62,71,'1 sa 27 dk'],['Hafta',34,38,'4 g 8 sa']]],['agy','Antigravity','#7da2ea',[['Hafta',100,37,'4 g 9 sa']]]];
+const MOD={simdi:['Şimdiki cam','Bugünkü görünüm: düz yarı saydam yüzey, kırılma ve kenar ışığı yok.'],herdr:['Herdr’da olabilen','Kenar ışığı ve yüzen yuvarlak paneller var, sol menü saydam. İçeriğin üstündeki paneller dolu kalır, ışık kırılmaz.'],tam:['Tam Liquid Glass','Arkadaki içerik bulanıklaşır ve kenarda bükülür. Bunun için Herdr’ın kendisinin değişmesi gerekir.']};
+const chrom=!!(window.chrome||navigator.userAgentData?.brands?.some(b=>/Chromium/.test(b.brand)));
+
+// Kenar bandında arkadaki görüntüyü içeriden örnekleyen bükme haritası.
+function harita(el,i){
+ const w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight);if(!w||!h)return;
+ const r=Math.min(parseFloat(getComputedStyle(el).borderRadius),w/2,h/2),band=Math.min(34,h/2.1),c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d'),im=x.createImageData(w,h),p=im.data;
+ for(let y=0;y<h;y++)for(let a=0;a<w;a++){
+  const dx=a+.5-w/2,dy=y+.5-h/2,qx=Math.abs(dx)-(w/2-r),qy=Math.abs(dy)-(h/2-r);let nx=0,ny=0,d;
+  if(qx>0&&qy>0){const l=Math.hypot(qx,qy)||1;nx=qx/l;ny=qy/l;d=r-l}else if(qx>qy){nx=1;d=r-qx}else{ny=1;d=r-qy}
+  const m=d<band?Math.pow(1-Math.max(0,d)/band,2.2):0,o=(y*w+a)*4;
+  p[o]=128-127*nx*Math.sign(dx)*m;p[o+1]=128-127*ny*Math.sign(dy)*m;p[o+2]=128;p[o+3]=255}
+ x.putImageData(im,0,0);
+ let f=document.getElementById('k'+i);
+ if(!f){f=document.createElementNS('http://www.w3.org/2000/svg','filter');f.id='k'+i;$('#suz').append(f)}
+ for(const [k,v] of Object.entries({x:0,y:0,width:w,height:h,filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'}))f.setAttribute(k,v);
+ f.innerHTML=`<feImage href="${c.toDataURL()}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${S.kir*1.9}" xChannelSelector="R" yChannelSelector="G"/>`}
+function camlar(){
+ const tam=S.mod==='tam',st=document.documentElement.style;
+ const tint=!S.cam?1:S.mod==='simdi'?.85:1-S.say/100;
+ st.setProperty('--tint',tint);st.setProperty('--rim',S.mod==='simdi'||!S.cam?.12:S.rim/100);
+ $$('.cam').forEach((el,i)=>{let b='none';
+  // Yazı taşıyan pencere okunur kalsın diye daha çok bulanık ve koyu.
+  const yazi=el.id==='ayar'||el.id==='yan';// Bulanıklık yokken içeriğin üstündeki cam neredeyse dolu olmalı; yalnız sol menü duvar kâğıdını gösterir.
+  const son=!S.cam?1:tam?(yazi?Math.min(1,tint+.22):tint):el.id==='yan'?tint:.97;el.style.background=`rgb(var(--zemin)/${son})`;
+  if(tam&&S.cam){b=`blur(${yazi?S.blur*1.4:S.blur/2}px) saturate(1.7) brightness(1.15)`;if(chrom&&S.kir>0&&!matchMedia('(prefers-reduced-transparency:reduce)').matches){harita(el,i);b+=` url(#k${i})`}}
+  el.style.backdropFilter=b;el.style.webkitBackdropFilter=b.replace(/ url.*/,'')})}
+
+const seviye=u=>u>=S.k?'kritik':u>=S.d?'dikkat':'normal';
+const asar=(u,g)=>u<100&&u/g*100>100;
+function dolgu(u,g,arac){let s=seviye(u);if(s==='normal'&&S.hiz&&asar(u,g))s='dikkat';return s==='normal'&&S.renk==='arac'?arac:S.renk==='tek'?S.normal:S[s]}
+function kullanim(genis){
+ const kalan=S.goster==='kalan',liste=ARAC.filter(a=>S['a_'+a[0]]);
+ if(!liste.length)return '<p class="soft">Gösterilecek araç seçilmedi.</p>';
+ return liste.map(([id,ad,ar,lim])=>{
+  const sn=lim.map(([n,u,g,z])=>{const v=kalan?100-u:u,t=kalan?100-g:g,r=dolgu(u,g,ar),y=[];
+   if(S.not&&u>=100)y.push('Sınır doldu.');else if(S.not&&asar(u,g))y.push('Bu hızla yenilenmeden biter.');if(S.sifir)y.push(z+' sonra yenilenir.');
+   const nt=y.length?`<p>${y.join(' ')}</p>`:'';
+   if(S.bicim==='halka')return `<div class="halka"><svg viewBox="0 0 76 76" role="img" aria-label="${n} yüzde ${v}"><g fill="none" stroke-width="7" transform="rotate(-90 38 38)"><circle cx="38" cy="38" r="32" stroke="#ffffff1c"/><circle cx="38" cy="38" r="32" stroke="${r}" stroke-linecap="${v?'round':'butt'}" pathLength="100" stroke-dasharray="${v} 100"/></g><text x="38" y="43" text-anchor="middle" fill="#eaf3f1" font-size="15" font-weight="600">%${v}</text></svg>${n}</div>`;
+   if(S.bicim==='sayi')return `<div><strong style="color:${r===S.normal?'inherit':r}">%${v}</strong><span class="soft">${n}</span></div>`;
+   return `<div class="lim"><span class="soft">${n}</span><div class="cub"><b style="width:${v}%;background:${r}"></b>${S.cizgi&&u<100?`<u style="left:${t}%" title="Geçen süre"></u>`:''}</div><strong>%${v}</strong>${nt}</div>`}).join('');
+  const sar={cubuk:sn,halka:`<div class="halkalar">${sn}</div>`,sayi:`<div class="buyuk">${sn}</div>`}[S.bicim];
+  return `<div class="ar ${genis?'kart':''}"><div class="row"><span class="kare" style="background:${ar}"></span><h3>${ad}</h3></div>${sar}</div>`}).join('')}
+const baslik=()=>`<div class="row"><h2>${S.goster==='kalan'?'Kalan kullanım':'Kullanım'}</h2><span class="sp"></span><span class="soft" style="font-size:13px">${S.goster==='kalan'?'Kalan':'Kullanılan'} %</span></div>`;
+function ekran(){
+ $('#ekad').textContent=S.ekran==='genel'?'Genel bakış':'Kullanım';$$('#yan [data-e]').forEach(b=>b.dataset.e===S.ekran?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ $('#ic').innerHTML=S.ekran==='kullanim'?`<div class="kolon" style="grid-column:1/-1">${baslik()}<div class="kul" id="kulsay">${kullanim(1)}</div></div>`:
+ `<div class="kolon"><section class="kart" style="background:#3a2a24"><h3>Yerel veritabanını yükselten migration çalıştırılsın mı?</h3><p class="soft" style="margin:4px 0 14px">kod-2, mobil-uygulama. Şema yükselmeden testler çalışmıyor.</p><div class="row"><button class="dug ana">Evet, bir kez çalıştır</button><button class="dug">Hayır</button></div></section>
+ <div class="pro">${[['mobil-uygulama','7 görevden 2 bitti','4 ajan çalışıyor'],['web-sitesi','3 görevden 1 bitti','1 ajan çalışıyor'],['api-servisi','2 görevden 1 bitti','Ajan boşta']].map(p=>`<div class="kart"><h3>${p[0]}</h3><span>${p[1]}</span><span class="soft">${p[2]}</span></div>`).join('')}</div>
+ <section class="kart"><h2>Son işler</h2><ul class="is">${['Oturum süresi dolmadan yenilensin','Bildirim ayarları ekranı','Klavye ile gezilen menü','Liste uçlarına sayfalama','Profil fotoğrafı yükleme','Hata iletilerini sadeleştir','Giriş ekranı testleri','Tema değişkenleri','Görselleri küçült','Hız sınırı','İletişim formu doğrulaması'].map((x,i)=>`<li><span class="soft">T-${i+1}</span><span>${x}</span><span class="sp"></span><span class="soft">${['Yapılıyor','Denetim','Denetim','Denetim','Plan','Plan','Bitti','Bitti','Bitti','Bitti','Plan'][i]}</span></li>`).join('')}</ul></section><p class="soft">Projeler ve yüzdeler örnektir.</p></div>
+ <aside class="kart kul" style="align-self:start">${baslik()}${kullanim()}</aside>`}
+
+const seg=(k,ad,o,n='')=>`<div class="alan"><h3>${ad}</h3><div class="seg" role="group" aria-label="${ad}">${o.map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${S[k]===v}">${t}</button>`).join('')}</div>${n?`<small>${n}</small>`:''}</div>`;
+const tik=(k,ad,n='')=>`<label class="sat"><span>${ad}${n?`<br><span class="not">${n}</span>`:''}</span><input type="checkbox" id="${k}" data-k="${k}" ${S[k]?'checked':''}></label>`;
+const kay=(k,ad,a,b,e,kap)=>`<label class="sat"><span>${ad}</span><input type="range" id="${k}" data-k="${k}" min="${a}" max="${b}" value="${S[k]}" ${kap?'disabled':''}><output>${e(S[k])}</output></label>`;
+const rk=(k,ad)=>`<label class="sat"><span>${ad}</span><input type="color" id="${k}" data-k="${k}" value="${S[k]}"></label>`;
+const yz=v=>'%'+v,px=v=>v+' px';
+const SEK={genel:['Genel',()=>seg('acilis','Açılışta',[['son','Son ekran'],['genel','Genel bakış']])],
+ gorunum:['Görünüm',()=>{const t=S.mod==='tam';return tik('cam','Cam efekti','Kapalıyken paneller tamamen düz olur.')+`<div class="alan"><h3>Cam ayarları</h3>${kay('say','Saydamlık',0,90,yz,!S.cam||S.mod==='simdi')}${kay('blur','Bulanıklık',0,40,px,!S.cam||!t)}${kay('kir','Kenarda kırılma',0,100,yz,!S.cam||!t)}${kay('rim','Kenar ışığı',0,100,yz,!S.cam||S.mod==='simdi')}${t?(chrom?'':'<small>Bu tarayıcı kırılmayı çizemiyor. Chrome veya Edge’de aç.</small>'):'<small>Kapalı olanlar seçili görünümde çalışmaz. Yukarıdan “Tam Liquid Glass” seçince açılır.</small>'}</div><div class="alan"><h3>Vurgu rengi</h3><div class="renkler">${[['#8fdccb','Nane'],['#7db4ef','Mavi'],['#c4a7f5','Mor'],['#f0a6c8','Pembe'],['#eed08a','Sarı'],['#a5d98a','Yeşil']].map(([c,a])=>`<button data-k="vurgu" data-v="${c}" aria-label="${a}" aria-pressed="${S.vurgu===c}" style="background-color:${c}"></button>`).join('')}</div></div>`}],
+ kullanim:['Kullanım',()=>seg('goster','Yüzde neyi göstersin',[['kullanilan','Kullanılan'],['kalan','Kalan']])+seg('bicim','Biçim',[['cubuk','Çubuk'],['halka','Halka'],['sayi','Yalnız sayı']])+seg('renk','Renklendirme',[['sade','Duruma göre'],['arac','Araç rengi'],['tek','Tek renk']],{sade:'Normal renkte durur, sınıra yaklaşınca değişir.',arac:'Her araç kendi renginde durur, sınıra yaklaşınca değişir.',tek:'Renk hiç değişmez.'}[S.renk])
+ +`<div class="alan"><h3>Renkler</h3>${rk('normal','Normal')}${rk('dikkat','Dikkat')}${rk('kritik','Kritik')}</div><div class="alan"><h3>Ne zaman değişsin</h3>${kay('d','Dikkat, kullanım',50,95,yz)}${kay('k','Kritik, kullanım',55,100,yz)}${tik('hiz','Hızlı tüketimde de dikkat rengi','Bu hızla yenilenmeden bitecekse.')}</div>
+ <div class="alan"><h3>Ek bilgiler</h3>${tik('cizgi','Geçen süre çizgisi','Dolgu çizgiyi geçtiyse süreden hızlı tüketiyorsun. Yalnız çubukta görünür.')}${tik('not','Bitiş tahmini')}${tik('sifir','Yenilenme zamanı')}</div><div class="alan"><h3>Gösterilen araçlar</h3>${tik('a_claude','Claude')}${tik('a_codex','Codex')}${tik('a_agy','Antigravity')}</div>`],
+ bildirim:['Bildirimler',()=>tik('bild','Bildirim kartları')+tik('ses','Soru gelince ses çal')],
+ ofis:['Ofis',()=>tik('ofis','Karakter hareketleri')+tik('isik','Günün saatine göre ışık')],
+ projeler:['Projeler',()=>'<p class="soft">Proje adı, talimat dosyası ve görev ayarları burada, proje proje.</p>']};
+function ayar(odak){
+ $('#sek').innerHTML=Object.entries(SEK).map(([k,[a]])=>`<button role="tab" data-s="${k}" aria-selected="${S.sekme===k}">${a}</button>`).join('');
+ const g=$('#govde'),y=g.scrollTop;g.innerHTML=SEK[S.sekme][1]();g.scrollTop=y;
+ if(odak)document.querySelector(odak)?.focus({preventScroll:true})}
+function ust(){$('#mod').innerHTML=Object.entries(MOD).map(([k,[a]])=>`<button data-k="mod" data-v="${k}" aria-pressed="${S.mod===k}">${a}</button>`).join('');$('#modnot').textContent=MOD[S.mod][1]}
+function vurgu(){document.documentElement.style.setProperty('--vurgu',S.vurgu)}
+function hepsi(odak){vurgu();ust();ekran();ayar(odak);camlar()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.k){if(d.k==='vurgu'&&S.normal===S.vurgu)S.normal=d.v;S[d.k]=d.v;hepsi(`[data-k="${d.k}"][data-v="${d.v}"]`)}
+ else if(d.s){S.sekme=d.s;$('#govde').scrollTop=0;ayar(`[data-s="${d.s}"]`)}
+ else if(d.e){S.ekran=d.e;ekran();$('#ic').scrollTop=0}
+ else if(b.id==='ac'){const a=$('#ayar');a.hidden=!a.hidden;camlar()}
+ else if(b.id==='kapat'){$('#ayar').hidden=true;$('#ac').focus()}});
+let kare=0;
+document.addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;
+ S[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;
+ if(k==='d'&&S.k<S.d+5)S.k=Math.min(100,S.d+5);if(k==='k'&&S.d>S.k-5)S.d=S.k-5;
+ if(el.type==='checkbox')return hepsi('#'+k);
+ for(const o of ['d','k']){const r=$('#'+o);if(r){r.value=S[o];r.parentNode.lastChild.textContent=yz(S[o])}}
+ if(el.type==='range'&&!'dk'.includes(k))el.parentNode.lastChild.textContent=(k==='blur'?px:yz)(S[k]);
+ cancelAnimationFrame(kare);kare=requestAnimationFrame(()=>{ekran();if(['say','blur','kir','rim'].includes(k))camlar()})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#ayar').hidden=true});
+{const a=$('#ayar'),h=$('#bas');let s=null;
+ h.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;s=[e.clientX-a.offsetLeft,e.clientY-a.offsetTop];h.setPointerCapture(e.pointerId)});
+ h.addEventListener('pointermove',e=>{if(!s)return;const p=$('#pen');a.style.right='auto';a.style.left=Math.max(80-a.offsetWidth,Math.min(p.clientWidth-80,e.clientX-s[0]))+'px';a.style.top=Math.max(0,Math.min(p.clientHeight-60,e.clientY-s[1]))+'px'});
+ for(const x of ['pointerup','pointercancel'])h.addEventListener(x,()=>s=null)}
+let zam;new ResizeObserver(()=>{clearTimeout(zam);zam=setTimeout(camlar,120)}).observe($('#pen'));
+hepsi();
+}</script></body></html>

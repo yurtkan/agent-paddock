@@ -1,4 +1,5 @@
 import { tahmin } from "./kota.js";
+import { esikEki, KULLANIM_VARSAYILAN } from "./kullanim-ayar.js";
 
 const DAKIKA = 60_000;
 
@@ -56,13 +57,25 @@ export function tahminSozu(pencere, tahmin, simdi) {
   return "Bu hızla yetiyor.";
 }
 
-/** Kota uyarısının tek kaynağı: hız, ölçüm anındaki geçen süreye göre hesaplanır. */
-export function kotaDurumu(pencere, olcum, simdi) {
+/** Uyarı seviyesinin tek kuralı: normal | dikkat | kritik. Eşikler kullanılan yüzdeye göredir;
+ *  hız, ölçüm anındaki geçen süreye göre hesaplanır. */
+export function kullanimSeviyesi(pencere, olcum, simdi, ayar = KULLANIM_VARSAYILAN) {
+  if (yenilenmeGecti(pencere.yenilenme, simdi)) return "normal";
+  if (sinirDolu(pencere.yuzde) || pencere.yuzde > ayar.kritik) return "kritik";
+  return pencere.yuzde > ayar.dikkat || (ayar.hizUyarisi && tahmin(pencere, olcum).asiyor) ? "dikkat" : "normal";
+}
+
+/** Seviye ve altına yazılacak haber. */
+export function kotaDurumu(pencere, olcum, simdi, ayar = KULLANIM_VARSAYILAN) {
   const gecti = yenilenmeGecti(pencere.yenilenme, simdi);
   const dolu = sinirDolu(pencere.yuzde);
-  const ongoru = gecti || dolu ? null : tahmin(pencere, olcum);
+  const seviye = kullanimSeviyesi(pencere, olcum, simdi, ayar);
+  const ongoru = gecti || dolu || !ayar.hizUyarisi ? null : tahmin(pencere, olcum);
+  const esik = pencere.yuzde > ayar.kritik ? ayar.kritik : ayar.dikkat;
   const haber = gecti ? yenilenmeSozu(pencere.yenilenme, simdi)
     : dolu || ongoru?.asiyor ? tahminSozu(pencere, ongoru, simdi)
-    : pencere.yuzde > 80 ? "Kullanım %80’i geçti." : null;
-  return { gecti, dolu, haber, uyari: Boolean(haber) && !gecti };
+    : seviye === "normal" ? null
+    : ayar.goster === "kalan" ? (pencere.yuzde > ayar.kritik ? "Kritik eşik aşıldı." : "Dikkat eşiği aşıldı.")
+    : `Kullanım %${esik}’${esikEki(esik)} geçti.`;
+  return { gecti, dolu, haber, seviye, uyari: seviye !== "normal" };
 }

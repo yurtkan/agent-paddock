@@ -4,7 +4,7 @@ import { h_flex, v_flex, Button, ScrollHandle } from "gpui-base";
 import { exec, props, closeOverlay, checking, window } from "herdr";
 import { ayarAc } from "../ortak/ayarlar.js";
 import { renk, OLCU } from "../ortak/tema.js";
-import { ikon, mesaj, iskelet, dugme, durumNoktasi } from "../ortak/parcalar.js";
+import { camKart, camPencere, camSatir, kose, ikon, mesaj, iskelet, dugme, durumNoktasi } from "../ortak/parcalar.js";
 import { projeler, projeSec, seciliProje, listeDurumu, anahtarYol, projeKapat, kapatmaHedefi, yeniProjeAc } from "../ortak/proje.js";
 import { PanoErisim } from "../ortak/pano.js";
 import { yerelTumAjanlar } from "../ortak/yanit.js";
@@ -169,7 +169,7 @@ export default class ProjeMenu {
     const t = renk();
     const k = anahtarYol(proje.yol);
     const hedef = kapatmaHedefi(proje.yol);
-    return v_flex().flex_none().gap(8).p(12).rounded(OLCU.kose).bg(t.selected)
+    return camKart(v_flex().flex_none().gap(8).p(12).rounded(OLCU.kose).bg(t.selected)
       .child(div().truncate().font_medium().text_color(t.foreground).child(proje.ad))
       .child(div().text_size(13).text_color(t.muted).child(`${this.onay.degisti ? "Terminaller değişti. " : ""}${hedef.terminal} terminal kapanacak. ${hedef.yardimci ? `${hedef.yardimci} yardımcı ajan da kapanır. ` : ""}Dosyalar silinmez.`))
       .child(h_flex().gap(8)
@@ -177,7 +177,7 @@ export default class ProjeMenu {
         .child(this.izle(dugme(`proje-vazgec-${k}`, "Vazgeç", (cx) => {
           this.onay = null;
           this.odakla(k, cx);
-        }), k)));
+        }), k))), { secili: true });
   }
 
   // Ayar simgesi hep görünür; ✕ satırın üstüne binen katmanda, üzerine gelince ya da odakta.
@@ -188,7 +188,7 @@ export default class ProjeMenu {
     const k = anahtarYol(proje.yol);
     const gorunur = this.etkinSatir(k);
     const ayar = Button.new(`proje-ayar-${k}`).accessibility_label(`${proje.ad} proje ayarları`).tooltip("Proje ayarları")
-      .flex().flex_none().items_center().justify_center().size(28).rounded(OLCU.kose).cursor_pointer()
+      .flex().flex_none().items_center().justify_center().size(28).rounded(kose("cip")).cursor_pointer()
       .border_1().border_color("#00000000")
       .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
       .on_click(() => {
@@ -197,7 +197,7 @@ export default class ProjeMenu {
       })
       .child(ikon("gear").text_color(t.muted));
     const kapat = Button.new(`proje-kapat-${k}`).accessibility_label(`${proje.ad} projesini kapat`)
-      .flex().flex_none().items_center().justify_center().size(28).rounded(OLCU.kose).cursor_pointer()
+      .flex().flex_none().items_center().justify_center().size(28).rounded(kose("cip")).cursor_pointer()
       .border_1().border_color(t.border).bg(t.selected).text_size(12).text_color(t.foreground)
       .hover((s) => s.border_color(t.muted))
       .on_click((_e, cx) => this.kapatIste(proje, cx))
@@ -217,7 +217,7 @@ export default class ProjeMenu {
     const t = renk();
     // ✕ göründüğünde altında kalan sayı ve rakam gizlenir. Sağdaki 36 px ayar simgesinindir.
     const gizli = anahtar !== "hepsi" && this.etkinSatir(anahtar);
-    return this.izle(Button.new(`proje-${anahtar}`), anahtar)
+    return camSatir(this.izle(Button.new(`proje-${anahtar}`), anahtar)
       .flex().flex_none().items_center().gap(12).h(48).pl(12).pr(gizli ? 76 : 44).rounded(OLCU.kose).cursor_pointer()
       .border_1().border_color("#00000000")
       .when(secili, (el) => el.bg(t.selected))
@@ -231,7 +231,7 @@ export default class ProjeMenu {
         // ✕ göründüğünde sayı onun soluna kayar, rakam gizlenir.
         .when(bekleyen > 0, (el) => el.child(durumNoktasi("blocked", { metin: String(bekleyen) })))
         .when(!gizli, (el) => el.child(div().w(12).flex_none().text_right().text_size(12).font_family("JetBrains Mono")
-          .text_color(t.muted).child(rakam <= 9 ? String(rakam) : ""))));
+          .text_color(t.muted).child(rakam <= 9 ? String(rakam) : "")))), secili);
   }
 
   satirlar(cx) {
@@ -262,16 +262,16 @@ export default class ProjeMenu {
     this.eksikTutamac(cx);
     this.ilkOdak(cx);
     const t = renk();
-    return v_flex().id("proje-menu").size_full().p(8).bg(t.popover).text_size(14).line_height("20px")
+    return camPencere(v_flex().id("proje-menu").size_full().p(8).bg(t.popover).text_size(14).line_height("20px")
       .on_key_down((e, cx) => this.tus(e, cx))
       .child(v_flex().id("proje-liste").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.kaydir).children(this.satirlar(cx)))
       .child(div().flex_none().h(1).my(8).bg(t.border))
-      .child(this.izle(Button.new("proje-yeni"), "yeni")
+      .child(camSatir(this.izle(Button.new("proje-yeni"), "yeni")
         .flex().flex_none().items_center().justify_start().gap(12).h(44).px(12).rounded(OLCU.kose).cursor_pointer()
         .border_1().border_color("#00000000").font_medium().text_color(t.accent)
         .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.odak))
         .on_click(() => this.yeni())
         .child(ikon("plus", 18).text_color(t.accent))
-        .child("Yeni proje ekle"));
+        .child("Yeni proje ekle"))));
   }
 }

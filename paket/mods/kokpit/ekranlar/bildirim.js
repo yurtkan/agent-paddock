@@ -1,7 +1,7 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { checking, closeOverlay, hc, notify, setShared, shared } from "herdr";
-import { ajanAdi, aracKaresi, baglanti, dugme } from "../ortak/parcalar.js";
+import { ajanAdi, aracKaresi, baglanti, camPencere, dugme, camAlan, kose } from "../ortak/parcalar.js";
 import { renk } from "../ortak/tema.js";
 import { PanoErisim } from "../ortak/pano.js";
 import { bosaltilir } from "../cekirdek/etkilesim.js";
@@ -138,13 +138,13 @@ export default class Bildirim {
         { birincil: i === 0, kapali })
         .h_auto().min_h(36).max_w_full().py(4).accessibility_label(s));
 
-    const kart = v_flex().id("bildirim").w(width).max_h(azamiBoy).rounded(12).overflow_hidden()
+    const kart = camPencere(v_flex().id("bildirim").w(width).max_h(azamiBoy).rounded(12).overflow_hidden()
       .border_1().border_color(t.blockKenar).bg(t.popover).text_color(t.foreground).text_size(14).line_height("20px")
       .when(olculuyor, (el) => el.opacity(0))
       .on_size_change(({ height }) => {
         const boy = Math.ceil(height / zoom);
         if (boy !== icerikBoyu && boy > 0) setShared(BILDIRIM_OLCU, { ornek, boy, hata: this.hata });
-      });
+      }), { cerceve: true });
     if (!this.gozAt) {
       return kart.child(v_flex().px(16).py(12).min_h(0)
         .child(ust)
@@ -170,7 +170,7 @@ export default class Bildirim {
           .when(!gorev, (el) => el.child(dugme("bildirim-ac", "Terminali aç", (cx) => this.ac(cx), { birincil: true, kapali })))
           // Yanıt alanı seçeneklerle aynı satırda; sığmazsa alta iner.
           .when(Boolean(gorev && this.yanit), (el) => el.child(h_flex().flex_1().flex_basis(260).min_w(216).gap(8)
-            .child(h_flex().flex_1().min_w_0().h(36).px(12).items_center().rounded(8).border_1().border_color(t.border).bg(t.raised)
+            .child(camAlan(h_flex().flex_1().min_w_0().h(36).px(12).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.raised))
               .child(Input.new(this.yanit).flex_1().text_color(t.foreground)))
             .child(dugme("bildirim-gonder", "Gönder", (cx) => this.serbestYanit(cx), { kapali })))))
         .when(Boolean(gorev), (el) => el.child(h_flex().child(baglanti("bildirim-ac", "Görevi aç", (cx) => this.ac(cx))))));
