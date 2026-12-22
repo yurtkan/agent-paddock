@@ -2,6 +2,7 @@
 // alamadığı için bütün ekranlar bu klasörde yaşar.
 import { View, div } from "gpui-kit";
 import { props, nextCommand, checking, setShared } from "herdr";
+import { dilAyarla, m } from "./cekirdek/dil.js";
 import { kokpitAyar } from "./ortak/ayarlar.js";
 import Menu from "./ekranlar/menu.js";
 import Ust from "./ekranlar/ust.js";
@@ -25,6 +26,9 @@ import TemaMenu from "./ekranlar/tema-menu.js";
 import KokpitAyar from "./ekranlar/kokpit-ayar.js";
 import MakineMenu from "./ekranlar/makine-menu.js";
 
+// Her çizim ve komuttan önce: dil ayarı değişmiş olabilir.
+const dilUygula = () => dilAyarla(kokpitAyar().dil);
+
 // Düzende boşluk tutan blok.
 class Bosluk { render() { return div(); } }
 
@@ -37,6 +41,7 @@ const PARCALAR = {
 
 export default class Kokpit extends View {
   init(_props, cx) {
+    dilUygula();
     const p = props() ?? {};
     // "Açılışta: Genel bakış": "ust" son ekranı geri yüklemeden önce, oturumda bir kez.
     if (p.parca === "ust" && !checking() && !sessionStorage.getItem("kokpit.acildi")) {
@@ -49,12 +54,16 @@ export default class Kokpit extends View {
     if ((this.parca?.odaklan || this.parca?.komut) && !checking()) cx.spawn(async (cx) => {
       for (;;) {
         const komut = await nextCommand();
+        dilUygula();
         if (komut === "focus") this.parca.odaklan?.();
         else this.parca.komut?.(komut);
         cx.notify();
       }
     });
   }
-  render(cx) { return this.parca ? this.parca.render(cx) : div().child("Bilinmeyen parça"); }
+  render(cx) {
+    dilUygula();
+    return this.parca ? this.parca.render(cx) : div().child(m("Bilinmeyen parça"));
+  }
   async close(cx) { await this.parca?.close?.(cx); }
 }

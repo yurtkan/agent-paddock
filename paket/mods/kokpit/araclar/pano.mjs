@@ -17,18 +17,18 @@ const dosyaAdi = "pano.json";
 const kodCozucu = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const beklemeAlani = new Int32Array(new SharedArrayBuffer(4));
 
-const yardim = `Kullanım: node pano.mjs [--proje klasör] <komut>
+const yardim = `Usage: node pano.mjs [--proje folder] <command>
   liste [--json]
-  ekle "ad" [--yazan claude:sonnet] [--denetleyen codex:gpt-6.2-sol] [--bagimli 1,2] [--json]
+  ekle "title" [--yazan claude:sonnet] [--denetleyen codex:gpt-6.2-sol] [--bagimli 1,2] [--json]
   tasi 3 denetim
-  bagla 3 yazan [adres]
-  oturum 3 yazan <oturum-kimliği>
+  bagla 3 yazan [address]
+  oturum 3 yazan <session-id>
   ayar-yaz '{"ayarlar":{},"onceki":null}'
-  sor 3 "soru" [--secenek "Evet"] [--secenek "Hayır"] [--aciklama "neden soruluyor"] [--onay]
+  sor 3 "question" [--secenek "Yes"] [--secenek "No"] [--aciklama "why you ask"] [--onay]
   yanitla 3
   sil 3
   islem '{"ad":"tasi","args":[3,"denetim"]}'
-  geri-al <özet>
+  geri-al <digest>
   yardim`;
 
 function dosyaIslemi(islem) {
@@ -62,7 +62,7 @@ function panoMetni(yol) {
     return kodCozucu.decode(veri);
   } catch (hata) {
     if (hata.code !== "ERR_ENCODING_INVALID_ENCODED_DATA") throw hata;
-    throw new Error("Pano dosyasında geçersiz UTF-8 var");
+    throw new Error("The board file contains invalid UTF-8");
   }
 }
 
@@ -246,15 +246,15 @@ async function islemUygula(klasor, yol, json) {
   try {
     istek = JSON.parse(json);
   } catch {
-    throw new Error("İşlem JSON biçiminde olmalı");
+    throw new Error("The operation must be JSON");
   }
-  if (!Object.hasOwn(ISLEMLER, istek?.ad) || !Array.isArray(istek.args)) throw new Error("Bu işleme izin yok");
+  if (!Object.hasOwn(ISLEMLER, istek?.ad) || !Array.isArray(istek.args)) throw new Error("This operation is not allowed");
   const uygula = (pano, simdi) => {
     // Kullanıcının gördüğü kart (yazan, denetleyen, aşama) kilit altında doğrulanır.
     if (istek.ad === "devret" && istek.gorulen) {
       const gorev = pano.gorevler.find((g) => g.no === istek.args[0]);
       if (["yazanAjan", "denetleyenAjan", "asama"].some((alan) => gorev?.[alan] !== istek.gorulen[alan])) {
-        throw new Error("Kart değişti, yeniden dene");
+        throw new Error("The card changed, try again");
       }
     }
     // sil zaman almaz.
@@ -281,12 +281,12 @@ async function islemUygula(klasor, yol, json) {
 
 /** Pano hâlâ kaydın sonuç halindeyse önceki metni geri yükler; sonNo düşmez. */
 async function geriAl(klasor, yol, kimlik) {
-  if (!/^[0-9a-f-]{36}$/.test(kimlik)) throw new Error("Geri alma kimliği geçersiz");
+  if (!/^[0-9a-f-]{36}$/.test(kimlik)) throw new Error("Invalid undo ID");
   const kaydiOku = () => {
     const saklanan = panoMetni(geriYolu(kimlik));
-    if (saklanan === null) throw new Error("Bu adım artık geri alınamıyor");
+    if (saklanan === null) throw new Error("This step can no longer be undone");
     const kayit = JSON.parse(saklanan);
-    if (kayit.yol !== yol) throw new Error("Geri alma kaydı bu panoya ait değil");
+    if (kayit.yol !== yol) throw new Error("The undo record belongs to another board");
     return kayit;
   };
   // Geçersiz istek .herdr klasörü açmasın.
@@ -296,7 +296,7 @@ async function geriAl(klasor, yol, kimlik) {
   await panoyuDegistir(klasor, yol, (pano, simdi, metin) => {
     // Kilit altında yeniden okunur: beklerken budanmış ya da özeti güncellenmiş olabilir.
     kayit = kaydiOku();
-    if (metin === null || icerikOzeti(metin) !== kayit.ozet) throw new Error("Pano bu arada değişti");
+    if (metin === null || icerikOzeti(metin) !== kayit.ozet) throw new Error("The board changed in the meantime");
     const eski = coz(kayit.onceki);
     const sonuc = { ...eski, sonNo: Math.max(eski.sonNo, pano.sonNo) };
     ozet = icerikOzeti(yaz(sonuc));
@@ -312,7 +312,7 @@ async function geriAl(klasor, yol, kimlik) {
         utimesSync(k.dosya, new Date(k.zaman), new Date(k.zaman));
       }
     } catch {
-      // Güncellenemeyen adım "Pano bu arada değişti" ile reddedilir.
+      // Güncellenemeyen adım "The board changed in the meantime" ile reddedilir.
     }
     try {
       kaldir(geriYolu(kimlik));
@@ -333,19 +333,19 @@ function ayristir(argumanlar) {
       continue;
     }
     if (arguman === "--json" || arguman === "--onay") {
-      if (secimler.has(arguman)) throw new Error(`${arguman} bir kez kullanılabilir`);
+      if (secimler.has(arguman)) throw new Error(`${arguman} can be used only once`);
       secimler.set(arguman, true);
       continue;
     }
     if (!["--proje", "--yazan", "--denetleyen", "--bagimli", "--secenek", "--aciklama"].includes(arguman)) {
-      throw new Error(`Bilinmeyen seçenek: ${arguman}`);
+      throw new Error(`Unknown option: ${arguman}`);
     }
     const deger = argumanlar[++i];
-    if (deger === undefined || deger.startsWith("--")) throw new Error(`${arguman} için değer gerekli`);
+    if (deger === undefined || deger.startsWith("--")) throw new Error(`${arguman} needs a value`);
     if (arguman === "--secenek") {
       secimler.set(arguman, [...(secimler.get(arguman) ?? []), deger]);
     } else {
-      if (secimler.has(arguman)) throw new Error(`${arguman} bir kez kullanılabilir`);
+      if (secimler.has(arguman)) throw new Error(`${arguman} can be used only once`);
       secimler.set(arguman, deger);
     }
   }
@@ -354,7 +354,7 @@ function ayristir(argumanlar) {
 
 function numara(metin) {
   if (!/^[1-9][0-9]*$/.test(metin) || !Number.isSafeInteger(Number(metin))) {
-    throw new Error("Görev numarası geçersiz");
+    throw new Error("Invalid task number");
   }
   return Number(metin);
 }
@@ -362,13 +362,13 @@ function numara(metin) {
 function aracSecimi(deger) {
   if (deger === undefined) return null;
   const eslesme = /^(claude|codex|agy):(.+)$/.exec(deger);
-  if (!eslesme) throw new Error("Ajan seçimini araç:model biçiminde yazın");
+  if (!eslesme) throw new Error("Write the agent choice as tool:model");
   return { arac: eslesme[1], model: eslesme[2] };
 }
 
 function projeKoku(proje) {
   if (proje !== undefined) {
-    if (!proje.trim()) throw new Error("Proje klasörü boş olamaz");
+    if (!proje.trim()) throw new Error("The project folder cannot be empty");
     return resolve(proje);
   }
   const git = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", windowsHide: true });
@@ -378,10 +378,10 @@ function projeKoku(proje) {
 async function ayarYaz(klasor, istekMetni) {
   const { ayarlar, onceki } = JSON.parse(istekMetni);
   const temiz = ayarlariDogrula(ayarlar);
-  if (onceki !== null && typeof onceki !== "string") throw new Error("Önceki ayar metni gerekli");
+  if (onceki !== null && typeof onceki !== "string") throw new Error("The previous settings text is required");
   const yol = join(klasor, "ayarlar.json");
   const bagDenetle = (hedef) => {
-    if (varsa(() => lstatSync(hedef))?.isSymbolicLink()) throw new Error("Proje ayarlarında sembolik bağ kullanılamaz");
+    if (varsa(() => lstatSync(hedef))?.isSymbolicLink()) throw new Error("Project settings cannot use symbolic links");
   };
   bagDenetle(klasor);
   const metniOku = (hedef) => {
@@ -391,16 +391,16 @@ async function ayarYaz(klasor, istekMetni) {
     return veri === null ? null : kodCozucu.decode(veri);
   };
   await atomikDegistir(klasor, yol, metniOku, yaz, ayarlariCoz, (_ayarlar, _simdi, metin) => {
-    if (metin !== onceki) throw new Error("Ayarlar değişti. Pencereyi yeniden aç.");
+    if (metin !== onceki) throw new Error("The settings changed. Reopen the window.");
     return temiz;
   });
 }
 
 function oturumKaydet(pano, no, rol, kimlik, simdi) {
-  if (!["yazan", "denetleyen"].includes(rol) || !oturumGecerli(kimlik)) throw new Error("Ajan rolü veya oturum kimliği geçersiz");
+  if (!["yazan", "denetleyen"].includes(rol) || !oturumGecerli(kimlik)) throw new Error("Invalid agent role or session ID");
   const gorev = pano.gorevler.find((g) => g.no === no);
   const adres = process.env.HC_TERMINAL_ID;
-  if (!adres || gorev?.[`${rol}Ajan`] !== adres || !gorev[rol]) throw new Error("Oturumu yalnızca göreve bağlı ajan kaydedebilir");
+  if (!adres || gorev?.[`${rol}Ajan`] !== adres || !gorev[rol]) throw new Error("Only the agent linked to the task can save its session");
   return { ...pano, gorevler: pano.gorevler.map((g) => g === gorev
     ? { ...g, degisme: simdi, [`${rol}Oturum`]: { adres, arac: g[rol].arac, kimlik } } : g) };
 }
@@ -421,13 +421,13 @@ async function calistir(argumanlar) {
     ["yanitla", [1, 1]],
     ["sil", [1, 1]],
   ]);
-  if (!bicimler.has(komut)) throw new Error(`Bilinmeyen komut: ${komut}`);
+  if (!bicimler.has(komut)) throw new Error(`Unknown command: ${komut}`);
   const [enAz, enCok, ...izinler] = bicimler.get(komut);
   if (degerler.length < enAz || degerler.length > enCok) {
-    throw new Error(`${komut} için parametre sayısı geçersiz. Kullanım için yardim komutunu çalıştırın`);
+    throw new Error(`Wrong number of arguments for ${komut}. Run the yardim command for usage`);
   }
   for (const secim of secimler.keys()) {
-    if (secim !== "--proje" && !izinler.includes(secim)) throw new Error(`${komut} için geçersiz seçenek: ${secim}`);
+    if (secim !== "--proje" && !izinler.includes(secim)) throw new Error(`Invalid option for ${komut}: ${secim}`);
   }
   if (komut === "yardim") {
     console.log(yardim);
@@ -439,7 +439,7 @@ async function calistir(argumanlar) {
   if (["islem", "geri-al", "ayar-yaz"].includes(komut)) {
     const proje = projeKoku(secimler.get("--proje"));
     // Silinmiş proje klasörü yeniden oluşturulmaz.
-    if (!statSync(proje, { throwIfNoEntry: false })?.isDirectory()) throw new Error("Proje klasörü bulunamadı");
+    if (!statSync(proje, { throwIfNoEntry: false })?.isDirectory()) throw new Error("Project folder not found");
     if (komut === "ayar-yaz") return ayarYaz(klasor, degerler[0]);
     const sonuc = komut === "islem"
       ? await islemUygula(klasor, yol, degerler[0])
@@ -453,10 +453,10 @@ async function calistir(argumanlar) {
     if (secimler.has("--json")) {
       process.stdout.write(yaz(pano));
     } else if (pano.gorevler.length === 0) {
-      console.log("Panoda görev yok");
+      console.log("No tasks on the board");
     } else {
-      const asamalar = { plan: "Plan", yapiliyor: "Yapılıyor", denetim: "Denetim",
-        bekliyor: "Seni bekliyor", bitti: "Bitti" };
+      const asamalar = { plan: "Plan", yapiliyor: "In progress", denetim: "Review",
+        bekliyor: "Waiting for you", bitti: "Done" };
       for (const gorev of pano.gorevler) {
         console.log(`T-${gorev.no} [${asamalar[gorev.asama]}] ${gorev.ad.replace(/\s+/g, " ")}`);
       }
@@ -495,7 +495,7 @@ async function calistir(argumanlar) {
 try {
   await calistir(process.argv.slice(2));
 } catch (hata) {
-  const ileti = hata.code ? `Pano işlemi başarısız oldu (${hata.code})` : hata.message;
+  const ileti = hata.code ? `Board operation failed (${hata.code})` : hata.message;
   console.error(ileti.replace(/[\r\n\u2028\u2029]+/g, " "));
   process.exitCode = 1;
 }

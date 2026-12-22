@@ -1,4 +1,5 @@
 // İki parça aynı okuma kilidini ve anlık görüntüyü kullanır.
+import { m } from "../cekirdek/dil.js";
 import { checking, knownAgents, setShared, shared, window } from "herdr";
 import { kotaGecmisiEkle } from "../cekirdek/kota.js";
 import { etkinEkran } from "./proje.js";
@@ -44,7 +45,7 @@ export async function kotaYenile(ekran, elle = false) {
     ]);
     if (!okumaGecerli(istek, Date.now())) return;
     if (!Number.isFinite(sonuc?.okundu) || !Array.isArray(sonuc.araclar)) {
-      throw new Error("Kota kaydı geçersiz. Kokpit kurulumunu kontrol et.");
+      throw new Error(m("Kota kaydı geçersiz. Kokpit kurulumunu kontrol et."));
     }
     const eskiGecmis = onceki.gecmis ?? gecmisOku();
     const gecmis = kotaGecmisiEkle(eskiGecmis, sonuc);
@@ -64,7 +65,7 @@ export async function kotaYenile(ekran, elle = false) {
         if (localStorage.getItem(GECMIS) !== metin) localStorage.setItem(GECMIS, metin);
       }
     } catch {
-      gecmisHatasi = "Haftalık geçmiş diske yazılamadı.";
+      gecmisHatasi = m("Haftalık geçmiş diske yazılamadı.");
     }
     setShared(ANAHTAR, { araclar, gecmis, gecmisHatasi, deneme: simdi, hata: null });
   } catch (hata) {

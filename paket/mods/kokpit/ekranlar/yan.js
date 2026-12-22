@@ -1,3 +1,4 @@
+import { m } from "../cekirdek/dil.js";
 import { div } from "gpui-kit";
 import { Button, h_flex, v_flex } from "gpui-base";
 import { agents, checking, notify, panes, run, setAgentOrder } from "herdr";
@@ -17,14 +18,14 @@ function terminaleGit(ajan) {
     // Alt ajan bir önizlemede açılır. Gerçek bir bölmesi varsa klavyeyi bölmeye ver.
     if (panes().some((p) => p.terminal === ajan.address)) run("pane.focus", { terminal: ajan.address });
   } catch (hata) {
-    notify({ title: "Terminal açılamadı", body: String(hata?.message ?? hata), level: "error" });
+    notify({ title: m("Terminal açılamadı"), body: String(hata?.message ?? hata), level: "error" });
   }
 }
 
 function ajanSatiri(ajan, proje, hal) {
   const t = renk();
   const ad = ajanAdi(ajan);
-  const durum = DURUM_AD[hal] ?? "Açık";
+  const durum = m(DURUM_AD[hal] ?? m("Açık"));
   const satir = Button.new(`yan-ajan-${ajan.address}`).w_full().flex().flex_none().items_center().h(56).px(8).rounded(kose("dugme"))
     .border_1().border_color("#00000000")
     .when(ajan.focused, (el) => el.bg(t.selected))
@@ -57,15 +58,15 @@ export default class Yan {
     }
     ajanlar.sort((a, b) => SIRA[hal(a)] - SIRA[hal(b)]);
     if (!checking() && etkinEkran() === "terminal") setAgentOrder(ajanlar.map((a) => a.address));
-    if (durum === "loading") return liste.child(kotaNotu(uzak ? "Uzak makineye bağlanılıyor…" : "Ajanlar yükleniyor…"));
+    if (durum === "loading") return liste.child(kotaNotu(uzak ? m("Uzak makineye bağlanılıyor…") : m("Ajanlar yükleniyor…")));
     if (durum === "unavailable") {
       return liste.child(uzak
-        ? mesaj("Uzak makineye ulaşılamıyor", `${uzak.makine} bağlantısını Makineler menüsünden kontrol et.`, { hata: true })
-        : mesaj("Ajan listesi alınamadı", "Herdr bağlantısını kontrol et.", { hata: true }));
+        ? mesaj(m("Uzak makineye ulaşılamıyor"), m("{makine} bağlantısını Makineler menüsünden kontrol et.", { makine: uzak.makine }), { hata: true })
+        : mesaj(m("Ajan listesi alınamadı"), m("Herdr bağlantısını kontrol et."), { hata: true }));
     }
     if (!ajanlar.length) {
-      const baslik = uzak ? "Bu makinede açık ajan yok" : proje ? "Bu projede açık ajan yok" : "Açık ajan yok";
-      return liste.child(mesaj(baslik, "Bir ajan başlatınca burada görünür."));
+      const baslik = uzak ? m("Bu makinede açık ajan yok") : proje ? m("Bu projede açık ajan yok") : m("Açık ajan yok");
+      return liste.child(mesaj(baslik, m("Bir ajan başlatınca burada görünür.")));
     }
 
     const alanlar = uzak?.alanlar ?? yerelSpaceler();
@@ -77,10 +78,10 @@ export default class Yan {
     const t = renk();
     const simdi = Date.now();
     const kullanim = v_flex().flex_none().gap(8)
-      .child(kotaBasligi("terminal", "Kullanım"))
+      .child(kotaBasligi("terminal", m("Kullanım")))
       .child(kotaIcerigi(simdi, true));
     const ajanlar = v_flex().flex_none().gap(12)
-      .child(baslik("Açık ajanlar")).child(v_flex().mx(-8).child(this.ajanlar()));
+      .child(baslik(m("Açık ajanlar"))).child(v_flex().mx(-8).child(this.ajanlar()));
     const panel = v_flex().id("yan-panel").size_full().min_h(0).overflow_y_scrollbar();
     // Cam açıkken iki yüzen kart; ayraçların yerini kartlar arası boşluk alır.
     if (camAcik()) {

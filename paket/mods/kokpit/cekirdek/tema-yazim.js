@@ -1,5 +1,6 @@
 // Temayı düzen dosyasına yazan tek sıra ve henüz okunamayan seçim. Saf: herdr kullanmaz.
 // layout.set büyük düzeni reddettiği için dosya metin olarak yazılır; Herdr canlı yükler.
+import { m } from "./dil.js";
 import { eskiImza, temaDuzeni, temaImzasi, VARSAYILAN_SECIM } from "./temalar.js";
 
 function gez(dugum, is) {
@@ -19,9 +20,9 @@ function ekranlariKoru(hedef, acik) {
 }
 
 function cozumle(metin) {
-  if (metin === null) throw new Error("Düzen dosyası bulunamadı.");
+  if (metin === null) throw new Error(m("Düzen dosyası bulunamadı."));
   const duzen = JSON.parse(metin);
-  if (!duzen || typeof duzen !== "object" || !duzen.type) throw new Error("Düzen dosyası bozuk.");
+  if (!duzen || typeof duzen !== "object" || !duzen.type) throw new Error(m("Düzen dosyası bozuk."));
   return duzen;
 }
 

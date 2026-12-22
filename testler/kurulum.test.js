@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { calistir, claudeNode, herdrAdaylari, yollar } from "../kurulum/kur.mjs";
 import { temaDuzeni } from "../paket/mods/kokpit/cekirdek/temalar.js";
+import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+
+dilAyarla("tr");
 
 const kurulum = new URL("../kurulum/kur.mjs", import.meta.url);
 const depo = fileURLToPath(new URL("../", import.meta.url));
@@ -254,7 +257,7 @@ test("yabancı statusLine ve bozuk Claude JSON aynı baytlarla korunur", (t) => 
     o.calis({ kota: true });
     assert.equal(fs.readFileSync(o.konum.claude, "utf8"), ayar);
   }
-  assert.match(o.cikti.join("\n"), /zaten ayarlı[\s\S]*bozuk JSON/);
+  assert.match(o.cikti.join("\n"), /is already set[\s\S]*invalid JSON/);
 });
 
 test("eski depo statusLine yolu taşınır ve diğer ayarlar korunur", (t) => {
@@ -282,7 +285,7 @@ test("kaldırma kullanıcının değiştirdiği dosya ve statusLine değerini ko
   assert.equal(fs.readFileSync(o.duzen, "utf8"), "kullanıcı düzeni");
   assert.deepEqual(o.ayarOku(), { statusLine: null });
   assert.equal(o.herdr.duzenOku(), "main");
-  assert.match(o.cikti.join("\n"), /Değişmiş dosya korundu/);
+  assert.match(o.cikti.join("\n"), /Changed file kept/);
 });
 
 test("deneme hiçbir dosya yazmaz ve düzeni değiştirmez", (t) => {
@@ -290,7 +293,7 @@ test("deneme hiçbir dosya yazmaz ve düzeni değiştirmez", (t) => {
   o.calis({ deneme: true, kota: true });
   assert.equal(o.herdr.duzenOku(), "terminals");
   assert.deepEqual(fs.readdirSync(o.kok), [path.basename(o.paketKoku)]);
-  assert.match(o.cikti.join("\n"), /Deneme · Kopyalanacak[\s\S]*Claude statusLine ayarlanacak/);
+  assert.match(o.cikti.join("\n"), /Dry run · Will copy[\s\S]*Will set Claude statusLine/);
 });
 
 test("düzen değişimi sırasında hata önceki dosyaları ve Claude ayarlarını geri getirir", (t) => {
@@ -303,7 +306,7 @@ test("düzen değişimi sırasında hata önceki dosyaları ve Claude ayarların
     assert.ok(o.ayarOku().statusLine);
     throw new Error("Deneme hatası");
   };
-  assert.throws(() => o.calis({ kota: true }), /Deneme hatası[\s\S]*İşlem geri alındı/);
+  assert.throws(() => o.calis({ kota: true }), /Deneme hatası[\s\S]*The operation was rolled back/);
   assert.equal(fs.readFileSync(o.duzen, "utf8"), "eski dosya");
   assert.equal(fs.readFileSync(o.konum.claude, "utf8"), '{"model":"opus"}');
   assert.deepEqual(fs.readdirSync(o.konum.app), ["layouts"]);
@@ -324,7 +327,7 @@ test("kesintiden sonraki çalıştırma yarım işlemi geri alır", (t) => {
   o.calis();
   assert.ok(fs.existsSync(o.betik));
   assert.equal(fs.existsSync(o.konum.claude), false);
-  assert.match(o.cikti.join("\n"), /Yarım kalan işlem geri alındı/);
+  assert.match(o.cikti.join("\n"), /The unfinished operation was rolled back/);
 });
 
 test("sembolik bağ üzerinden hiçbir dosya değişmez", { skip: process.platform === "win32" }, (t) => {
@@ -333,7 +336,7 @@ test("sembolik bağ üzerinden hiçbir dosya değişmez", { skip: process.platfo
   fs.mkdirSync(dis);
   fs.mkdirSync(o.konum.app);
   fs.symlinkSync(dis, path.join(o.konum.app, "mods"));
-  assert.throws(() => o.calis(), /Sembolik bağ kullanılamaz/);
+  assert.throws(() => o.calis(), /Symbolic links are not allowed/);
   assert.deepEqual(fs.readdirSync(dis), []);
   assert.equal(fs.existsSync(o.duzen), false);
 });
@@ -358,12 +361,12 @@ test("kabuk sarmalayıcıları gerçek paketi geçici ortamda kurar ve kaldırı
     assert.equal(sonuc.status, 0, sonuc.stderr);
     return sonuc.stdout;
   };
-  assert.match(kos(proje, "kur.sh", "--deneme"), /Deneme · Kopyalanacak/);
+  assert.match(kos(proje, "kur.sh", "--deneme"), /Dry run · Will copy/);
   assert.equal(fs.existsSync(o.konum.app), false);
   const cikti = kos(proje, "kur.sh", "--claude-kota");
   assert.ok(cikti.includes(`'${herdr}' do layout.switch --name kokpit`));
   const kisayol = process.platform === "darwin" ? "Cmd+Shift+L" : "Ctrl+Shift+L";
-  assert.ok(cikti.includes(`Herdr'ı aç ve ${kisayol} ile Kokpit düzenine geç.`));
+  assert.ok(cikti.includes(`Open Herdr and press ${kisayol} to switch to the Kokpit layout.`));
   assert.equal(fs.existsSync(path.join(o.konum.app, "mods/kokpit/.gizli")), false);
   assert.equal(fs.existsSync(path.join(o.konum.app, "mods/kokpit/.DS_Store")), false);
   const yeni = path.join(o.kok, "Taşınmış kaynak");
@@ -372,7 +375,7 @@ test("kabuk sarmalayıcıları gerçek paketi geçici ortamda kurar ve kaldırı
     env, input: '{"model":{"display_name":"Sonnet"}}', encoding: "utf8",
   });
   assert.equal(satir.status, 0, satir.stderr);
-  assert.equal(satir.stdout.trim(), "Sonnet · Bağlam —");
+  assert.equal(satir.stdout.trim(), "Sonnet · Context —");
   kos(yeni, "kaldir.sh");
   assert.equal(fs.existsSync(o.betik), false);
   assert.equal(fs.existsSync(path.join(o.konum.app, "mods/kokpit")), false);
@@ -472,7 +475,7 @@ test("yarım işlemde sonradan değişen dosya korunur, diğerleri geri alınır
   for (const [ad, onceki] of [[duzenDosyasi, "önceki düzen"], ["mods/kokpit/mod.json", "önceki mod"]]) {
     const yedek = path.join(o.konum.app, kurulumKaydi.dosyalar[ad].yedek);
     assert.equal(fs.readFileSync(yedek, "utf8"), onceki);
-    assert.ok(o.cikti.includes(`İşlem yedeği korundu: ${yedek}`));
+    assert.ok(o.cikti.includes(`Operation backup kept: ${yedek}`));
   }
   assert.equal(fs.existsSync(o.betik), false);
   assert.equal(fs.existsSync(o.manifest), false);
@@ -480,9 +483,9 @@ test("yarım işlemde sonradan değişen dosya korunur, diğerleri geri alınır
   const loglar = fs.readdirSync(o.konum.app);
   assert.equal(loglar.includes(".kokpit-islem.json"), false);
   assert.ok(loglar.some((ad) => /^\.kokpit-islem-\d{8}T\d{9}Z-.*\.json$/.test(ad)));
-  assert.match(o.cikti.join("\n"), /Dosya sonradan değişmiş/);
+  assert.match(o.cikti.join("\n"), /The file changed later/);
   o.calis({ kaldir: true });
-  assert.match(o.cikti.at(-1), /kurulumu bulunamadı/);
+  assert.match(o.cikti.at(-1), /No Kokpit installation/);
 });
 
 test("Claude komutu önceki değere döner ve sonradan eklenen alanlar kalır", (t) => {
@@ -510,7 +513,7 @@ test("kaldırmada bozuk veya okunamayan Claude ayarı için betik ve kayıt sakl
     assert.equal(fs.existsSync(o.duzen), false);
     assert.equal(fs.existsSync(o.betik), true);
     assert.ok(o.kayitOku().claude);
-    assert.match(o.cikti.join("\n"), /Claude ayarını elle aç/);
+    assert.match(o.cikti.join("\n"), /Open the Claude settings yourself/);
     if (klasorMu) fs.rmdirSync(o.konum.claude);
     o.ayarYaz(onceki);
     o.calis({ kaldir: true });
@@ -525,7 +528,7 @@ test("yeni bozuk kilit elle kaldırma yolu gösterir, eski boş ve bozuk kilit d
   const kilit = path.join(o.konum.app, ".kokpit-kurulum.lock");
   for (const icerik of ["", "bozuk", String(process.pid)]) {
     fs.writeFileSync(kilit, icerik);
-    assert.throws(() => o.calis(), (hata) => hata.message.includes(kilit) && hata.message.includes("dosyayı sil"));
+    assert.throws(() => o.calis(), (hata) => hata.message.includes(kilit) && hata.message.includes("delete this file"));
   }
   for (const icerik of ["", "bozuk"]) {
     fs.writeFileSync(kilit, icerik);
@@ -549,7 +552,7 @@ test("mod tuşları mevcut tuşları ezmez ve kaldırma yalnızca kurucunun ekle
   o.calis({ deneme: true });
   assert.deepEqual(JSON.parse(fs.readFileSync(yol)), ayarlar);
   o.calis();
-  assert.match(o.cikti.join("\n"), /Mevcut tuş korundu: layout:kokpit \/ cmd-k/);
+  assert.match(o.cikti.join("\n"), /Existing keybinding kept: layout:kokpit \/ cmd-k/);
   const kurulu = JSON.parse(fs.readFileSync(yol));
   assert.deepEqual(kurulu, {
     ...ayarlar, "layout:kokpit": { ...ayarlar["layout:kokpit"], "ctrl-shift-k": "kokpit.ara" },
@@ -579,7 +582,7 @@ test("Herdr tuş dosyasını oluşturana kadar Kokpit kısayolu ertelenir", (t) 
     o.cikti.length = 0;
     o.calis({ deneme });
     assert.equal(fs.existsSync(yol), false);
-    assert.match(o.cikti.join("\n"), /Herdr'ı bir kez açıp kurulumu yeniden çalıştır\. Şimdilik Ara kısayolu yok\./);
+    assert.match(o.cikti.join("\n"), /Open Herdr once and run setup again\. There is no search shortcut for now\./);
   }
   assert.equal(o.kayitOku().tuslar, undefined);
   assert.equal(fs.existsSync(o.duzen), true);

@@ -1,6 +1,6 @@
 ﻿$node = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue
 if (-not $node) {
-    [Console]::Error.WriteLine("Kokpit: Node.js 20 veya üzeri gerekli. node komutunu PATH'e ekle.")
+    [Console]::Error.WriteLine("Kokpit: Node.js 20 or later is required. Add the node command to PATH.")
     exit 1
 }
 & $node.Source (Join-Path $PSScriptRoot 'kur.mjs') kaldir @args

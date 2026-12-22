@@ -8,6 +8,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { kabukYolu } from "../paket/mods/kokpit/cekirdek/kabuk.js";
 import { ayir, bagla, bosPano, coz, devret, ekle, olcutIsaretle, sor, yanitlaSoru, yaz } from "../paket/mods/kokpit/cekirdek/pano.js";
+import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+
+dilAyarla("tr");
 
 const panoKomutu = fileURLToPath(new URL("../paket/mods/kokpit/araclar/pano.mjs", import.meta.url));
 const calistir = promisify(execFile);
@@ -48,8 +51,8 @@ test("islem kilit altında uygular, özet ve yeni görev numarası döner", asyn
 
 test("izinsiz ya da geçersiz işlem çalışmaz ve klasör açmaz", async (t) => {
   const o = await ortam(t);
-  for (const ad of ["bosPano", "constructor", "toString", "yaz"]) await assert.rejects(o.islem(ad), hata("izin yok"));
-  await assert.rejects(o.islem("tasi", 9, "bitti"), hata("T-9 bulunamadı"));
+  for (const ad of ["bosPano", "constructor", "toString", "yaz"]) await assert.rejects(o.islem(ad), hata("not allowed"));
+  await assert.rejects(o.islem("tasi", 9, "bitti"), hata("T-9 not found"));
   await assert.rejects(stat(join(o.proje, ".herdr")), { code: "ENOENT" });
 });
 
@@ -81,11 +84,11 @@ test("geri alma kaydı işlem kimliğiyle saklanır; yol ve özet eşleşmezse r
   // Aynı içerikli başka pano: kimlik o panoya ait değil.
   await baska.islem("ekle", { ad: "Biz" });
   await writeFile(join(baska.ev, ".kokpit", "geri", `${adim.kimlik}.json`), JSON.stringify(kayit));
-  await assert.rejects(baska.geriAl(adim.kimlik), hata("bu panoya ait değil"));
+  await assert.rejects(baska.geriAl(adim.kimlik), hata("belongs to another board"));
   await o.komut(["ekle", "Başkası"]);
-  await assert.rejects(o.geriAl(adim.kimlik), hata("Pano bu arada değişti"));
+  await assert.rejects(o.geriAl(adim.kimlik), hata("The board changed in the meantime"));
   assert.deepEqual(await adlar(o), ["Biz", "Başkası"]);
-  await assert.rejects(o.geriAl("../x"), hata("kimliği geçersiz"));
+  await assert.rejects(o.geriAl("../x"), hata("Invalid undo ID"));
 });
 
 test("yanitlaSoru geri alma kaydı yazmaz", async (t) => {
@@ -104,7 +107,7 @@ test("geri alma sınırı proje başına 20; budanan adım ayrı iletiyle redded
   const ilk = await o.islem("ekle", { ad: "İlk" });
   for (let i = 0; i < 22; i++) await o.islem("ekle", { ad: `G${i}` });
   assert.equal((await geriDosyalari(o)).length, 20);
-  await assert.rejects(o.geriAl(ilk.kimlik), hata("Bu adım artık geri alınamıyor"));
+  await assert.rejects(o.geriAl(ilk.kimlik), hata("This step can no longer be undone"));
   // Aynı ev klasörünü paylaşan ikinci proje ilkinin kayıtlarını budamaz.
   const ikinci = await ortam(t);
   const env = { HOME: o.ev, USERPROFILE: o.ev };
@@ -117,7 +120,7 @@ test("yalnızca sonNo değiştiyse geri alma reddedilir", async (t) => {
   const bir = await o.islem("ekle", { ad: "Bir" });
   await o.komut(["ekle", "Geçici"]);
   await o.komut(["sil", "2"]);
-  await assert.rejects(o.geriAl(bir.kimlik), hata("Pano bu arada değişti"));
+  await assert.rejects(o.geriAl(bir.kimlik), hata("The board changed in the meantime"));
 });
 
 test("geri almadan sonra yeni işlem ve art arda geri alma çalışır", async (t) => {
@@ -138,7 +141,7 @@ test("aynı anda iki işlem ve geri alma sonrasında zincir sonuna kadar geri al
     const [iki, uc, geri] = await Promise.allSettled([
       o.islem("ekle", { ad: "İki" }), o.islem("ekle", { ad: "Üç" }), o.geriAl(bir.kimlik),
     ]);
-    if (geri.status === "rejected") assert.ok(geri.reason.stderr.includes("Pano bu arada değişti"), geri.reason.stderr);
+    if (geri.status === "rejected") assert.ok(geri.reason.stderr.includes("The board changed in the meantime"), geri.reason.stderr);
     const kimlikler = { İki: iki.value.kimlik, Üç: uc.value.kimlik };
     for (const ad of (await adlar(o)).reverse()) await o.geriAl(kimlikler[ad] ?? bir.kimlik);
     assert.deepEqual(await adlar(o), []);
@@ -190,7 +193,7 @@ test("bozuk panoya islem yazmaz", async (t) => {
   const o = await ortam(t);
   await o.islem("ekle", { ad: "Bir" });
   await writeFile(join(o.proje, ".herdr", "pano.json"), "{");
-  await assert.rejects(o.islem("ekle", { ad: "İki" }), hata("geçersiz JSON"));
+  await assert.rejects(o.islem("ekle", { ad: "İki" }), hata("invalid JSON"));
   assert.equal(await o.metin(), "{");
 });
 

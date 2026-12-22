@@ -1,5 +1,6 @@
 // "+" ve "Ajan başlat" menüsü (openOverlay popup). Yerleşik "new-menu" yalnızca etkin
 // space'te açtığı için bizim. Seçim yapılmadan hiçbir şey açılmaz.
+import { m } from "../cekirdek/dil.js";
 import { div, svg, image } from "gpui-kit";
 import { v_flex, Button } from "gpui-base";
 import { knownAgents, spaces, run, props, closeOverlay, checking } from "herdr";
@@ -65,7 +66,7 @@ export default class BaslatMenu {
           ek = { argv: secim ? ajanArgv(ajan.run, arac, secim.model) : ajan.run };
           if (ayarlar.talimat) ek.task = ayarlar.talimat;
         }
-        if (h.yol !== hedef()?.yol || h.space !== hedef()?.space) throw new Error("Proje seçimi değişti. Yeniden dene.");
+        if (h.yol !== hedef()?.yol || h.space !== hedef()?.space) throw new Error(m("Proje seçimi değişti. Yeniden dene."));
         if (h.space) run("tab.new", { space: h.space, ...ek });
         else run("space.new", { folder: h.yol, machine: "", ...ek });
         closeOverlay(props().overlay);
@@ -104,8 +105,8 @@ export default class BaslatMenu {
       .on_key_down((e, cx) => this.tus(e, cx)));
     const not = (metin) => div().px(12).py(4).text_size(13).text_color(t.muted).child(metin);
     if (!h) return govde
-      .child(not("Açılacak proje yok. Önce bir proje seç."))
-      .child(dugme("baslat-sec", "Proje seç", () => {
+      .child(not(m("Açılacak proje yok. Önce bir proje seç.")))
+      .child(dugme("baslat-sec", m("Proje seç"), () => {
         closeOverlay(props().overlay);
         projeMenuAc();
       }, { birincil: true }));
@@ -113,7 +114,7 @@ export default class BaslatMenu {
       const { yol, talimat, ajan } = this.onay;
       if (yol !== hedef()?.yol) {
         this.onay = null;
-        this.baslatmaHatasi = "Proje seçimi değişti. Yeniden dene.";
+        this.baslatmaHatasi = m("Proje seçimi değişti. Yeniden dene.");
         return cx.notify();
       }
       talimatOnayla(yol, talimat);
@@ -121,13 +122,13 @@ export default class BaslatMenu {
     }, (cx) => { this.onay = null; cx.notify(); }));
     return govde
       .when(Boolean(this.baslatmaHatasi), (el) => el.child(div().text_color(t.blocked).child(this.baslatmaHatasi)))
-      .child(div().px(12).py(4).truncate().text_size(13).text_color(t.muted).child(`Proje: ${h.ad}`))
+      .child(div().px(12).py(4).truncate().text_size(13).text_color(t.muted).child(m("Proje: {ad}", { ad: h.ad })))
       .child(v_flex().id("baslat-liste").flex_1().min_h(0).overflow_y_scrollbar()
         .child(this.satir("terminal", ikon("term", 14).text_color(t.foreground), "Terminal"))
         .children((this.ajanlar ?? []).map((a) => this.satir(a.key,
           a.tint ? svg(a.icon).size(14).flex_none().text_color(t.foreground) : image(a.icon).w(14).h(14).flex_none(), a.name, a)))
-        .when(this.hata, (el) => el.child(not("Ajanlar denetlenemedi. Menüyü yeniden aç.")))
-        .when(!this.hata && !this.ajanlar, (el) => el.child(not("Kurulu ajanlar denetleniyor…")))
-        .when(this.ajanlar?.length === 0, (el) => el.child(not("Kurulu ajan bulunamadı."))));
+        .when(this.hata, (el) => el.child(not(m("Ajanlar denetlenemedi. Menüyü yeniden aç."))))
+        .when(!this.hata && !this.ajanlar, (el) => el.child(not(m("Kurulu ajanlar denetleniyor…"))))
+        .when(this.ajanlar?.length === 0, (el) => el.child(not(m("Kurulu ajan bulunamadı.")))));
   }
 }

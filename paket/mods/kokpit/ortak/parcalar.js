@@ -1,4 +1,5 @@
 // Ekranların ortak küçük parçaları.
+import { dil, m } from "../cekirdek/dil.js";
 import { Background, div, PathBuilder, svg } from "gpui-kit";
 import { h_flex, v_flex, Button, Popover, ScrollHandle } from "gpui-base";
 import { agents, settings, shared, terminals } from "herdr";
@@ -135,7 +136,7 @@ export function durumNoktasi(durum, { yazili = false, metin = null } = {}) {
     .child(durum === "idle" ? nokta.border_1().border_color(c) : nokta.bg(c))
     .when(yazili || metin !== null, (el) => el.child(div().text_size(13).text_color(c)
       .when(durum === "blocked", (el) => el.font_medium())
-      .child(metin ?? DURUM_AD[durum] ?? "Açık")));
+      .child(metin ?? m(DURUM_AD[durum] ?? "Açık"))));
 }
 
 export const aracKaresi = (arac) => {
@@ -147,8 +148,8 @@ export const baslik = (metin) => div().text_size(15).line_height("20px").font_se
 
 // "Claude Sonnet". Sürümlü model adları (gpt-6.2-sol) olduğu gibi kalır.
 export const modelAdi = (model) => (model === "varsayılan" ? ""
-  : /^[a-zçğıöşü]+$/.test(model) ? model[0].toLocaleUpperCase("tr") + model.slice(1) : model);
-export const aracAdi = (a) => (a ? [ARAC_AD[a.arac], modelAdi(a.model)].filter(Boolean).join(" ") : "Seçilmedi");
+  : /^[a-zçğıöşü]+$/.test(model) ? model[0].toLocaleUpperCase(dil()) + model.slice(1) : model);
+export const aracAdi = (a) => (a ? [ARAC_AD[a.arac], modelAdi(a.model)].filter(Boolean).join(" ") : m("Seçilmedi"));
 
 /** Ajanın ekranda görünen adı: verilen ad (hc --name), yoksa başlık, en son araç adı.
  *  ajan: agents()/yerelTumAjanlar() kaydı ya da terminal adresi. */
@@ -159,7 +160,7 @@ export function ajanAdi(ajan, terminaller) {
   const a = typeof ajan === "string" ? agents().find((x) => x.address === adres) : ajan;
   const program = a?.program ?? terminal?.program;
   return terminal?.name || a?.pane_name || a?.title || terminal?.title
-    || ARAC_AD[programAraci(program)] || program?.name || adres || "Ajan";
+    || ARAC_AD[programAraci(program)] || program?.name || adres || m("Ajan");
 }
 
 // Ajan çipi: araç karesi, ad, sağda durum noktası. Seni bekleyen turuncu zeminlidir.
@@ -177,7 +178,7 @@ export function ajanCipi(id, { arac, ad, durum, etiket, ipucu, bas = null }) {
     .border_1().border_color("#00000000").text_size(13).line_height("20px").text_color(t.foreground)
     .bg(bekliyor ? t.blockbg : t.selected)
     .hover((s) => s.bg(t.cipUstu)).focus((s) => s.border_color(t.odak))
-    .accessibility_label(etiket ?? `${ARAC_AD[arac] ?? "Ajan"}, ${ad}, ${DURUM_AD[durum] ?? "Açık"}${ipucu ? `, ${ipucu}` : ""}`)
+    .accessibility_label(etiket ?? `${ARAC_AD[arac] ?? m("Ajan")}, ${ad}, ${m(DURUM_AD[durum] ?? "Açık")}${ipucu ? `, ${ipucu}` : ""}`)
     .when(Boolean(ipucu), (el) => el.tooltip(ipucu))
     .child(aracKaresi(arac))
     .child(div().flex_1().min_w_0().truncate().child(ad))
@@ -280,7 +281,7 @@ export class Secici {
     cx.notify();
   }
 
-  ciz(id, ad, secenekler, secili, sec, { kapali = false, bos = "Seç" } = {}) {
+  ciz(id, ad, secenekler, secili, sec, { kapali = false, bos = m("Seç") } = {}) {
     const t = renk();
     const metin = secenekler.find(([deger]) => deger === secili)?.[1] ?? bos;
     const tetik = camAlan(Button.new(id).accessibility_label(`${ad}: ${metin}`)
@@ -301,7 +302,7 @@ export class Secici {
       .on_key_down((e, cx) => this.tus(e, cx, sec))
       .children(secenekler.map(([deger, adi], i) => camSatir(Button.new(`${id}-${i}`)
         .flex().flex_none().items_center().justify_start().w_full().h(SATIR).px(8).rounded(4).cursor_pointer()
-        .accessibility_label(deger === secili ? `${adi}, seçili` : adi)
+        .accessibility_label(deger === secili ? m("{ad}, seçili", { ad: adi }) : adi)
         .border_1().border_color(deger === this.vurgu ? t.odak : "#00000000")
         .when(deger === secili, (el) => el.bg(t.selected))
         .hover((s) => s.bg(t.selected))
@@ -332,11 +333,11 @@ export const bosEkran = (ust, alt) => div().size_full().p(OLCU.bosluk).child(mes
 export function talimatKutusu(talimat, dosya, onayla, vazgec) {
   const t = renk();
   return camKart(v_flex().gap(8).p(8).rounded(4).border_1().border_color(t.border)
-    .child(baslik("Proje talimatını onayla"))
+    .child(baslik(m("Proje talimatını onayla")))
     .child(div().text_size(13).text_color(t.muted).child(dosya))
     .child(v_flex().id("proje-talimat").max_h(160).overflow_y_scrollbar()
       .child(div().text_size(13).child(talimat)))
     .child(h_flex().gap(4).flex_wrap()
-      .child(dugme("talimat-onayla", "Onayla ve başlat", onayla, { birincil: true }))
-      .child(dugme("talimat-vazgec", "Vazgeç", vazgec))));
+      .child(dugme("talimat-onayla", m("Onayla ve başlat"), onayla, { birincil: true }))
+      .child(dugme("talimat-vazgec", m("Vazgeç"), vazgec))));
 }

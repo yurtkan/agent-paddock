@@ -1,4 +1,5 @@
 // Proje = klasör. Liste: açık space klasörleri ile elle eklenenlerin birleşimi.
+import { m } from "../cekirdek/dil.js";
 import { spaces, panes, agents, machines, layout, run, shared, setShared, window, openOverlay, terminals, settings, appHome, readTextFile, writeTextFile } from "herdr";
 import { yolAnahtari } from "../cekirdek/yol.js";
 import { altTerminaller } from "../cekirdek/alt.js";
@@ -46,7 +47,7 @@ export function projeBul(yol) {
 }
 
 /** "loading" | "ready" | "unavailable": bu bilgisayarın space listesi. */
-export const listeDurumu = () => machines().find((m) => m.name === null)?.layout ?? "ready";
+export const listeDurumu = () => machines().find((x) => x.name === null)?.layout ?? "ready";
 
 /** Seçili proje; null = tüm projeler. Liste yüklenirken, erişilemezken ya da proje
  *  listeden düştüğünde seçim korunur, ad yoldan üretilir. */
@@ -190,7 +191,7 @@ export async function temaUygula() {
     await yazar({ acilis });
     setShared(TEMA_HATA, null);
   } catch (e) {
-    setShared(TEMA_HATA, `Tema uygulanamadı. ${e?.message ?? e}`);
+    setShared(TEMA_HATA, `${m("Tema uygulanamadı.")} ${e?.message ?? e}`);
   }
 }
 
@@ -216,7 +217,7 @@ export async function projeAc(cx, yol, kimlik) {
   if (!bul()) {
     run("space.new", { folder: yol, machine: "", focus: false });
     const geldi = await bekle(() => kapatildiMi(yol, kimlik) || Boolean(bul()));
-    if (!geldi) throw new Error("Klasör hazır ama space açılamadı. Yeniden dene; yalnızca açma adımı çalışır.");
+    if (!geldi) throw new Error(m("Klasör hazır ama space açılamadı. Yeniden dene; yalnızca açma adımı çalışır."));
   }
   // Beklerken proje kapatıldıysa kayıt ve seçim yapılmaz; açılan space'e dokunulmaz.
   if (kapatildiMi(yol, kimlik)) return false;
@@ -227,6 +228,6 @@ export async function projeAc(cx, yol, kimlik) {
   if (!bul().active) run("space.select", { id: bul().id });
   const etkin = await bekle(() => !guncel(kimlik) || Boolean(bul()?.active));
   if (!guncel(kimlik)) return false;
-  if (!etkin) throw new Error("Space açıldı ama etkinleştirilemedi. Projeyi yeniden seç.");
+  if (!etkin) throw new Error(m("Space açıldı ama etkinleştirilemedi. Projeyi yeniden seç."));
   return true;
 }

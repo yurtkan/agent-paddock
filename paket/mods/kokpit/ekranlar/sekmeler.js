@@ -1,5 +1,6 @@
 // Terminal ekranının sekme şeridi. Yerleşik "tabs" modu Windows ve Linux'ta ikinci bir
 // takım pencere düğmesi çizdiği ve bu kapatılamadığı için kullanılmıyor.
+import { m } from "../cekirdek/dil.js";
 import { div } from "gpui-kit";
 import { h_flex, Button, ScrollHandle } from "gpui-base";
 import { panes, run } from "herdr";
@@ -61,7 +62,7 @@ export default class Sekmeler {
         .child(aracKaresi(programAraci(ic?.program)))
         .child(div().max_w(176).truncate().child(ad)))
       // Görünmezken fare hedefi de olmaz.
-      .when(kapatGorunur, (el) => el.child(this.dugme(`sekme-kapat-${s.id}`, `${ad} sekmesini kapat`, () => kapatIste({ sekme: s.id }))
+      .when(kapatGorunur, (el) => el.child(this.dugme(`sekme-kapat-${s.id}`, m("{ad} sekmesini kapat", { ad }), () => kapatIste({ sekme: s.id }))
         // Sağ iç boşlukta durur. Üzerine gelinen sekmede ad 5 px sola kayar; sekme genişlemez.
         .absolute().right(0).top(8).w(12).h(20).rounded(kose("cip")).text_size(10)
         .focus((h) => h.text_color(t.foreground).border_color(t.odak))
@@ -96,12 +97,12 @@ export default class Sekmeler {
     const denetimler = h_flex().flex_none().items_center().gap(4).pl(8)
       .when(Boolean(etkinBolme), (el) => el.children(bolmeDugmeleri(etkinBolme)))
       .when(!uzak || Boolean(uzak.alan), (el) => el.child(
-        this.dugme("sekme-yeni", uzak ? "Uzak makinede terminal aç" : "Yeni sekme",
+        this.dugme("sekme-yeni", uzak ? m("Uzak makinede terminal aç") : m("Yeni sekme"),
           () => uzak ? run("tab.new", { space: uzak.alan.id }) : ajanMenusuAc())
           .child(ikon("plus").text_color(t.muted))));
-    const uzakBos = uzak?.durum === "loading" ? "Uzak makineye bağlanılıyor…"
-      : uzak?.durum === "unavailable" ? `${uzak.makine} bağlantısı yok.`
-        : uzak && !ogeler.length ? "Bu makinede açık terminal yok." : null;
+    const uzakBos = uzak?.durum === "loading" ? m("Uzak makineye bağlanılıyor…")
+      : uzak?.durum === "unavailable" ? m("{makine} bağlantısı yok.", { makine: uzak.makine })
+        : uzak && !ogeler.length ? m("Bu makinede açık terminal yok.") : null;
     const serit = h_flex().size_full().min_w_0().items_center().px(12)
       .bg(t.zemin).border_b_1().border_color(t.border);
     const dolu = camKart(serit)

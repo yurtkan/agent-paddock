@@ -1,4 +1,5 @@
 // Terminalin boş görünümü ve etkin ajanın soru şeridi.
+import { m } from "../cekirdek/dil.js";
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { checking, focused, notify, panes, run, settings, window } from "herdr";
@@ -24,7 +25,7 @@ class TerminalSoru {
       const proje = secili ?? projeler().find((p) => p.spaceler.includes(space.id));
       return proje ? [proje.yol] : [];
     }, gorunur);
-    this.yanit = InputState.new({ placeholder: "Başka bir yanıt yaz" });
+    this.yanit = InputState.new({ placeholder: m("Başka bir yanıt yaz") });
     this.yanit.on("submit", (_e, cx) => this.gonder(cx, this.kayit, this.yanit.value()));
     this.mesgul = new Set();
   }
@@ -118,8 +119,8 @@ class TerminalSoru {
           .child(h_flex().flex_1().flex_basis(180).min_w(180).items_center().gap(8)
             .child(camAlan(h_flex().flex_1().min_w_0().h(36).px(12).items_center().rounded(kose("alan"))
               .border_1().border_color(t.border).bg(t.raised))
-              .child(Input.new(this.yanit).flex_1().min_w_0().accessibility_label("Ajan için yanıt")))
-            .child(dugme("terminal-yanit-gonder", "Gönder", (cx) => this.gonder(cx, kayit, this.yanit.value()), { kapali }))))
+              .child(Input.new(this.yanit).flex_1().min_w_0().accessibility_label(m("Ajan için yanıt"))))
+            .child(dugme("terminal-yanit-gonder", m("Gönder"), (cx) => this.gonder(cx, kayit, this.yanit.value()), { kapali }))))
         .when(this.hata?.id === id, (el) => el.child(div().text_size(13).text_color(t.blocked).child(this.hata.metin))));
   }
 }
@@ -139,7 +140,7 @@ export default class TerminalBos {
       try {
         await projeAc(cx, yol, yeniKimlik());
       } catch (e) {
-        notify({ title: "Terminal açılamadı", body: `${yol}: ${e?.message ?? e} Klasörün durduğunu denetle.`, level: "error" });
+        notify({ title: m("Terminal açılamadı"), body: m("{yol}: {hata} Klasörün durduğunu denetle.", { yol, hata: e?.message ?? e }), level: "error" });
       }
       this.aciyor = false;
       cx.notify();
@@ -149,27 +150,27 @@ export default class TerminalBos {
   icerik() {
     const secili = seciliProje();
     const uzak = uzakTerminalOku(secili);
-    if (uzak?.durum === "loading") return mesaj("Uzak makineye bağlanılıyor", `${uzak.makine} hazır olunca terminali burada görünür.`);
+    if (uzak?.durum === "loading") return mesaj(m("Uzak makineye bağlanılıyor"), m("{makine} hazır olunca terminali burada görünür.", { makine: uzak.makine }));
     if (uzak?.durum === "unavailable") {
-      return mesaj("Uzak makineye ulaşılamıyor", `${uzak.makine} bağlantısını Makineler menüsünden kontrol et.`, { hata: true });
+      return mesaj(m("Uzak makineye ulaşılamıyor"), m("{makine} bağlantısını Makineler menüsünden kontrol et.", { makine: uzak.makine }), { hata: true });
     }
-    if (uzak && !uzak.alan) return mesaj("Bu makinede açık alan yok", `${uzak.makine} üzerinde bir terminal aç.`);
+    if (uzak && !uzak.alan) return mesaj(m("Bu makinede açık alan yok"), m("{makine} üzerinde bir terminal aç.", { makine: uzak.makine }));
     const durum = listeDurumu();
     if (durum === "loading") return iskelet();
-    if (durum === "unavailable") return mesaj("Açık terminaller okunamadı", "herdr-core'a ulaşılamıyor. Herdr'ı yeniden başlat.", { hata: true });
+    if (durum === "unavailable") return mesaj(m("Açık terminaller okunamadı"), m("herdr-core'a ulaşılamıyor. Herdr'ı yeniden başlat."), { hata: true });
     // Projenin space'i var ama henüz etkin değil: geçiş sürüyor.
     if (secili?.spaceler.length) return iskelet();
-    if (secili) return mesaj("Bu projede açık terminal yok", `${secili.ad} klasöründe bir terminal aç ya da ajan başlat.`, {
+    if (secili) return mesaj(m("Bu projede açık terminal yok"), m("{ad} klasöründe bir terminal aç ya da ajan başlat.", { ad: secili.ad }), {
       eylem: h_flex().gap(8)
-        .child(dugme("bos-terminal", "Terminal aç", (cx) => this.terminalAc(cx, secili.yol), { birincil: true }))
-        .child(dugme("bos-ajan", "Ajan başlat", () => ajanMenusuAc())),
+        .child(dugme("bos-terminal", m("Terminal aç"), (cx) => this.terminalAc(cx, secili.yol), { birincil: true }))
+        .child(dugme("bos-ajan", m("Ajan başlat"), () => ajanMenusuAc())),
     });
-    if (yerelSpaceler().length) return mesaj("Uzak terminal gösterilmiyor", "Bu bilgisayardaki bir terminal için Açık ajanlar'dan ya da proje menüsünden seç.");
+    if (yerelSpaceler().length) return mesaj(m("Uzak terminal gösterilmiyor"), m("Bu bilgisayardaki bir terminal için Açık ajanlar'dan ya da proje menüsünden seç."));
     const var_ = projeler().length > 0;
-    return mesaj("Açık terminal yok", var_ ? "Terminal açmak için bir proje seç." : "Başlamak için bir proje ekle.", {
+    return mesaj(m("Açık terminal yok"), var_ ? m("Terminal açmak için bir proje seç.") : m("Başlamak için bir proje ekle."), {
       eylem: var_
-        ? dugme("bos-sec", "Proje seç", () => projeMenuAc(), { birincil: true })
-        : dugme("bos-yeni", "Yeni proje ekle", () => yeniProjeAc(), { birincil: true }),
+        ? dugme("bos-sec", m("Proje seç"), () => projeMenuAc(), { birincil: true })
+        : dugme("bos-yeni", m("Yeni proje ekle"), () => yeniProjeAc(), { birincil: true }),
     });
   }
 

@@ -1,3 +1,4 @@
+import { dilAyarla, m } from "../cekirdek/dil.js";
 import { randomUUID } from "crypto";
 import { closeOverlay, focused, openOverlay, setShared, shared, settings, window } from "herdr";
 import { bildirimGizli, bildirimYerlesimi, KART_KENAR, soruKimligi } from "../cekirdek/hiz.js";
@@ -10,7 +11,7 @@ import { yerelTumAjanlar } from "./yanit.js";
 import { araAcik } from "./git.js";
 
 const GORULEN = "kokpit.gorulenBildirimler";
-const ajanAdi = (a, adres) => a?.pane_name || a?.program?.name || a?.name || adres || "Ajan";
+const ajanAdi = (a, adres) => a?.pane_name || a?.program?.name || a?.name || adres || m("Ajan");
 const GOZ_AT = "kokpit.bildirimGozAt";
 /** Seni bekleyenler: pano soruları ve sorusu olmayan bekleyen ajanlar (alt ajanlar dahil).
  *  secili verilirse ajanlar o projeyle sınırlıdır. */
@@ -27,6 +28,7 @@ export class Bildirimler {
   }
 
   tik(cx) {
+    dilAyarla(shared("kokpit.ayar")?.dil);
     if (window()?.visible === false) {
       this.erisim.kapat();
       return;
@@ -61,7 +63,7 @@ export class Bildirimler {
     const engeller = ajanlar.filter((a) => a.status === "blocked").map((a) => {
       const p = projelerListe.find((p) => p.spaceler.includes(a.space));
       return { kimlik: JSON.stringify([a.address, a.since ?? null]),
-        yol: p?.yol ?? null, proje: p?.ad ?? a.space_name ?? "Terminal",
+        yol: p?.yol ?? null, proje: p?.ad ?? a.space_name ?? m("Terminal"),
         ajan: ajanAdi(a, a.address), adres: a.address, arac: programAraci(a.program) };
     });
     const hedefler = [...sorular, ...engeller.filter((e) => !sorular.some((s) => s.adres === e.adres && s.yol === e.yol))];

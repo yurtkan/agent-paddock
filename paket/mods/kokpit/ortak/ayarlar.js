@@ -1,3 +1,4 @@
+import { dil, m } from "../cekirdek/dil.js";
 import { hc, readTextFile, openOverlay, run, settings, shared, setShared, spaces } from "herdr";
 import { ayarlariCoz } from "../cekirdek/ayarlar.js";
 import { kullanimAyarCoz } from "../cekirdek/kullanim-ayar.js";
@@ -13,13 +14,13 @@ export async function ayarOku(yol) {
     const metin = await readTextFile(dosya);
     return { metin, ayarlar: ayarlariCoz(metin) };
   } catch (e) {
-    throw new Error(`${e?.message ?? e} ${dosya} dosyasını düzeltip yeniden dene.`);
+    throw new Error(`${e?.message ?? e} ${m("{dosya} dosyasını düzeltip yeniden dene.", { dosya })}`);
   }
 }
 
 export async function ayarYaz(yol, ayarlar, onceki) {
   const r = await nodeCalistir("pano.mjs", ["--proje", yol, "ayar-yaz", JSON.stringify({ ayarlar, onceki })]);
-  if (r.code !== 0) throw new Error(r.stderr.trim() || "Ayarlar kaydedilemedi. Yeniden dene.");
+  if (r.code !== 0) throw new Error(r.stderr.trim() || m("Ayarlar kaydedilemedi. Yeniden dene."));
 }
 
 export const ayarAc = (yol) =>
@@ -30,7 +31,10 @@ export const onayGerekli = (yol, talimat) => Boolean(talimat && shared(ONAY)?.[a
 export const talimatOnayla = (yol, talimat) => setShared(ONAY, { ...shared(ONAY), [anahtarYol(yol)]: talimat });
 
 /** Kokpit ayarları. Ofis ekranı "ofisHareket"i buradan okur. */
-export const kokpitAyar = () => ({ acilis: "son", bildirim: true, ofisHareket: true, ...shared("kokpit.ayar") });
+export function kokpitAyar() {
+  const ayar = { acilis: "son", bildirim: true, ofisHareket: true, ...shared("kokpit.ayar") };
+  return { ...ayar, dil: ayar.dil === "tr" ? "tr" : "en" };
+}
 export const kokpitAyarYaz = (degisiklik) => setShared("kokpit.ayar", { ...kokpitAyar(), ...degisiklik });
 
 /** Kullanım göstergesinin ayarları; yan panel, Kullanım ve Genel bakış buradan okur. */
@@ -64,13 +68,13 @@ export const MAKINE_SATIR_BOYU = 32;
 export const MAKINE_DUGME_BOYU = 36;
 export const MENU_ALT_PAYI = 12;
 export const etkinMakine = () => spaces().find((s) => s.active)?.machine ?? null;
-export const makineAdi = (ad) => ad ?? "Bu bilgisayar";
+export const makineAdi = (ad) => ad ?? m("Bu bilgisayar");
 export const makineSimgesi = (ad) => ad === null ? "monitor" : "machine";
 
 export function makineListesi(cekirdek) {
   // UI listesindeki geçici makineleri göstermemek için kalıcı çekirdek kaydını kullan.
-  const kalici = new Set(cekirdek.filter((m) => !m?.temporary && typeof m?.name === "string" && m.name).map((m) => m.name));
-  return [null, ...[...kalici].sort((a, b) => a.localeCompare(b, "tr"))];
+  const kalici = new Set(cekirdek.filter((x) => !x?.temporary && typeof x?.name === "string" && x.name).map((x) => x.name));
+  return [null, ...[...kalici].sort((a, b) => a.localeCompare(b, dil()))];
 }
 
 export function makineSec(ad) {
@@ -91,11 +95,11 @@ export function makineMenuAc(cx, once) {
     let hata = null;
     try {
       const sonuc = await hc(["machine", "ls", "--json"]);
-      if (sonuc.code !== 0) throw new Error("Makine listesi okunamadı.");
+      if (sonuc.code !== 0) throw new Error(m("Makine listesi okunamadı."));
       cekirdek = JSON.parse(sonuc.stdout).machines;
-      if (!Array.isArray(cekirdek)) throw new Error("Makine listesi okunamadı.");
+      if (!Array.isArray(cekirdek)) throw new Error(m("Makine listesi okunamadı."));
     } catch {
-      hata = "Makineler okunamadı. Menüyü yeniden aç.";
+      hata = m("Makineler okunamadı. Menüyü yeniden aç.");
     }
     if (nesil !== makineMenuNesli) return;
     const adlar = makineListesi(Array.isArray(cekirdek) ? cekirdek : []);

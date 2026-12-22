@@ -10,6 +10,9 @@ import { promisify } from "node:util";
 import {
   bagla, bosPano, coz, duzenle, ekle, gecmis, geriAl, it, sil, sor, tasi, yanitla, yaz,
 } from "../paket/mods/kokpit/cekirdek/pano.js";
+import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+
+dilAyarla("tr");
 
 const panoKomutu = fileURLToPath(new URL("../paket/mods/kokpit/araclar/pano.mjs", import.meta.url));
 const calistir = promisify(execFile);
@@ -178,7 +181,7 @@ test("bozuk veya geçersiz pano üzerine yazılmaz", async (t) => {
     await writeFile(yol, icerik);
     await assert.rejects(komut(proje, "ekle", "Kaydedilmemeli"), (hata) => {
       assert.equal(hata.code, 1);
-      assert.match(hata.stderr, /^Pano[^\n]+\n$/);
+      assert.match(hata.stderr, /^(The board|Unsupported board|Invalid board)[^\n]+\n$/);
       return true;
     });
     assert.deepEqual(await readFile(yol), Buffer.from(icerik));
@@ -278,7 +281,7 @@ test("geçici dosya erişim hataları yeniden denenir ve kalıcı hata sınırla
   for (const ad of ["readFileSync", "renameSync", "unlinkSync"]) assert.ok(denemeler[ad] >= 2, ad);
   await assert.rejects(calistir(process.execPath, argumanlar, {
     env: { ...env, PANO_KALICI: "1" }, timeout: 5_000,
-  }), { code: 1, stderr: "Pano işlemi başarısız oldu (EACCES)\n", stdout: "" });
+  }), { code: 1, stderr: "Board operation failed (EACCES)\n", stdout: "" });
   const kalici = JSON.parse(await readFile(sayac, "utf8"));
   assert.equal(kalici.readFileSync, 5);
   assert.equal(coz(await readFile(yol, "utf8")).sonNo, 1);
@@ -328,7 +331,7 @@ test("komutlar görev ekler, aşama değiştirir, soru sorar, yanıtlar ve siler
   await komut(proje, "ekle", "Başlangıç", "--yazan", "claude:sonnet",
     "--denetleyen", "codex:gpt-6.2-sol");
   await komut(proje, "ekle", "Devam", "--bagimli", "1");
-  await assert.rejects(komut(proje, "tasi", "2", "denetim"), { code: 1, stderr: "Önce T-1 bitmeli\n" });
+  await assert.rejects(komut(proje, "tasi", "2", "denetim"), { code: 1, stderr: "T-1 must finish first\n" });
   await komut(proje, "tasi", "1", "bitti");
   await komut(proje, "tasi", "2", "denetim");
   await calistir(process.execPath, [panoKomutu, "bagla", "2", "yazan", "--proje", proje], {
@@ -341,7 +344,7 @@ test("komutlar görev ekler, aşama değiştirir, soru sorar, yanıtlar ve siler
   assert.equal(bekleyen.gorevler[1].yazanAjan, "t34");
   assert.deepEqual(bekleyen.gorevler[1].soru.secenekler, ["Evet", "Hayır"]);
   await komut(proje, "yanitla", "2");
-  assert.match((await komut(proje, "liste")).stdout, /T-2 \[Denetim\] Devam/);
+  assert.match((await komut(proje, "liste")).stdout, /T-2 \[Review\] Devam/);
   await komut(proje, "sil", "2");
   assert.equal(coz((await komut(proje, "liste", "--json")).stdout).gorevler.length, 1);
 });
@@ -352,7 +355,7 @@ test("devret, görülen kart değiştiyse kilit altında reddeder", async (t) =>
   const devret = (gorulen) => komut(proje, "islem", JSON.stringify({ ad: "devret", args: [1, null, "t5"], gorulen }));
   const gorulen = { yazanAjan: null, denetleyenAjan: null, asama: "plan" };
   for (const degisen of [{ yazanAjan: "t1" }, { denetleyenAjan: "t2" }, { asama: "denetim" }]) {
-    await assert.rejects(devret({ ...gorulen, ...degisen }), { stderr: "Kart değişti, yeniden dene\n" });
+    await assert.rejects(devret({ ...gorulen, ...degisen }), { stderr: "The card changed, try again\n" });
   }
   await devret(gorulen);
   assert.equal(coz((await komut(proje, "liste", "--json")).stdout).gorevler[0].yazanAjan, "t5");
@@ -364,7 +367,7 @@ test("bırakma ile yazım arasında kart değişirse eski görülen bağ reddedi
   const gorulen = { yazanAjan: null, denetleyenAjan: null, asama: "plan" };
   await komut(proje, "tasi", "1", "yapiliyor");
   await assert.rejects(komut(proje, "islem", JSON.stringify({ ad: "devret", args: [1, null, "t5"], gorulen })),
-    { stderr: "Kart değişti, yeniden dene\n" });
+    { stderr: "The card changed, try again\n" });
   assert.equal(coz((await komut(proje, "liste", "--json")).stdout).gorevler[0].yazanAjan, null);
 });
 

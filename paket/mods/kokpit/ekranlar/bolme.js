@@ -1,5 +1,6 @@
 // Bölme başlığı (düzenin pane.header'ı; Herdr props'a pane ve terminal ekler).
 // Yerleşik "pane" modunun kapatması İngilizce onay istediği için bizim.
+import { m } from "../cekirdek/dil.js";
 import { div, svg, image } from "gpui-kit";
 import { h_flex, Button } from "gpui-base";
 import { panes, run, home } from "herdr";
@@ -29,10 +30,10 @@ function dugme(pane, simge, ad, tikla) {
 export function bolmeDugmeleri(p) {
   const pane = p.pane;
   return [
-    dugme(pane, "split-right", "Sağa böl", () => run("pane.split", { direction: "right", pane })),
-    dugme(pane, "split-down", "Aşağı böl", () => run("pane.split", { direction: "down", pane })),
-    dugme(pane, p.zoomed ? "unzoom" : "zoom", p.zoomed ? "Küçült" : "Büyüt", () => run("pane.zoom", { pane })),
-    dugme(pane, "close", "Bölmeyi kapat", () => kapatIste({ sekme: p.tab, pane })),
+    dugme(pane, "split-right", m("Sağa böl"), () => run("pane.split", { direction: "right", pane })),
+    dugme(pane, "split-down", m("Aşağı böl"), () => run("pane.split", { direction: "down", pane })),
+    dugme(pane, p.zoomed ? "unzoom" : "zoom", p.zoomed ? m("Küçült") : m("Büyüt"), () => run("pane.zoom", { pane })),
+    dugme(pane, "close", m("Bölmeyi kapat"), () => kapatIste({ sekme: p.tab, pane })),
   ];
 }
 

@@ -1,3 +1,4 @@
+import { m } from "../cekirdek/dil.js";
 import { closeOverlay, openOverlay, panes, run, setShared } from "herdr";
 import { ekranaGit, projeBul, projeSec } from "./proje.js";
 import { yerelTumAjanlar } from "./yanit.js";
@@ -53,7 +54,7 @@ export function araAc() {
 }
 
 export function goreveGit(yol, no) {
-  if (!projeBul(yol)) throw new Error("Proje artık açık değil.");
+  if (!projeBul(yol)) throw new Error(m("Proje artık açık değil."));
   projeSec(yol);
   ekranaGit("gorevler");
   setShared("kokpit.goreveGit", { yol, no });
@@ -62,7 +63,7 @@ export function goreveGit(yol, no) {
 export function ajanaGit(yol, adres) {
   const p = projeBul(yol);
   const ajan = yerelTumAjanlar().find((a) => a.address === adres && (!yol || p?.spaceler.includes(a.space)));
-  if (!ajan) throw new Error("Ajan artık açık değil.");
+  if (!ajan) throw new Error(m("Ajan artık açık değil."));
   projeSec(yol);
   ekranaGit("terminal");
   run("agent.focus", { terminal: ajan.ac });

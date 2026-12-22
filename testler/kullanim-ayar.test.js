@@ -4,6 +4,9 @@ import { dolguRengi, esikDegistir, esikEki, gorunenYuzde, halkaNoktalari, KULLAN
   from "../paket/mods/kokpit/cekirdek/kullanim-ayar.js";
 import { ARACLAR } from "../paket/mods/kokpit/cekirdek/ozet.js";
 import { kotaDurumu, kullanimSeviyesi } from "../paket/mods/kokpit/cekirdek/sure.js";
+import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+
+dilAyarla("tr");
 
 const dk = 60_000;
 const simdi = Date.UTC(2026, 11, 22);

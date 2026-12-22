@@ -1,4 +1,5 @@
 // Kokpit ayarları: solda sekmeler, sağda gövde. Her değişiklik anında kaydedilir.
+import { m } from "../cekirdek/dil.js";
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Button } from "gpui-base";
 import { checking, closeOverlay } from "herdr";
@@ -49,21 +50,21 @@ export default class KokpitAyar {
     const t = renk();
     const sekme = SEKMELER[this.secili];
     return camPencere(v_flex().size_full().gap(12).p(16).bg(t.popover).text_color(t.foreground).text_size(14).line_height("20px")
-      .child(baslik("Kokpit ayarları"))
+      .child(baslik(m("Kokpit ayarları")))
       .child(h_flex().flex_1().min_h(0).items_start().gap(16)
         .child(v_flex().w(128).flex_none().h_full().gap(4)
           .on_key_down((e, cx) => this.tus(e, cx))
           .children(SEKMELER.map((s, i) => camSatir(Button.new(`ayar-sekme-${s.kimlik}`).track_focus(this.odak[i])
-            .accessibility_label(i === this.secili ? `${s.ad}, seçili` : s.ad).selected(i === this.secili)
+            .accessibility_label(i === this.secili ? m("{ad}, seçili", { ad: m(s.ad) }) : m(s.ad)).selected(i === this.secili)
             .flex().flex_none().items_center().justify_start().w_full().h(32).px(8).rounded(kose("dugme")).cursor_pointer()
             .border_1().border_color("#00000000")
             .when(i === this.secili, (el) => el.bg(t.selected)), i === this.secili)
             .hover((s2) => s2.bg(i === this.secili ? t.selected : t.hover)).focus((s2) => s2.border_color(t.odak))
             .on_click((_e, cx) => this.sec(i, cx))
-            .child(s.ad))))
+            .child(m(s.ad)))))
         // Kimlik sekmeye bağlı: her sekme kendi kaydırma yerini tutar.
         .child(v_flex().id(`kokpit-ayar-govde-${sekme.kimlik}`).flex_1().min_w_0().h_full().overflow_y_scrollbar().gap(12)
           .child(this.gorunumler.get(sekme.kimlik).ciz(cx))))
-      .child(h_flex().flex_none().child(dugme("kokpit-ayar-kapat", "Kapat", () => closeOverlay(this.p.overlay)))));
+      .child(h_flex().flex_none().child(dugme("kokpit-ayar-kapat", m("Kapat"), () => closeOverlay(this.p.overlay)))));
   }
 }

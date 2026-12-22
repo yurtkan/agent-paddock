@@ -7,6 +7,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { agyCoz, claudeCoz, codexCoz, haftalikNoktalar, kotaGecmisiEkle, tahmin } from "../paket/mods/kokpit/cekirdek/kota.js";
+import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+
+dilAyarla("tr");
 
 const simdi = Date.parse("2026-12-22T01:30:53.494Z");
 const saat = 60 * 60 * 1000;
@@ -62,7 +65,8 @@ test("60 saniyelik kilit sona erince geciken kota sonucu yeni sonucu ezmez", asy
   const cekirdek = new URL("../cekirdek/kota.js", yol).href;
   const kaynak = readFileSync(yol, "utf8")
     .replace(/import .* from "(herdr|\.\/proje\.js|\.\/kota\.js)";\n/g, "")
-    .replace('"../cekirdek/kota.js"', JSON.stringify(cekirdek)) +
+    .replace('"../cekirdek/kota.js"', JSON.stringify(cekirdek))
+    .replace('"../cekirdek/dil.js"', JSON.stringify(new URL("../cekirdek/dil.js", yol).href)) +
     '\nconst { checking, knownAgents, setShared, shared, window, etkinEkran, kotaOku, localStorage } = globalThis[Symbol.for("kokpit-kota-veri-test")];';
   const { kotaOkunuyor, kotaYenile } = await import("data:text/javascript;base64," + Buffer.from(kaynak).toString("base64"));
 
@@ -312,7 +316,9 @@ test("Herdr giriş kabuğuna 15 sn, kota betiğine 20 sn verir ve Node yolunu sa
   };
   t.after(() => { delete globalThis[taklit]; });
   const yol = new URL("../paket/mods/kokpit/ortak/kota.js", import.meta.url);
-  const kaynak = readFileSync(yol, "utf8").replace(
+  const kaynak = readFileSync(yol, "utf8")
+    .replace('"../cekirdek/dil.js"', JSON.stringify(new URL("../cekirdek/dil.js", yol).href))
+    .replace(
     /import .* from "herdr";/,
     'const { exec, appHome, checking, window } = globalThis[Symbol.for("kokpit-kota-test-herdr")];',
   );
@@ -336,7 +342,7 @@ test("Claude durum satırı tek satır yazar ve yalnızca kota alanlarını sakl
     rate_limits: { ...claudeVerisi, seven_day: { ...claudeVerisi.seven_day, fazladan: "veri" } },
     session_id: "saklanmayacak",
   });
-  assert.equal(durum(girdi), "Claude Sonnet · Bağlam %17 · 5 saat %41 · Hafta %63\n");
+  assert.equal(durum(girdi), "Claude Sonnet · Context 17% · 5 h 41% · Week 63%\n");
   const metin = readFileSync(dosya, "utf8");
   const kayit = JSON.parse(metin);
   assert.deepEqual(Object.keys(kayit).sort(), ["rate_limits", "veriZamani"]);
@@ -346,8 +352,8 @@ test("Claude durum satırı tek satır yazar ve yalnızca kota alanlarını sakl
   const { araclar } = JSON.parse(calistir("kota.mjs", ev));
   assert.equal(araclar[0].durum, "tamam");
   assert.equal(araclar[0].veriZamani, kayit.veriZamani);
-  assert.equal(durum("{"), "Claude · Bağlam —\n");
-  assert.equal(durum("{}"), "Claude · Bağlam —\n");
+  assert.equal(durum("{"), "Claude · Context —\n");
+  assert.equal(durum("{}"), "Claude · Context —\n");
   assert.equal(readFileSync(dosya, "utf8"), metin);
   assert.equal(existsSync(join(ev, ".claude")), false);
 });
@@ -356,7 +362,7 @@ test("Claude önbelleğe yazamadığında durum satırını korur", (t) => {
   const ev = geciciEv(t);
   writeFileSync(join(ev, ".kokpit"), "klasör değil");
   const girdi = JSON.stringify({ rate_limits: { five_hour: claudeVerisi.five_hour } });
-  assert.equal(calistir("claude-durum.mjs", ev, girdi), "Claude · Bağlam — · 5 saat %41\n");
+  assert.equal(calistir("claude-durum.mjs", ev, girdi), "Claude · Context — · 5 h 41%\n");
 });
 
 test("Claude aynı kota ölçümü geldiğinde veri zamanını yeniler", (t) => {

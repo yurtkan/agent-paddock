@@ -8,6 +8,9 @@ import {
   ajanTablosu, baglisizAjanlar, bekleme, bekleyenListesi, commitYok, GIT_DURUM, GIT_LOG, gitCoz, gitHatasi, gitKomutu, gitTemizle,
   depoVar, programAraci, semaSatirlari, tumAjanlar, yazanDagilimi,
 } from "../paket/mods/kokpit/cekirdek/ozet.js";
+import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+
+dilAyarla("tr");
 
 const ajan = (address, key, status) => ({ address, program: { key }, status });
 const kayit = (no, alanlar) => ({ yol: "/p", gorev: { no, asama: "yapiliyor", yazan: null, yazanAjan: null, denetleyenAjan: null, soru: null, oncekiAsama: null, ...alanlar } });

@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gecenKotaYuzdesi, tahmin } from "../paket/mods/kokpit/cekirdek/kota.js";
 import { kullanimYenilenmeSozu, olcumYasi, olcumZamani, kotaDurumu, sinirDolu, sure, sureOnce, tahminSozu, yenilenmeSozu } from "../paket/mods/kokpit/cekirdek/sure.js";
+import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+
+dilAyarla("tr");
 
 const dk = 60_000;
 const simdi = Date.UTC(2026, 11, 22);

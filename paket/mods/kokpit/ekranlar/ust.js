@@ -1,3 +1,4 @@
+import { m } from "../cekirdek/dil.js";
 import { randomUUID } from "crypto";
 import { div } from "gpui-kit";
 import { h_flex, Button } from "gpui-base";
@@ -66,13 +67,13 @@ export default class Ust {
   aramaAlani(kisayol) {
     const t = renk();
     const cam = camAcik();
-    return suruklemesiz(Button.new("ara")).accessibility_label("Ara ve git")
+    return suruklemesiz(Button.new("ara")).accessibility_label(m("Ara ve git"))
       .flex().items_center().gap(8).w(darMi() ? 36 : 340).min_w_0().flex_shrink(1).h(OLCU.dugme).px(darMi() ? 8 : 12).rounded(kose("dugme"))
       .cursor_pointer().bg(cam ? "#00000040" : t.camDugme).border_1().border_color(cam ? "#ffffff14" : t.border).text_color(t.muted)
       .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
       .on_click(() => araAc())
       .child(ikon("find", 18).text_color(t.muted))
-      .when(!darMi(), (el) => el.child(div().flex_1().min_w_0().truncate().child("Ara ve git")))
+      .when(!darMi(), (el) => el.child(div().flex_1().min_w_0().truncate().child(m("Ara ve git"))))
       .when(Boolean(kisayol) && !darMi(), (el) => el.child(div().flex_none().text_size(12).font_family("JetBrains Mono").child(kisayol)));
   }
 
@@ -83,8 +84,8 @@ export default class Ust {
     const geri = Boolean(shared("kokpit.geriAlVar"));
     return [
       dugme("geri-al", ikon("undo", 18).text_color(t.foreground), () => gorevIste("geriAl"), { kapali: !geri })
-        .accessibility_label("Geri al").tooltip("Geri al"),
-      anahtar("gorev-gorunum", [["pano", "Pano"], ["bolunmus", "Bölünmüş"]], bolunmus ? "bolunmus" : "pano", (deger, cx) => {
+        .accessibility_label(m("Geri al")).tooltip(m("Geri al")),
+      anahtar("gorev-gorunum", [["pano", m("Pano")], ["bolunmus", m("Bölünmüş")]], bolunmus ? "bolunmus" : "pano", (deger, cx) => {
         run(deger === "bolunmus" ? "layout.show" : "layout.hide", { id: "gorev-terminal" });
         cx.notify();
       }).flex_none(),
@@ -112,22 +113,22 @@ export default class Ust {
       .bg(cam ? "#ffffff1a" : t.camDugme).border_1().border_color(cam ? "#00000000" : t.border).font_medium().text_color(t.foreground)
       .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
       .on_click(() => projeMenuAc())
-      .child(div().max_w(cam && darMi() ? 120 : 240).min_w_0().truncate().child(secili?.ad ?? "Tüm projeler"))
-      .when(baskaBekleyen > 0, (el) => el.child(div().text_size(13).text_color(t.blocked).child(`${baskaBekleyen} başka projede`)))
+      .child(div().max_w(cam && darMi() ? 120 : 240).min_w_0().truncate().child(secili?.ad ?? m("Tüm projeler")))
+      .when(baskaBekleyen > 0, (el) => el.child(div().text_size(13).text_color(t.blocked).child(m("{n} başka projede", { n: baskaBekleyen }))))
       .child(ikon("down").text_color(t.muted));
     const ad = div().min_w_0().truncate().text_size(20).line_height("28px").font_semibold()
-      .text_color(t.foreground).child(ekran[1]);
+      .text_color(t.foreground).child(m(ekran[1]));
     const not = soyle ? div().id("soyle").max_w(280).min_w_0().truncate().text_size(13)
       .text_color(soyle.hata ? t.blocked : t.done).tooltip(soyle.metin).child(soyle.metin) : null;
     const denetimler = [
       this.aramaAlani(kisayol),
       ...(gorevler ? this.gorevDenetimleri(cx) : []),
       ...(gorevler || ekran[0] === "genel" ? [dugme("yeni-gorev",
-        h_flex().items_center().gap(8).child(ikon("plus", 18).text_color(t.accent_foreground)).child("Yeni görev"),
+        h_flex().items_center().gap(8).child(ikon("plus", 18).text_color(t.accent_foreground)).child(m("Yeni görev")),
         () => {
           gorevIste("yeni");
           ekranaGit("gorevler");
-        }, { birincil: true }).accessibility_label("Yeni görev")] : []),
+        }, { birincil: true }).accessibility_label(m("Yeni görev"))] : []),
     ];
     // Cam açıkken denetimler iki kapsülde toplanır; pencere düğmeleri dışarıda kalır.
     const kapsul = () => h_flex().h(48).px(6).items_center().gap(8).min_w_0().border_1();
@@ -141,8 +142,8 @@ export default class Ust {
     }
     return cubuk
       .when(Boolean(w?.buttons), (el) => el.child(h_flex().gap(4)
-        .child(this.pencereDugmesi("kucult", "Küçült", "window.minimize", div().w(12).h(1).bg(t.foreground)))
-        .child(this.pencereDugmesi("buyut", w.maximized ? "Geri yükle" : "Büyüt", "window.maximize", div().size(w.maximized ? 8 : 10).border_1().border_color(t.foreground)))
-        .child(this.pencereDugmesi("kapat", "Kapat", "window.close", div().text_size(14).text_color(t.foreground).child("✕")))));
+        .child(this.pencereDugmesi("kucult", m("Küçült"), "window.minimize", div().w(12).h(1).bg(t.foreground)))
+        .child(this.pencereDugmesi("buyut", w.maximized ? m("Geri yükle") : m("Büyüt"), "window.maximize", div().size(w.maximized ? 8 : 10).border_1().border_color(t.foreground)))
+        .child(this.pencereDugmesi("kapat", m("Kapat"), "window.close", div().text_size(14).text_color(t.foreground).child("✕")))));
   }
 }

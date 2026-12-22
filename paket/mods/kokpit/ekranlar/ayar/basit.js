@@ -1,4 +1,5 @@
 // Kokpit ayarlarının tek seçimlik sekmeleri.
+import { dilAyarla, m } from "../../cekirdek/dil.js";
 import { div } from "gpui-kit";
 import { v_flex } from "gpui-base";
 import { kokpitAyar, kokpitAyarYaz } from "../../ortak/ayarlar.js";
@@ -14,21 +15,27 @@ export const secim = (id, ad, secenekler, secili, yaz) => v_flex().flex_none().g
 
 export class GenelSekme {
   ciz() {
-    return secim("ayar-acilis", "Açılışta", [["son", "Son ekran"], ["genel", "Genel bakış"]], kokpitAyar().acilis,
-      (acilis) => kokpitAyarYaz({ acilis }));
+    // Dil adları çevrilmez: her dil kendi adıyla görünür.
+    return v_flex().flex_none().gap(12)
+      .child(secim("ayar-dil", "Language / Dil", [["en", "English"], ["tr", "Türkçe"]], kokpitAyar().dil, (dil) => {
+        kokpitAyarYaz({ dil });
+        dilAyarla(dil);
+      }))
+      .child(secim("ayar-acilis", m("Açılışta"), [["son", m("Son ekran")], ["genel", m("Genel bakış")]], kokpitAyar().acilis,
+        (acilis) => kokpitAyarYaz({ acilis })));
   }
 }
 
 export class BildirimSekmesi {
   ciz() {
-    return secim("ayar-bildirim", "Bildirim kartları", [["goster", "Göster"], ["gizle", "Gösterme"]],
+    return secim("ayar-bildirim", m("Bildirim kartları"), [["goster", m("Göster")], ["gizle", m("Gösterme")]],
       kokpitAyar().bildirim ? "goster" : "gizle", (deger) => kokpitAyarYaz({ bildirim: deger === "goster" }));
   }
 }
 
 export class OfisSekmesi {
   ciz() {
-    return secim("ayar-hareket", "Ofis hareketleri", [["acik", "Açık"], ["kapali", "Kapalı"]],
+    return secim("ayar-hareket", m("Ofis hareketleri"), [["acik", m("ayar|Açık")], ["kapali", m("Kapalı")]],
       kokpitAyar().ofisHareket ? "acik" : "kapali", (deger) => kokpitAyarYaz({ ofisHareket: deger === "acik" }));
   }
 }

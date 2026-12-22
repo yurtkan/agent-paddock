@@ -1,3 +1,4 @@
+import { m } from "../cekirdek/dil.js";
 import { div } from "gpui-kit";
 import { Button, v_flex, ScrollHandle } from "gpui-base";
 import { checking, closeOverlay, notify, run } from "herdr";
@@ -27,7 +28,7 @@ export default class MakineMenu {
     try {
       eylem();
     } catch (e) {
-      notify({ title: "Makine işlemi tamamlanamadı", body: String(e?.message ?? e), level: "error" });
+      notify({ title: m("Makine işlemi tamamlanamadı"), body: String(e?.message ?? e), level: "error" });
     }
   }
 
@@ -57,8 +58,8 @@ export default class MakineMenu {
       ...this.p.adlar.map((ad) => ({
         ad: makineAdi(ad), simge: makineSimgesi(ad), etkin: ad === etkin, eylem: () => makineSec(ad),
       })),
-      { ad: "Makine ekle", simge: "plus", eylem: () => run("mod.open", { name: "machine-add" }) },
-      { ad: "Makineleri yönet", simge: "gear", eylem: () => run("app.settings", { section: "machines" }) },
+      { ad: m("Makine ekle"), simge: "plus", eylem: () => run("mod.open", { name: "machine-add" }) },
+      { ad: m("Makineleri yönet"), simge: "gear", eylem: () => run("app.settings", { section: "machines" }) },
     ];
     return camPencere(v_flex().id("makine-menu").track_focus(this.odak).w_full().h(this.p.boy).min_h(0).p(8).rounded(8)
       .border_1().border_color(t.border).bg(t.popover).text_color(t.foreground).text_size(13).line_height("20px")
@@ -67,7 +68,7 @@ export default class MakineMenu {
         .children(satirlar.map(({ ad, simge, etkin, eylem }, i) =>
           v_flex().flex_none()
             .when(i === this.p.adlar.length, (el) => el.child(div().mx(4).my(4).h(1).bg(t.border)))
-            .child(camSatir(Button.new(`makine-${i}`).accessibility_label(etkin ? `${ad}, seçili` : ad)
+            .child(camSatir(Button.new(`makine-${i}`).accessibility_label(etkin ? m("{ad}, seçili", { ad }) : ad)
               .flex().flex_none().items_center().gap(8).h(MAKINE_SATIR_BOYU).px(8).rounded(4).cursor_pointer()
               .border_1().border_color("#00000000")
               .selected(Boolean(etkin))

@@ -1,4 +1,5 @@
 // Sekme ve bölme kapatmanın tek kuralı.
+import { m } from "../cekirdek/dil.js";
 import { spaces, panes, terminals, run, openOverlay, shared } from "herdr";
 import { secimCoz } from "../cekirdek/temalar.js";
 import { govdeSec, yardimcilar } from "./proje.js";
@@ -25,10 +26,11 @@ export function kapatIste(hedef) {
   const ajan = terminals().find((t) => kapanan.includes(t.address) && mesgul(t));
   const alt = yardimcilar(kapanan);
   if (!ajan && !alt.some(mesgul)) return hemenKapat(hedef);
-  const ek = alt.length ? `${alt.length} yardımcı ajan da kapanır.` : "";
+  const ek = { n: alt.length };
   const metin = ajan
-    ? `${ajan.program?.key ?? "Ajan"} çalışıyor. Kapatırsan işi yarıda kalır. ${ek}`.trim()
-    : `${ek} Kapatırsan işleri yarıda kalır.`;
+    ? [m("{ajan} çalışıyor. Kapatırsan işi yarıda kalır.", { ajan: ajan.program?.key ?? m("Ajan") }),
+      alt.length ? m("{n} yardımcı ajan da kapanır.", ek) : ""].filter(Boolean).join(" ")
+    : m("{n} yardımcı ajan da kapanır. Kapatırsan işleri yarıda kalır.", ek);
   openOverlay({ mod: "kokpit", kind: "dialog", modal: true, width: 400, height: 180,
     ...(secimCoz(shared("kokpit.tema")).cam && { frame: "none" }), props: { parca: "onay", ...hedef, metin } });
 }

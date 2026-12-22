@@ -1,5 +1,5 @@
 {
   "place": "none",
   "focusable": true,
-  "palette": [{ "title": "Ara ve git", "command": "kokpit.ara", "words": "proje görev ajan ekran" }]
+  "palette": [{ "title": "Search and go", "command": "kokpit.ara", "words": "search go project task agent screen ara git proje görev ajan ekran" }]
 }

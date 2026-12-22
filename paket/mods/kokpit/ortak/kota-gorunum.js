@@ -1,3 +1,4 @@
+import { m } from "../cekirdek/dil.js";
 import { div, PathBuilder } from "gpui-kit";
 import { Button, h_flex, v_flex } from "gpui-base";
 import { gecenKotaYuzdesi } from "../cekirdek/kota.js";
@@ -54,22 +55,22 @@ export function halkaGrubu(girdiler, olcum, simdi, kisa, ayar = kullanimAyari())
   const t = renk();
   const halkalar = h_flex().gap(16).flex_wrap().items_start();
   const notlar = v_flex().min_w_0();
-  for (const { pencere, arac, ad = pencere.id === "hafta" ? "Hafta" : "5 saat" } of girdiler) {
+  for (const { pencere, arac, ad = m(pencere.id === "hafta" ? "Hafta" : "5 saat") } of girdiler) {
     const { gecti, dolu, haber, seviye } = kotaDurumu(pencere, olcum, simdi, ayar);
     const dolgu = gecti ? t.muted : dolguRengi(ayar, seviye, t.accent, t[arac]);
     const sayi = gorunenYuzde(pencere.yuzde, ayar.goster);
     const gecen = !ayar.gecenCizgi || gecti || dolu ? null : gecenKotaYuzdesi(pencere, simdi);
     halkalar.child(v_flex().flex_none().items_center().gap(4)
-      .accessibility_label(sayi === null ? `${ad}: bilinmiyor`
-        : `${ad}: %${sayi} ${ayar.goster === "kalan" ? "kaldı" : "kullanıldı"}`)
+      .accessibility_label(sayi === null ? m("{ad}: bilinmiyor", { ad })
+        : m(ayar.goster === "kalan" ? "{ad}: %{n} kaldı" : "{ad}: %{n} kullanıldı", { ad, n: sayi }))
       .child(div().relative().size(HALKA_BOYU)
         .child(halka(cevir(pencere.yuzde, ayar), dolgu, cevir(gecen, ayar)))
         .child(div().absolute().top(0).left(0).size_full().flex().items_center().justify_center()
           .font_semibold().text_size(15).line_height("20px")
           .text_color(gecti ? t.muted : seviye === "kritik" ? kritikYazi(ayar) : t.foreground)
-          .child(sayi === null ? "—" : `%${sayi}`)))
+          .child(sayi === null ? "—" : m("%{n}", { n: sayi }))))
       .child(kotaNotu(ad).line_height("20px")));
-    const not = kisa ? [haber] : [dolu && !gecti ? "Sınır doldu." : null,
+    const not = kisa ? [haber] : [dolu && !gecti ? m("Sınır doldu.") : null,
       ayar.yenilenme ? kullanimYenilenmeSozu(pencere.yenilenme, simdi) : null];
     const metin = not.filter(Boolean).join(" ");
     if (metin) notlar.child(kotaNotu(`${ad}: ${metin}`).line_height("20px"));
@@ -83,19 +84,19 @@ export function kritikYazi(ayar) {
   return karsitlik(ayar.renkler.kritik, t.zemin) >= 4.5 ? ayar.renkler.kritik : t.foreground;
 }
 
-function kotaSatiri(ayar, ad, yuzde, dolgu, genislik, { seviye = "normal", isaret, eski = false } = {}) {
+function kotaSatiri(ayar, ad, yuzde, dolgu, genislik, { seviye = "normal", isaret, eski = false, sure = false } = {}) {
   const t = renk();
   const sayi = gorunenYuzde(yuzde, ayar.goster);
   const gorunen = cevir(yuzde, ayar);
   const cizgi = cevir(isaret, ayar);
   return h_flex().h(genislik === 44 ? 24 : 20).items_center().gap(12)
-    .accessibility_label(sayi === null ? `${ad}: bilinmiyor`
-      : `${ad}: %${sayi} ${ayar.goster === "kalan" ? "kaldı" : ad.endsWith("süre") ? "geçti" : "kullanıldı"}`)
+    .accessibility_label(sayi === null ? m("{ad}: bilinmiyor", { ad })
+      : m(ayar.goster === "kalan" ? "{ad}: %{n} kaldı" : sure ? "{ad}: %{n} geçti" : "{ad}: %{n} kullanıldı", { ad, n: sayi }))
     .child(kotaNotu(ad).w(genislik).flex_none())
     .child(ayar.bicim === "sayi" ? div().flex_1().min_w_0() : cubuk(gorunen, dolgu, cizgi))
     .child(div().w(40).flex_none().text_right().font_semibold().text_size(13)
       .text_color(eski ? t.muted : seviye === "kritik" ? kritikYazi(ayar) : t.foreground)
-      .child(sayi === null ? "—" : `%${sayi}`));
+      .child(sayi === null ? "—" : m("%{n}", { n: sayi })));
 }
 
 export function kotaSiniri(pencere, olcum, simdi, kisa, arac, ayar = kullanimAyari()) {
@@ -105,16 +106,16 @@ export function kotaSiniri(pencere, olcum, simdi, kisa, arac, ayar = kullanimAya
   const gecen = gecenKotaYuzdesi(pencere, simdi);
   if (!kisa) {
     return v_flex().gap(4).flex_none()
-      .child(kotaAltBaslik(KOTA_AD[pencere.id]).text_size(13))
-      .when(ayar.gecenCizgi, (el) => el.child(kotaSatiri(ayar, ayar.goster === "kalan" ? "Kalan süre" : "Geçen süre",
-        gecen, t.muted, 80)))
-      .child(kotaSatiri(ayar, "Kota", pencere.yuzde, dolgu, 80, { seviye, eski: gecti }))
+      .child(kotaAltBaslik(m(KOTA_AD[pencere.id])).text_size(13))
+      .when(ayar.gecenCizgi, (el) => el.child(kotaSatiri(ayar, m(ayar.goster === "kalan" ? "Kalan süre" : "Geçen süre"),
+        gecen, t.muted, 80, { sure: true })))
+      .child(kotaSatiri(ayar, m("Kota"), pencere.yuzde, dolgu, 80, { seviye, eski: gecti }))
       .child(h_flex().gap(4).flex_wrap()
-        .when(dolu && !gecti, (el) => el.child(kotaNotu("Sınır doldu.").line_height("20px")))
+        .when(dolu && !gecti, (el) => el.child(kotaNotu(m("Sınır doldu.")).line_height("20px")))
         .when(ayar.yenilenme, (el) => el.child(kotaNotu(kullanimYenilenmeSozu(pencere.yenilenme, simdi)).line_height("20px"))));
   }
   return v_flex().flex_none()
-    .child(kotaSatiri(ayar, pencere.id === "hafta" ? "Hafta" : "5 saat", pencere.yuzde,
+    .child(kotaSatiri(ayar, m(pencere.id === "hafta" ? "Hafta" : "5 saat"), pencere.yuzde,
       dolgu, 44, { seviye, isaret: !ayar.gecenCizgi || gecti || dolu ? null : gecen, eski: gecti }))
     .when(Boolean(haber), (el) => el.child(kotaNotu(haber).pl(56).line_height("20px")));
 }
@@ -128,14 +129,14 @@ export function kotaBasligi(ekran, ad, simdi = Date.now()) {
     const yas = olcumYasi(zaman, simdi, null);
     return yas ? [`${arac.ad ?? ARAC_AD[arac.id]}: ${yas}`] : [];
   });
-  const ipucu = ["Yenile", ...olcumler].join(" · ");
+  const ipucu = [m("Yenile"), ...olcumler].join(" · ");
   const denetim = Button.new("kota-yenile").w(24).h(ekran === "kullanim" ? 20 : 24).flex_none().flex().items_center().justify_center().rounded(kose("cip"))
-    .accessibility_label("Yenile").tooltip(ipucu).text_color(t.foreground).disabled(kapali)
+    .accessibility_label(m("Yenile")).tooltip(ipucu).text_color(t.foreground).disabled(kapali)
     .when(kapali, (el) => el.opacity(0.45))
     .when(!kapali, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).focus((s) => s.bg(t.selected)))
     .on_click(yenile).child(ikon("yenile", 14));
   return h_flex().flex_none().items_center().justify_between().gap(8)
-    .child(baslik(kullanimAyari().goster === "kalan" ? "Kalan kullanım" : ad))
+    .child(baslik(kullanimAyari().goster === "kalan" ? m("Kalan kullanım") : ad))
     .child(denetim);
 }
 
@@ -150,18 +151,18 @@ export function kotaIcerigi(simdi, kisa, sutun = false) {
   const veri = kotaVerisi();
   const t = renk();
   const govde = v_flex().gap(16);
-  if (veri.hata) govde.child(mesaj("Kota okunamadı", veri.hata, { hata: true }));
+  if (veri.hata) govde.child(mesaj(m("Kota okunamadı"), veri.hata, { hata: true }));
   if (!veri.araclar) {
-    if (!veri.hata) govde.child(kotaNotu("Kota okunuyor…"));
+    if (!veri.hata) govde.child(kotaNotu(m("Kota okunuyor…")));
     return govde;
   }
   if (!veri.araclar.length) {
-    return govde.child(mesaj("Kullanım verisi yok", "Bir aracı çalıştırıp Yenile’ye bas."));
+    return govde.child(mesaj(m("Kullanım verisi yok"), m("Bir aracı çalıştırıp Yenile’ye bas.")));
   }
   const ayar = kullanimAyari();
   const araclar = veri.araclar.filter((arac) => ayar.araclar.includes(arac.id));
   if (!araclar.length) {
-    return govde.child(mesaj("Gösterilecek araç yok", "Kokpit ayarlarının Kullanım sekmesinden bir araç seç."));
+    return govde.child(mesaj(m("Gösterilecek araç yok"), m("Kokpit ayarlarının Kullanım sekmesinden bir araç seç.")));
   }
 
   const liste = (sutun ? h_flex().items_start() : v_flex()).gap(kisa ? 20 : 32);
@@ -174,7 +175,7 @@ export function kotaIcerigi(simdi, kisa, sutun = false) {
         .child(aracKaresi(arac.id)).child(kotaAltBaslik(arac.ad ?? ARAC_AD[arac.id]))
         .when(Boolean(yas), (el) => el.child(kotaNotu(yas).text_size(12).line_height("16px"))));
     if (arac.durum === "hata") {
-      kart.child(kotaNotu(arac.mesaj ?? "Kota okunamadı. Yenile’ye bas.", true));
+      kart.child(kotaNotu(m(arac.mesaj ?? "Kota okunamadı. Yenile’ye bas."), true));
     }
     if (veriKaydi) {
       const olcum = olcumZamani(veriKaydi, simdi);
@@ -186,10 +187,10 @@ export function kotaIcerigi(simdi, kisa, sutun = false) {
         kart.child(sinir.when(!kisa && i > 0, (el) => el.mt(12)));
       });
       if (!kisa) kart.pb(16);
-      if (eski) kart.child(kotaNotu(`Son başarılı okuma ${sureOnce(veriKaydi.okundu, simdi)}.`));
+      if (eski) kart.child(kotaNotu(m("Son başarılı okuma {sure}.", { sure: sureOnce(veriKaydi.okundu, simdi) })));
     } else if (arac.durum !== "hata") {
-      kart.child(kotaNotu(arac.kurulu === false ? `${arac.ad} kurulu değil.`
-        : arac.mesaj ?? "Kullanım verisi yok. Aracı çalıştırıp Yenile’ye bas."));
+      kart.child(kotaNotu(arac.kurulu === false ? m("{ad} kurulu değil.", { ad: arac.ad })
+        : m(arac.mesaj ?? "Kullanım verisi yok. Aracı çalıştırıp Yenile’ye bas.")));
     }
     liste.child(kart);
   }
@@ -197,7 +198,7 @@ export function kotaIcerigi(simdi, kisa, sutun = false) {
   if ((kisa || ayar.bicim === "halka") && ayar.gecenCizgi && ayar.bicim !== "sayi" && araclar.some((arac) => kotaKaydi(arac, veri.hata).kayit?.pencereler.some((p) =>
     !sinirDolu(p.yuzde) && Number.isFinite(p.yenilenme) && !yenilenmeGecti(p.yenilenme, simdi)))) {
     govde.child(h_flex().items_center().gap(8)
-      .child(div().w(2).h(12).bg(t.foreground)).child(kotaNotu(`Çizgi, ${ayar.goster === "kalan" ? "kalan" : "geçen"} süreyi gösterir`)));
+      .child(div().w(2).h(12).bg(t.foreground)).child(kotaNotu(m(ayar.goster === "kalan" ? "Çizgi, kalan süreyi gösterir" : "Çizgi, geçen süreyi gösterir"))));
   }
   return govde;
 }

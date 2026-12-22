@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+
+dilAyarla("tr");
 
 // herdr ve proje.js yalnızca uygulamada var: ikisi de taklit edilir.
 const h = globalThis.kokpitTaklit = {};

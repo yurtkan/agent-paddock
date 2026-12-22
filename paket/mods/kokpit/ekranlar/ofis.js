@@ -1,5 +1,6 @@
 // Ofis: proje başına bir oda, altta denetim masası, karşılama ve mola. Sahne ve karakterler
 // scripts/ofis-ciz.mjs'in ürettiği görsellerdir; yer hesabı cekirdek/ofis-plan.js'te.
+import { m } from "../cekirdek/dil.js";
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex, Button, InputState, Input, ScrollHandle } from "gpui-base";
 import { checking, hc, notify, panes, run, settings, shared, window } from "herdr";
@@ -30,7 +31,7 @@ const BOLGELER = [["denetim", "Denetim odası"], ["karsilama", "Seni bekleyenler
 
 const gorsel = (kat, ad, x, y, en, boy) => image(`mods/kokpit/ekranlar/ofis/${kat}/${ad}.png`)
   .absolute().left(x).top(y).w(en).h(boy);
-const programAdi = (a) => ARAC_AD[programAraci(a.program)] ?? a.program?.name ?? "Ajan";
+const programAdi = (a) => ARAC_AD[programAraci(a.program)] ?? a.program?.name ?? m("Ajan");
 const gorunur = () => window()?.visible === true && etkinEkran() === "ofis";
 
 function terminaleGit(ajan) {
@@ -40,7 +41,7 @@ function terminaleGit(ajan) {
     run("agent.focus", { terminal: ajan.ac });
     if (panes().some((p) => p.terminal === ajan.ac)) run("pane.focus", { terminal: ajan.ac });
   } catch (hata) {
-    notify({ title: "Terminal açılamadı", body: String(hata?.message ?? hata), level: "error" });
+    notify({ title: m("Terminal açılamadı"), body: String(hata?.message ?? hata), level: "error" });
   }
 }
 
@@ -77,7 +78,7 @@ export default class Ofis {
     this.mesgul = new Set();
     this.yanitHata = new Map();
     this.taslak = null; // Girişteki metnin sahibi (taslakAnahtari).
-    this.yanit = InputState.new({ placeholder: "Başka bir yanıt yaz" });
+    this.yanit = InputState.new({ placeholder: m("Başka bir yanıt yaz") });
     this.yanit.on("submit", (_e, cx) => this.taslagiGonder(cx));
     this.erisim = new PanoErisim(() => {
       const secili = seciliProje();
@@ -288,7 +289,7 @@ export default class Ofis {
     const gosterilen = SUZGECLER.filter(([d]) => sayilar[d] || this.suzgec === d);
     return h_flex().flex_none().flex_wrap().items_center().gap(12)
       .when(!gosterilen.length, (el) => el.child(div().text_color(t.muted)
-        .child("Açık ajan yok. Boş masaya tıklayıp görev ekleyebilirsin.")))
+        .child(m("Açık ajan yok. Boş masaya tıklayıp görev ekleyebilirsin."))))
       .children(gosterilen.map(([durum, ad]) => {
         const basili = this.suzgec === durum;
         const sayac = Button.new(`ofis-suz-${durum}`).flex().items_center().gap(8).h(28).px(12).rounded(kose("dugme"))
@@ -297,13 +298,13 @@ export default class Ofis {
           .when(basili, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.foreground))
           .selected(basili)
-          .accessibility_label(`${sayilar[durum]} ajan ${ad}, ${basili ? "süzgeci kaldır" : "yalnızca bunları göster"}`)
+          .accessibility_label(m(basili ? "{n} ajan {durum}, süzgeci kaldır" : "{n} ajan {durum}, yalnızca bunları göster", { n: sayilar[durum], durum: m(ad) }))
           .on_click((_e, cx) => {
             this.suzgec = basili ? null : durum;
             cx.notify();
           })
           .child(durumNoktasi(durum))
-          .child(`${sayilar[durum]} ${ad}`);
+          .child(`${sayilar[durum]} ${m(ad)}`);
         return camSatir(sayac, basili);
       }));
   }
@@ -339,7 +340,7 @@ export default class Ofis {
     const oynat = (id, el, period) => el.id(id).loop("opacity", { from: 0, to: 1, period, easing: "linear" });
     const balon = ofisBalonu(kisi);
     const secili = this.secili === adres;
-    const ad = `${programAdi(ajan)} ${isim}${yonetici ? ", yönetici" : ""}, ${kisi.projeAd}, ${DURUM_AD[durum]}`;
+    const ad = `${programAdi(ajan)} ${isim}${yonetici ? `, ${m("yönetici")}` : ""}, ${kisi.projeAd}, ${m(DURUM_AD[durum])}`;
 
     const dugmesi = Button.new(`ofis-ajan-${adres}`).relative().w(14 * KAT + 2).h(28 * KAT + 2).rounded(4)
       .border_1().border_color(secili ? t.odak : "#00000000").cursor_pointer()
@@ -433,26 +434,26 @@ export default class Ofis {
         .flex().items_center().h(22).max_w(ODA_EN * KAT - 16).px(4).rounded(4)
         .border_1().border_color("#00000000").cursor_pointer().text_size(13).font_medium().line_height("20px").text_color(t.foreground)
         .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
-        .accessibility_label(secili ? "Tüm projeleri göster" : `${p.ad} projesini seç`)
-        .tooltip(secili ? "Tüm projeleri göster" : "Yalnızca bu projeyi göster")
+        .accessibility_label(secili ? m("Tüm projeleri göster") : m("{ad} projesini seç", { ad: p.ad }))
+        .tooltip(secili ? m("Tüm projeleri göster") : m("Yalnızca bu projeyi göster"))
         .on_click(() => projeSec(secili ? null : p.yol))
         .child(div().min_w_0().truncate().child(p.ad)));
       const bos = bosMasa(yerler, odaBolgesi(p.yol));
       if (bos === null) return;
-      const m = masaKonumu(i, bos);
-      sahne.child(Button.new(`ofis-masa-${p.yol}`).absolute().left(m.x * KAT).top((m.y - 9) * KAT)
+      const masa = masaKonumu(i, bos);
+      sahne.child(Button.new(`ofis-masa-${p.yol}`).absolute().left(masa.x * KAT).top((masa.y - 9) * KAT)
         .flex().items_center().justify_center().w(36 * KAT).h(32 * KAT).rounded(4)
         .border_1().border_color("#00000000").cursor_pointer().text_size(20).text_color("#00000000")
         .hover((s) => s.text_color(t.accent).border_color(t.muted).bg(t.hover)).focus((s) => s.text_color(t.accent).border_color(t.odak))
-        .accessibility_label(`${p.ad} için yeni görev: Görevler'e git`)
-        .tooltip("Boş masa: Görevler'e git")
+        .accessibility_label(m("{ad} için yeni görev: Görevler'e git", { ad: p.ad }))
+        .tooltip(m("Boş masa: Görevler'e git"))
         .on_click(() => {
           projeSec(p.yol);
           ekranaGit("gorevler");
         })
         .child("+"));
     });
-    BOLGELER.forEach(([, ad], i) => sahne.child(etiket().left((Math.round(i * ortakEn) + 4) * KAT).top(141 * KAT).child(ad)));
+    BOLGELER.forEach(([, ad], i) => sahne.child(etiket().left((Math.round(i * ortakEn) + 4) * KAT).top(141 * KAT).child(m(ad))));
 
     const tasanRozeti = (bolge, x, y) => {
       const adresler = tasanlar(yerler, bolge);
@@ -461,7 +462,7 @@ export default class Ofis {
         .flex().items_center().h(20).px(8).rounded(4).bg(t.raised).border_1().border_color(t.border).cursor_pointer()
         .text_size(12).line_height("16px").text_color(t.foreground)
         .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
-        .accessibility_label(`${adresler.length} ajan daha, sırayla göster`)
+        .accessibility_label(m("{n} ajan daha, sırayla göster", { n: adresler.length }))
         // Her tık taşanlardan bir sonrakinin panelini açar.
         .on_click((_e, cx) => this.sec(cx, adresler[(adresler.indexOf(this.secili) + 1) % adresler.length]))
         .child(`+${adresler.length}`));
@@ -522,7 +523,7 @@ export default class Ofis {
       .child(h_flex().items_center().gap(8)
         .child(camAlan(h_flex().flex_1().min_w_0().min_h(36).px(12).py(4).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.zemin))
           .child(Input.new(this.yanit).flex_1().min_w_0()))
-        .child(dugme("ofis-serbest-yanit", "Gönder", (cx) => this.taslagiGonder(cx), { kapali })))
+        .child(dugme("ofis-serbest-yanit", m("Gönder"), (cx) => this.taslagiGonder(cx), { kapali })))
       .when(this.yanitHata.has(id), (el) => el.child(div().text_size(13).text_color(t.blocked).child(this.yanitHata.get(id))));
   }
 
@@ -541,10 +542,10 @@ export default class Ofis {
           .child(h_flex().flex_1().min_w_0().items_center().gap(8)
             .child(aracKaresi(programAraci(ajan.program)))
             .child(baslik(ajanAdi(ajan)).min_w_0().truncate()))
-          .child(baglanti("ofis-terminale-git", "Terminali aç", () => terminaleGit(ajan))
-            .when(ajan.ac !== ajan.address, (el) => el.tooltip("Başlatan terminali aç")))
-          .child(baglanti("ofis-kapat", "Kapat", (cx) => this.sec(cx, null))))
-        .child(not(`${programAdi(ajan)}, ${kisi.projeAd}${kisi.yonetici ? " · Yönetici" : ""}`))
+          .child(baglanti("ofis-terminale-git", m("Terminali aç"), () => terminaleGit(ajan))
+            .when(ajan.ac !== ajan.address, (el) => el.tooltip(m("Başlatan terminali aç"))))
+          .child(baglanti("ofis-kapat", m("Kapat"), (cx) => this.sec(cx, null))))
+        .child(not(`${programAdi(ajan)}, ${kisi.projeAd}${kisi.yonetici ? ` · ${m("Yönetici")}` : ""}`))
         .when(Boolean(gorev), (el) => el.child(not(`T-${gorev.gorev.no} ${gorev.gorev.ad}`)))
         .child(div().mt(8).child(durumNoktasi(durum, { yazili: true }))))
       .child(v_flex().id("ofis-terminal").flex_1().min_h(96).px(16).py(12).bg(t.zemin)
@@ -554,17 +555,17 @@ export default class Ofis {
           cx.notify();
         })
         .font_family("JetBrains Mono").text_size(13).line_height("22px")
-        .accessibility_label("Terminalin son satırları")
+        .accessibility_label(m("Terminalin son satırları"))
         .child(v_flex().flex_none().min_w_0()
-          .when(!okunan, (el) => el.child(not("Terminal okunuyor…")))
+          .when(!okunan, (el) => el.child(not(m("Terminal okunuyor…"))))
           .when(Boolean(okunan?.hata), (el) => el
-            .child(div().text_color(t.blocked).child(`Terminal okunamadı. ${okunan.hata}`)))
-          .when(Boolean(okunan && !okunan.hata && !okunan.satirlar.join("").trim()), (el) => el.child(not("Terminalde henüz çıktı yok.")))
+            .child(div().text_color(t.blocked).child(m("Terminal okunamadı. {hata}", { hata: okunan.hata }))))
+          .when(Boolean(okunan && !okunan.hata && !okunan.satirlar.join("").trim()), (el) => el.child(not(m("Terminalde henüz çıktı yok."))))
           .children((okunan?.satirlar ?? []).map((s) => div().flex_none().child(s || " "))))
         // Son mantıksal satır tek başına ekrandan uzun olsa da sonuna kadar kaydır.
         .child(div().flex_none().h(1)))
       .when(Boolean(soru), (el) => el.child(this.soruBolumu(kisi)))
-      .when(!soru && durum === "blocked", (el) => el.child(not("Panoda soru yok. Yanıtı terminalde ver.").px(16).py(12)));
+      .when(!soru && durum === "blocked", (el) => el.child(not(m("Panoda soru yok. Yanıtı terminalde ver.")).px(16).py(12)));
   }
 
   render(cx) {
@@ -583,11 +584,11 @@ export default class Ofis {
     const model = this.model;
     if (!model || model.durum === "loading") return kok.child(iskelet());
     if (model.durum === "unavailable") {
-      return kok.child(mesaj("Ofis açılamadı", "Herdr çalışıyor mu, kontrol et.", { hata: true }));
+      return kok.child(mesaj(m("Ofis açılamadı"), m("Herdr çalışıyor mu, kontrol et."), { hata: true }));
     }
     if (model.durum === "bos") {
-      return kok.child(mesaj("Ofis boş", "Bir proje ekleyip görev başlatınca ajanlar masalarına oturur.", {
-        eylem: dugme("ofis-yeni-proje", "Yeni proje ekle", () => yeniProjeAc(), { birincil: true }),
+      return kok.child(mesaj(m("Ofis boş"), m("Bir proje ekleyip görev başlatınca ajanlar masalarına oturur."), {
+        eylem: dugme("ofis-yeni-proje", m("Yeni proje ekle"), () => yeniProjeAc(), { birincil: true }),
       }));
     }
 
@@ -603,7 +604,7 @@ export default class Ofis {
     this.kat = olcek(sahneEn, olcekEni, olcekBoyu);
 
     if (model.hatalar.length) {
-      kok.child(mesaj("Bir pano açılamadı", model.hatalar.map((h) => h.mesaj).join(" "), { hata: true }).flex_none());
+      kok.child(mesaj(m("Bir pano açılamadı"), model.hatalar.map((h) => h.mesaj).join(" "), { hata: true }).flex_none());
     }
     const sahnePx = sahneEn * this.kat;
     const boyPx = SAHNE_BOY * this.kat;

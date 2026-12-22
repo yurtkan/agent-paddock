@@ -1,9 +1,10 @@
+import { m } from "../cekirdek/dil.js";
 import { exec, appHome, checking, window } from "herdr";
 
 let nodeAramasi;
 
 async function nodeBul() {
-  const hataMesaji = "Node.js bulunamadı. Node.js'i kurun veya PATH'e ekleyin.";
+  const hataMesaji = m("Node.js bulunamadı. Node.js'i kurun veya PATH'e ekleyin.");
   const platform = window()?.platform;
   try {
     const args = platform === "windows" ? ["--version"] : ["-p", "process.execPath"];
@@ -49,10 +50,10 @@ export async function nodeCalistir(betikAdi, argumanlar = [], { cwd } = {}) {
 export async function kotaOku() {
   if (checking()) return { okundu: null, araclar: [] };
   const sonuc = await nodeCalistir("kota.mjs");
-  if (sonuc.code !== 0) throw new Error("Kota komutu çalışmadı. Kokpit kurulumunu kontrol edin.");
+  if (sonuc.code !== 0) throw new Error(m("Kota komutu çalışmadı. Kokpit kurulumunu kontrol edin."));
   try {
     return JSON.parse(sonuc.stdout);
   } catch {
-    throw new Error("Kota komutu geçersiz veri döndürdü. Kokpit kurulumunu kontrol edin.");
+    throw new Error(m("Kota komutu geçersiz veri döndürdü. Kokpit kurulumunu kontrol edin."));
   }
 }

@@ -1,3 +1,4 @@
+import { mDil } from "./dil.js";
 const OTURUM = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function oturumSecenArgv(argv, arac) {
@@ -23,19 +24,20 @@ export function devamRolleri(gorev, canli) {
     gorev[rol] && gorev[`${rol}Ajan`] && !canli(gorev[`${rol}Ajan`]));
 }
 
-export function panoDurumu(gorev, pano) {
+// dil: proje ayarındaki ajan dili; arayüz dili bu metni etkilemez.
+export function panoDurumu(gorev, pano, dil) {
   const satirlar = [
-    `Aşama: ${gorev.asama}`,
-    gorev.oncekiAsama && `Sorudan önceki aşama: ${gorev.oncekiAsama}`,
+    mDil(dil, "Aşama: {asama}", { asama: gorev.asama }),
+    gorev.oncekiAsama && mDil(dil, "Sorudan önceki aşama: {asama}", { asama: gorev.oncekiAsama }),
     ...gorev.olcut.map((o) => `- [${o.tamam ? "x" : " "}] ${o.ad}`),
     ...gorev.bagimli.map((no) => {
       const g = pano.gorevler.find((x) => x.no === no);
-      return `Bağımlılık T-${no}: ${g.ad} (${g.asama})`;
+      return mDil(dil, "Bağımlılık T-{no}: {ad} ({asama})", { no, ad: g.ad, asama: g.asama });
     }),
-    gorev.soru && `Bekleyen soru: ${gorev.soru.metin}`,
-    gorev.soru?.secenekler.length && `Seçenekler: ${gorev.soru.secenekler.join(", ")}`,
+    gorev.soru && mDil(dil, "Bekleyen soru: {soru}", { soru: gorev.soru.metin }),
+    gorev.soru?.secenekler.length && mDil(dil, "Seçenekler: {secenekler}", { secenekler: gorev.soru.secenekler.join(", ") }),
   ];
-  return `Panodaki son durum:\n${satirlar.filter(Boolean).join("\n")}`;
+  return `${mDil(dil, "Panodaki son durum:")}\n${satirlar.filter(Boolean).join("\n")}`;
 }
 
 export function oturumKaydi(gorev, rol) {

@@ -1,3 +1,4 @@
+import { m } from "../cekirdek/dil.js";
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Button, ScrollHandle } from "gpui-base";
 import { checking } from "herdr";
@@ -23,7 +24,7 @@ export default class Ara {
 
   init(cx) {
     this.secili = 0;
-    this.girdi = InputState.new({ placeholder: "Proje, ajan, görev veya ekran ara" });
+    this.girdi = InputState.new({ placeholder: m("Proje, ajan, görev veya ekran ara") });
     this.kaydir = ScrollHandle.new();
     this.odak = cx.focus_handle();
     this.erisim = new PanoErisim(() => listeDurumu() === "loading" ? null : projeler().map((p) => p.yol), () => true);
@@ -59,31 +60,31 @@ export default class Ara {
     const projeAdlari = new Map(projelerListe.map((p) => [p.yol, p.ad]));
     const spaceProjeleri = new Map(projelerListe.flatMap((p) => p.spaceler.map((id) => [id, p])));
     const liste = ara([
-      ...EKRANLAR.map(([ekran, ad]) => ({ ad, alt: "Ekran", git: () => ekranaGit(ekran) })),
-      { ad: "Tüm projeler", alt: "Proje", git: () => projeAc(null) },
-      ...projelerListe.map(({ yol, ad }) => ({ ad, alt: "Proje", es: yol, git: () => projeAc(yol) })),
+      ...EKRANLAR.map(([ekran, ad]) => ({ ad: m(ad), alt: m("Ekran"), es: `${ad} ${m(ad)}`, git: () => ekranaGit(ekran) })),
+      { ad: m("Tüm projeler"), alt: m("Proje"), git: () => projeAc(null) },
+      ...projelerListe.map(({ yol, ad }) => ({ ad, alt: m("Proje"), es: yol, git: () => projeAc(yol) })),
       ...yerelTumAjanlar().map((a) => {
         const p = spaceProjeleri.get(a.space);
         const durum = ajanDurumu(a.address, a.status);
         return {
           bekliyor: durum === "blocked",
           ad: ajanAdi(a),
-          alt: `Ajan, ${DURUM_AD[durum] ?? "Açık"}`, proje: p?.ad ?? a.space_name ?? "Terminal",
+          alt: m("Ajan, {durum}", { durum: m(DURUM_AD[durum] ?? "Açık") }), proje: p?.ad ?? a.space_name ?? "Terminal",
           es: `${a.program?.name ?? ""} ${a.address} ${p?.ad ?? ""}`, git: () => ajanaGit(p?.yol ?? null, a.address),
         };
       }),
       ...this.erisim.oku().gorevler.map(({ yol, gorev }) => ({
         ad: `T-${gorev.no} ${gorev.ad}`,
-        alt: `Görev, ${ASAMA_AD[gorev.asama] ?? gorev.asama}`, bekliyor: gorev.asama === "bekliyor",
+        alt: m("Görev, {asama}", { asama: m(ASAMA_AD[gorev.asama] ?? gorev.asama) }), bekliyor: gorev.asama === "bekliyor",
         proje: projeAdlari.get(yol) ?? yol,
         es: `T${gorev.no} T ${gorev.no} ${projeAdlari.get(yol) ?? yol}`, git: () => goreveGit(yol, gorev.no),
       })),
       // Açılan pencere arama penceresinin üstünde kalmasın diye önce arama kapanır (once).
-      { ad: "Yeni proje ekle", alt: "İşlem", once: true, git: () => yeniProjeAc() },
-      ...MENU_ALT.map(([id, ad, , git]) => ({ ad, alt: "İşlem", once: true, git, erteli: id === "makineler" })),
-      // "Tüm projeler"de her proje için ayrı satır.
+      { ad: m("Yeni proje ekle"), es: "Yeni proje ekle", alt: m("İşlem"), once: true, git: () => yeniProjeAc() },
+      ...MENU_ALT.map(([id, ad, , git]) => ({ ad: m(ad), es: ad, alt: m("İşlem"), once: true, git, erteli: id === "makineler" })),
+      // m("Tüm projeler")de her proje için ayrı satır.
       ...(secili ? [secili] : projelerListe).map((p) => ({
-        ad: "Proje ayarları", alt: `İşlem · ${p.ad}`, es: p.yol, once: true, git: () => ayarAc(p.yol),
+        ad: m("Proje ayarları"), alt: m("İşlem · {proje}", { proje: p.ad }), es: `Proje ayarları ${p.yol}`, once: true, git: () => ayarAc(p.yol),
       })),
     ], this.girdi.value());
     // Aynı adlı iki sonuç projesiyle ayrılır.
@@ -140,7 +141,7 @@ export default class Ara {
           .child(div().flex_1().min_w_0().truncate().child(s.ad))
           .child(div().max_w(240).truncate().text_size(13).text_color(t.muted).child(s.alt))))
         .when(!sonuclar.length, (el) => el.child(div().px(4).py(8).text_size(13).text_color(t.muted)
-          .child(durum === "yukleniyor" ? "Panolar okunuyor…" : "Sonuç yok. Daha kısa bir kelime dene."))))
+          .child(durum === "yukleniyor" ? m("Panolar okunuyor…") : m("Sonuç yok. Daha kısa bir kelime dene.")))))
       .when(Boolean(this.hata || hatalar.length), (el) => el.child(div().px(4).text_color(t.blocked)
         .child(this.hata ?? hatalar[0].mesaj))));
     // Pencere dikeyde ortalandığı için boyu %76: kutu üstten %12'de durur.

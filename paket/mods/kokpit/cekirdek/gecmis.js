@@ -28,8 +28,8 @@ export class Gecmis {
       await uygula(adim);
     } catch (e) {
       const ileti = String(e?.message ?? e);
-      if (ileti.includes("Pano bu arada değişti")) this.adimlar = this.adimlar.filter((a) => a.yol !== yol);
-      else if (ileti.includes("Bu adım artık geri alınamıyor")) this.adimlar = this.adimlar.filter((a) => a !== adim);
+      if (/Pano bu arada değişti|The board changed in the meantime/.test(ileti)) this.adimlar = this.adimlar.filter((a) => a.yol !== yol);
+      else if (/Bu adım artık geri alınamıyor|This step can no longer be undone/.test(ileti)) this.adimlar = this.adimlar.filter((a) => a !== adim);
       throw e;
     }
     this.adimlar = this.adimlar.filter((a) => a !== adim);

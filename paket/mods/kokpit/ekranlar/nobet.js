@@ -1,6 +1,7 @@
 // "ust" parçasının arka plan işleri: seçimi, ekranı ve terminal gövdesini dışarıdan
 // gelen değişikliklerle eşitler, yeni proje isteğini (kokpit.indirme) yürütür.
 // Kendiliğinden terminal açmaz.
+import { m } from "../cekirdek/dil.js";
 import { exec, machines, spaces, run, shared, setShared, notify, window } from "herdr";
 import {
   EKRANLAR, ekranaGit, projeSec, projeAc, projeBul, projeKaydet, seciliProje, listeDurumu, anahtarYol, duzendekiEkran, yeniKimlik, govdeSec, spaceSec, kapatildiMi,
@@ -17,7 +18,7 @@ export function uzakTerminalKapsami(alanlar, makineler, proje, sonMakine = null)
   const etkin = alanlar.find((s) => s.active);
   const makine = etkin ? etkin.machine : sonMakine;
   if (proje || !makine) return null;
-  const durum = makineler.find((m) => m.name === makine)?.layout ?? "unavailable";
+  const durum = makineler.find((x) => x.name === makine)?.layout ?? "unavailable";
   const alan = durum === "ready" ? etkin ?? null : null;
   return {
     makine, durum, alan,
@@ -55,7 +56,7 @@ export default class Nobet {
   basla(cx) {
     // Önceki çalışmadan "sürüyor" kalan iş bir daha ilerlemez.
     const is = shared("kokpit.indirme");
-    if (surenler.includes(is?.durum)) this.yaz({ durum: "hata", hata: "İşlem yarıda kaldı. Klasörü denetleyip yeniden dene." });
+    if (surenler.includes(is?.durum)) this.yaz({ durum: "hata", hata: m("İşlem yarıda kaldı. Klasörü denetleyip yeniden dene.") });
     setShared("kokpit.pencere", null);
     this.geriYuklenecek = { ekran: shared("kokpit.ekran"), yol: shared("kokpit.proje"),
       kimlik: shared("kokpit.kimlik"), ekranYuklendi: false };
@@ -173,13 +174,13 @@ export default class Nobet {
     try {
       r = await exec("git", args, { timeout: 600000 });
     } catch (e) {
-      throw new Error(`git çalıştırılamadı. Git'in kurulu olduğunu denetle. (${e?.message ?? e})`);
+      throw new Error(m("git çalıştırılamadı. Git'in kurulu olduğunu denetle. ({hata})", { hata: e?.message ?? e }));
     }
     if (r.code === 0) return;
     const satirlar = r.stderr.split("\n").filter((s) => s.trim());
     const nedenler = satirlar.filter((s) => /^(fatal|error):/.test(s));
-    const neden = (nedenler.length ? nedenler : satirlar).slice(-3).join("\n") || `git ${r.code} koduyla bitti.`;
-    throw new Error(`${neden}\nAdresi, klasörü ve erişim iznini denetleyip yeniden dene.`);
+    const neden = (nedenler.length ? nedenler : satirlar).slice(-3).join("\n") || m("git {kod} koduyla bitti.", { kod: r.code });
+    throw new Error(`${neden}\n${m("Adresi, klasörü ve erişim iznini denetleyip yeniden dene.")}`);
   }
 
   yurut(cx) {
@@ -201,12 +202,12 @@ export default class Nobet {
         if (kapatildiMi(hedef, kimlik)) setShared("kokpit.indirme", null);
         else {
           this.yaz({ durum: "bitti" });
-          if (!shared("kokpit.pencere")) notify({ title: "Proje hazır", body: hedef, level: "success" });
+          if (!shared("kokpit.pencere")) notify({ title: m("Proje hazır"), body: hedef, level: "success" });
         }
       } catch (e) {
         const hata = String(e?.message ?? e);
         this.yaz({ durum: "hata", hata });
-        if (!shared("kokpit.pencere")) notify({ title: "Proje eklenemedi", body: hata, level: "error" });
+        if (!shared("kokpit.pencere")) notify({ title: m("Proje eklenemedi"), body: hata, level: "error" });
       }
       this.calisiyor = false;
     });

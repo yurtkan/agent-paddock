@@ -1,5 +1,6 @@
 // Mod tarafı pano erişimi (Görevler, Genel bakış, Ofis). Proje başına <proje>/.herdr/pano.json
 // okunur ve izlenir. Uygulama dosyayı yazmaz: tek yazıcı araclar/pano.mjs'tir.
+import { m } from "../cekirdek/dil.js";
 import { readTextFile, watchFolder, window, checking } from "herdr";
 import { coz } from "../cekirdek/pano.js";
 import { nodeCalistir } from "./kota.js";
@@ -16,7 +17,7 @@ export async function panoOku(yol) {
 
 async function panoKomutu(yol, komut, deger) {
   const sonuc = await nodeCalistir("pano.mjs", ["--proje", yol, komut, deger]);
-  if (sonuc.code !== 0) throw new Error(sonuc.stderr.trim() || "Pano komutu çalışmadı. Yeniden dene.");
+  if (sonuc.code !== 0) throw new Error(sonuc.stderr.trim() || m("Pano komutu çalışmadı. Yeniden dene."));
   return JSON.parse(sonuc.stdout);
 }
 
@@ -106,7 +107,7 @@ export class PanoErisim {
       metin = await readTextFile(dosyaYolu(kayit.yol));
       pano = metin === null ? null : coz(metin);
     } catch (e) {
-      hata = `${e?.message ?? e}. ${dosyaYolu(kayit.yol)} dosyasını düzelt.`;
+      hata = `${e?.message ?? e}. ${m("{dosya} dosyasını düzelt.", { dosya: dosyaYolu(kayit.yol) })}`;
     }
     // Bu sırada daha yeni bir okuma başladıysa sonuç onundur.
     if (sira !== kayit.sira) return;

@@ -1,10 +1,12 @@
 // Görevin aşama ve sorusundan çıkan ortak kararlar. Saf.
 
+const ONAY_SECENEKLERI = ["Onayla", "Approve"];
+
 /** Gerçek onay isteği: denetimden gelir ve izin ya da ara soru değildir.
  *  Soru varsa onay olduğu açıkça işaretlidir (pano.mjs sor --onay); işaretsiz eski kayıtta
- *  seçeneklerden biri tam "Onayla" olmalı. Sorusuz bekleyiş (Bana gönder) de onaydır. */
+ *  seçeneklerden biri tam "Onayla" ya da "Approve" olmalı. Sorusuz bekleyiş (Bana gönder) de onaydır. */
 export const onayBekliyor = (gorev) => gorev.asama === "bekliyor" && gorev.oncekiAsama === "denetim" &&
-  (!gorev.soru || (gorev.soru.onay ?? gorev.soru.secenekler.includes("Onayla")) === true);
+  (!gorev.soru || (gorev.soru.onay ?? gorev.soru.secenekler.some((s) => ONAY_SECENEKLERI.includes(s))) === true);
 
 /** Bölünmüş görünümdeki terminalin aday ajan adresleri, öncelik sırasıyla.
  *  Soru varsa yalnızca soran; yoksa yazan, sonra denetleyen. */

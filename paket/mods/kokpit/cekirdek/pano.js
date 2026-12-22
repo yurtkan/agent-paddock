@@ -1,3 +1,4 @@
+import { m } from "./dil.js";
 const asamalar = ["plan", "yapiliyor", "denetim", "bekliyor", "bitti"];
 const araclar = ["claude", "codex", "agy"];
 const duzenlenebilir = ["ad", "yazan", "denetleyen", "bagimli", "olcut"];
@@ -19,19 +20,19 @@ function soruDogrula(soru) {
     // Eski kayıtlarda "ajan" ve "aciklama" yoktur.
     (soru.aciklama === undefined || doluMetin(soru.aciklama)) &&
     (soru.onay === undefined || typeof soru.onay === "boolean") &&
-    (soru.ajan === undefined || soru.ajan === null || doluMetin(soru.ajan)), "Soru geçersiz");
+    (soru.ajan === undefined || soru.ajan === null || doluMetin(soru.ajan)), m("Soru geçersiz"));
 }
 
 function alanlariDogrula(gorev) {
-  dogrula(doluMetin(gorev.ad), "Görev adı boş olamaz");
-  dogrula([...gorev.ad].length <= 120, "Görev adı en çok 120 karakter olabilir");
-  dogrula(arac(gorev.yazan), "Yazan araç veya model geçersiz");
-  dogrula(arac(gorev.denetleyen), "Denetleyen araç veya model geçersiz");
+  dogrula(doluMetin(gorev.ad), m("Görev adı boş olamaz"));
+  dogrula([...gorev.ad].length <= 120, m("Görev adı en çok 120 karakter olabilir"));
+  dogrula(arac(gorev.yazan), m("Yazan araç veya model geçersiz"));
+  dogrula(arac(gorev.denetleyen), m("Denetleyen araç veya model geçersiz"));
   dogrula(Array.isArray(gorev.bagimli) && Array.from(gorev.bagimli).every(gorevNo) &&
-    new Set(gorev.bagimli).size === gorev.bagimli.length, "Görev bağımlılıkları geçersiz");
+    new Set(gorev.bagimli).size === gorev.bagimli.length, m("Görev bağımlılıkları geçersiz"));
   dogrula(Array.isArray(gorev.olcut) && Array.from(gorev.olcut).every((olcut) =>
     nesne(olcut) && doluMetin(olcut.ad) && typeof olcut.tamam === "boolean"),
-  "Görev ölçütleri geçersiz");
+  m("Görev ölçütleri geçersiz"));
 }
 
 function bagimliliklariDogrula(gorevler) {
@@ -41,8 +42,8 @@ function bagimliliklariDogrula(gorevler) {
   for (const gorev of gorevler) {
     if (gorev.bagimli.length === 0) hazir.push(gorev.no);
     for (const no of gorev.bagimli) {
-      dogrula(no !== gorev.no, "Görev kendisine bağımlı olamaz");
-      dogrula(kalan.has(no), `T-${no} bulunamadı`);
+      dogrula(no !== gorev.no, m("Görev kendisine bağımlı olamaz"));
+      dogrula(kalan.has(no), m("T-{no} bulunamadı", { no }));
       izleyenler.get(no).push(gorev.no);
     }
   }
@@ -53,7 +54,7 @@ function bagimliliklariDogrula(gorevler) {
       if (adet === 0) hazir.push(no);
     }
   }
-  dogrula(hazir.length === gorevler.length, "Görev bağımlılıkları döngü oluşturamaz");
+  dogrula(hazir.length === gorevler.length, m("Görev bağımlılıkları döngü oluşturamaz"));
 }
 
 export function bosPano() {
@@ -65,31 +66,31 @@ export function coz(metin) {
   try {
     pano = JSON.parse(typeof metin === "string" ? metin.replace(/^\uFEFF/, "") : metin);
   } catch {
-    throw new Error("Pano dosyasında geçersiz JSON var");
+    throw new Error(m("Pano dosyasında geçersiz JSON var"));
   }
 
-  dogrula(nesne(pano), "Pano nesnesi geçersiz");
-  dogrula(pano.surum === 1, "Pano sürümü desteklenmiyor");
-  dogrula(dogal(pano.sonNo) && Array.isArray(pano.gorevler), "Pano alanları geçersiz");
+  dogrula(nesne(pano), m("Pano nesnesi geçersiz"));
+  dogrula(pano.surum === 1, m("Pano sürümü desteklenmiyor"));
+  dogrula(dogal(pano.sonNo) && Array.isArray(pano.gorevler), m("Pano alanları geçersiz"));
   const numaralar = new Set();
   for (const gorev of pano.gorevler) {
     dogrula(nesne(gorev) && gorevNo(gorev.no) && gorev.no <= pano.sonNo &&
-      !numaralar.has(gorev.no), "Görev numarası geçersiz veya yineleniyor");
+      !numaralar.has(gorev.no), m("Görev numarası geçersiz veya yineleniyor"));
     numaralar.add(gorev.no);
     alanlariDogrula(gorev);
-    dogrula(asamalar.includes(gorev.asama), "Görev aşaması geçersiz");
+    dogrula(asamalar.includes(gorev.asama), m("Görev aşaması geçersiz"));
     dogrula([gorev.yazanAjan, gorev.denetleyenAjan].every((adres) =>
-      adres === null || doluMetin(adres)), "Ajan adresi geçersiz");
+      adres === null || doluMetin(adres)), m("Ajan adresi geçersiz"));
     dogrula(dogal(gorev.olusma) && dogal(gorev.degisme) &&
-      (gorev.bitis === undefined || dogal(gorev.bitis)), "Görev zamanı geçersiz");
+      (gorev.bitis === undefined || dogal(gorev.bitis)), m("Görev zamanı geçersiz"));
     if (gorev.soru === null) {
       dogrula(gorev.oncekiAsama === null ||
         (gorev.asama === "bekliyor" && asamalar.includes(gorev.oncekiAsama)),
-      "Sorusu olmayan görevin önceki aşaması geçersiz");
+      m("Sorusu olmayan görevin önceki aşaması geçersiz"));
     } else {
       soruDogrula(gorev.soru);
       dogrula(gorev.asama !== "bitti" && asamalar.includes(gorev.oncekiAsama),
-        "Sorulu görevin aşaması geçersiz");
+        m("Sorulu görevin aşaması geçersiz"));
     }
   }
   bagimliliklariDogrula(pano.gorevler);
@@ -102,12 +103,12 @@ export function yaz(pano) {
 
 function bul(pano, no) {
   const gorev = pano.gorevler.find((gorev) => gorev.no === no);
-  dogrula(gorev, `T-${no} bulunamadı`);
+  dogrula(gorev, m("T-{no} bulunamadı", { no }));
   return gorev;
 }
 
 function guncelle(pano, gorev, simdi) {
-  dogrula(dogal(simdi), "Görev zamanı geçersiz");
+  dogrula(dogal(simdi), m("Görev zamanı geçersiz"));
   return {
     ...pano,
     gorevler: pano.gorevler.map((eski) => {
@@ -124,22 +125,22 @@ function guncelle(pano, gorev, simdi) {
 }
 
 function asamayaIzinVer(pano, gorev, asama) {
-  dogrula(asamalar.includes(asama), "Görev aşaması geçersiz");
+  dogrula(asamalar.includes(asama), m("Görev aşaması geçersiz"));
   if (gorev.asama === "bitti" && asama !== "bitti") {
     const bagli = pano.gorevler.find((diger) =>
       diger.asama !== "plan" && diger.bagimli.includes(gorev.no));
-    if (bagli) throw new Error(`Önce T-${bagli.no} Plan'a alınmalı`);
+    if (bagli) throw new Error(m("Önce T-{no} Plan'a alınmalı", { no: bagli.no }));
   }
   if (asama === "plan") return;
   for (const no of gorev.bagimli) {
-    dogrula(bul(pano, no).asama === "bitti", `Önce T-${no} bitmeli`);
+    dogrula(bul(pano, no).asama === "bitti", m("Önce T-{no} bitmeli", { no }));
   }
 }
 
 export function ekle(pano, { ad, yazan = null, denetleyen = null, bagimli = [], olcut = [] }, simdi) {
   const no = pano.sonNo + 1;
-  dogrula(gorevNo(no), "Yeni görev numarası oluşturulamadı");
-  dogrula(dogal(simdi), "Görev zamanı geçersiz");
+  dogrula(gorevNo(no), m("Yeni görev numarası oluşturulamadı"));
+  dogrula(dogal(simdi), m("Görev zamanı geçersiz"));
   const gorev = {
     no, ad, asama: "plan", yazan, denetleyen, yazanAjan: null, denetleyenAjan: null,
     bagimli, olcut, soru: null, oncekiAsama: null, olusma: simdi, degisme: simdi,
@@ -165,9 +166,9 @@ export function tasi(pano, no, asama, simdi) {
 
 export function duzenle(pano, no, alanlar, simdi) {
   const gorev = { ...bul(pano, no) };
-  dogrula(nesne(alanlar), "Düzenlenecek görev alanları geçersiz");
+  dogrula(nesne(alanlar), m("Düzenlenecek görev alanları geçersiz"));
   for (const [alan, deger] of Object.entries(alanlar)) {
-    dogrula(duzenlenebilir.includes(alan), "Bu görev alanı düzenlenemez");
+    dogrula(duzenlenebilir.includes(alan), m("Bu görev alanı düzenlenemez"));
     gorev[alan] = deger;
   }
   alanlariDogrula(gorev);
@@ -182,13 +183,13 @@ export function duzenle(pano, no, alanlar, simdi) {
 export function sil(pano, no) {
   bul(pano, no);
   const bagli = pano.gorevler.find((gorev) => gorev.bagimli.includes(no));
-  dogrula(!bagli, bagli && `T-${bagli.no} görevi T-${no} görevine bağımlı`);
+  dogrula(!bagli, bagli && m("T-{bagli} görevi T-{no} görevine bağımlı", { bagli: bagli.no, no }));
   return { ...pano, gorevler: pano.gorevler.filter((gorev) => gorev.no !== no) };
 }
 
 export function bagla(pano, no, rol, adres, simdi) {
-  dogrula(rol === "yazan" || rol === "denetleyen", "Ajan rolü geçersiz");
-  dogrula(doluMetin(adres), "Ajan adresi geçersiz");
+  dogrula(rol === "yazan" || rol === "denetleyen", m("Ajan rolü geçersiz"));
+  dogrula(doluMetin(adres), m("Ajan adresi geçersiz"));
   const gorev = { ...bul(pano, no) };
   if (gorev[`${rol}Ajan`] !== adres) delete gorev[`${rol}Oturum`];
   gorev[`${rol}Ajan`] = adres;
@@ -197,7 +198,7 @@ export function bagla(pano, no, rol, adres, simdi) {
 
 export function olcutIsaretle(pano, no, sira, ad, tamam, simdi) {
   const gorev = bul(pano, no);
-  dogrula(gorev.olcut[sira]?.ad === ad, "Ölçütler değişti. Yeniden dene.");
+  dogrula(gorev.olcut[sira]?.ad === ad, m("Ölçütler değişti. Yeniden dene."));
   return duzenle(pano, no, { olcut: gorev.olcut.map((o, i) => (i === sira ? { ...o, tamam } : o)) }, simdi);
 }
 
@@ -214,7 +215,7 @@ export function yanitlaSoru(pano, no, zaman, metin, simdi) {
 }
 
 export function ayir(pano, no, rol, simdi) {
-  dogrula(rol === "yazan" || rol === "denetleyen", "Ajan rolü geçersiz");
+  dogrula(rol === "yazan" || rol === "denetleyen", m("Ajan rolü geçersiz"));
   const gorev = { ...bul(pano, no), [`${rol}Ajan`]: null };
   delete gorev[`${rol}Oturum`];
   return guncelle(pano, gorev, simdi);
@@ -233,7 +234,7 @@ export function sor(pano, no, metin, secenekler, simdi, ajan, aciklama, onay) {
 
 export function yanitla(pano, no, simdi) {
   const gorev = bul(pano, no);
-  dogrula(gorev.soru !== null, "Görevin bekleyen sorusu yok");
+  dogrula(gorev.soru !== null, m("Görevin bekleyen sorusu yok"));
   asamayaIzinVer(pano, gorev, gorev.oncekiAsama);
   return guncelle(pano, { ...gorev, asama: gorev.oncekiAsama, soru: null, oncekiAsama: null }, simdi);
 }

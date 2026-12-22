@@ -92,7 +92,7 @@ export function yollar(env = process.env, platform = process.platform) {
 function bilgi(yol) {
   try {
     const sonuc = fs.lstatSync(yol);
-    if (sonuc.isSymbolicLink()) throw new Error(`Sembolik bağ kullanılamaz: ${yol}`);
+    if (sonuc.isSymbolicLink()) throw new Error(`Symbolic links are not allowed: ${yol}`);
     return sonuc;
   } catch (hata) {
     if (hata.code !== "ENOENT") throw hata;
@@ -105,14 +105,14 @@ function ebeveynleriDogrula(yol) {
   if (ust === yol) return;
   ebeveynleriDogrula(ust);
   const sonuc = bilgi(ust);
-  if (sonuc && !sonuc.isDirectory()) throw new Error(`Klasör bekleniyordu: ${ust}`);
+  if (sonuc && !sonuc.isDirectory()) throw new Error(`Expected a folder: ${ust}`);
 }
 
 function oku(yol) {
   ebeveynleriDogrula(yol);
   const sonuc = bilgi(yol);
   if (!sonuc) return null;
-  if (!sonuc.isFile()) throw new Error(`Dosya bekleniyordu: ${yol}`);
+  if (!sonuc.isFile()) throw new Error(`Expected a file: ${yol}`);
   return { veri: fs.readFileSync(yol), kip: sonuc.mode & 0o777 };
 }
 
@@ -143,13 +143,13 @@ function yaz(yol, yeni, { app } = {}) {
 
 function nesneOku(dosya) {
   const nesne = JSON.parse(dosya.veri.toString("utf8").replace(/^\uFEFF/, ""));
-  if (!nesne || Array.isArray(nesne) || typeof nesne !== "object") throw new SyntaxError("JSON nesnesi bekleniyordu.");
+  if (!nesne || Array.isArray(nesne) || typeof nesne !== "object") throw new SyntaxError("Expected a JSON object.");
   return nesne;
 }
 
 function paketDosyalari(klasor, onEk) {
   ebeveynleriDogrula(klasor);
-  if (!bilgi(klasor)?.isDirectory()) throw new Error(`Paket klasörü bulunamadı: ${klasor}`);
+  if (!bilgi(klasor)?.isDirectory()) throw new Error(`Package folder not found: ${klasor}`);
   const dosyalar = [];
   for (const ad of fs.readdirSync(klasor).sort()) {
     if (ad.startsWith(".")) continue;
@@ -176,13 +176,13 @@ function kayitOku(dosya) {
         !kayit.claude || kayit.claude.kurulan?.type !== "command" ||
         typeof kayit.claude.kurulan.command !== "string" || typeof kayit.claude.yol !== "string"
       ))) {
-    throw new Error("Kokpit kurulum kaydı geçersiz.");
+    throw new Error("Invalid Kokpit install record.");
   }
   for (const [ad, bilgi] of Object.entries(kayit.dosyalar)) {
     if (!paketYolu(ad) || !/^[a-f\d]{64}$/.test(bilgi?.ozet) ||
         (bilgi.yedek !== null && (typeof bilgi.yedek !== "string" ||
           !yedekDeseni.test(bilgi.yedek) || bilgi.yedek.replace(yedekDeseni, "") !== ad))) {
-      throw new Error(`Kokpit kurulum kaydındaki dosya geçersiz: ${ad}`);
+      throw new Error(`Invalid file in the Kokpit install record: ${ad}`);
     }
   }
   if (kayit.tuslar !== undefined && (
@@ -191,7 +191,7 @@ function kayitOku(dosya) {
     !kayit.tuslar.yeniBolumler.every((bolum) => /^(layout|mod):kokpit$/.test(bolum)) ||
     !kayit.tuslar.eklenen.every((girdi) => /^(layout|mod):kokpit$/.test(girdi?.bolum) &&
       typeof girdi.tus === "string" && Object.hasOwn(girdi, "deger"))
-  )) throw new Error("Kokpit tuş kaydı geçersiz.");
+  )) throw new Error("Invalid Kokpit keybinding record.");
   return kayit;
 }
 
@@ -248,7 +248,7 @@ function herdrKomutlari(program, app) {
     },
     sec(ad) {
       const sonuc = calistir("do", "layout.switch", "--name", ad);
-      if (sonuc.status !== 0) throw new Error(`Herdr düzeni seçemedi: ${ad}`);
+      if (sonuc.status !== 0) throw new Error(`Herdr could not select the layout: ${ad}`);
     },
   };
 }
@@ -302,18 +302,18 @@ function claudePlanla({ kaldir, kota, kayit, konum, planla, yedekle, yazdir }) {
   let dosya;
   let ayarlar;
   try {
-    if (ayarYolu !== konum.claude) throw new Error("Önceki kullanıcı ortamı gerekli.");
+    if (ayarYolu !== konum.claude) throw new Error("The previous user environment is required.");
     dosya = oku(ayarYolu);
     ayarlar = dosya ? nesneOku(dosya) : {};
   } catch (hata) {
-    const neden = hata instanceof SyntaxError ? "bozuk JSON içeriyor" : "okunamadı";
-    yazdir(`Claude ayarları ${neden}. Dosya korundu: ${ayarYolu}`);
+    const neden = hata instanceof SyntaxError ? "contain invalid JSON" : "could not be read";
+    yazdir(`Claude settings ${neden}. File kept: ${ayarYolu}`);
     if (kaldir) {
       const komut = kayit.claude.kurulan.command;
       const onceki = kayit.claude.onceki?.command;
-      yazdir(`Claude ayarını elle aç ve statusLine.command hâlâ şu değerdeyse ${onceki ? "önceki komutu geri koy" : "command alanını kaldır"}: ${komut}`);
-      if (onceki) yazdir(`Önceki Claude komutu: ${onceki}`);
-      yazdir("Ardından kaldırmayı tekrar çalıştır. Claude betiği ve kurulum kaydı şimdilik korundu.");
+      yazdir(`Open the Claude settings yourself and, if statusLine.command still has this value, ${onceki ? "restore the previous command" : "remove the command field"}: ${komut}`);
+      if (onceki) yazdir(`Previous Claude command: ${onceki}`);
+      yazdir("Then run uninstall again. The Claude script and install record are kept for now.");
       return true;
     }
     return;
@@ -322,7 +322,7 @@ function claudePlanla({ kaldir, kota, kayit, konum, planla, yedekle, yazdir }) {
   const bizim = kayit.claude && mevcut?.command === kayit.claude.kurulan.command;
   if (kaldir) {
     if (!bizim) {
-      if (Object.hasOwn(ayarlar, "statusLine")) yazdir("Claude statusLine değişmiş, korundu.");
+      if (Object.hasOwn(ayarlar, "statusLine")) yazdir("Claude statusLine was changed, kept.");
       return;
     }
     if (kayit.claude.onceki) {
@@ -336,7 +336,7 @@ function claudePlanla({ kaldir, kota, kayit, konum, planla, yedekle, yazdir }) {
   } else {
     if (!kota && !bizim) return;
     if (Object.hasOwn(ayarlar, "statusLine") && !bizim && !eskiClaudeSatiri(mevcut)) {
-      yazdir("Claude statusLine zaten ayarlı, korundu.");
+      yazdir("Claude statusLine is already set, kept.");
       return;
     }
     const kurulan = {
@@ -355,7 +355,7 @@ function claudePlanla({ kaldir, kota, kayit, konum, planla, yedekle, yazdir }) {
   if (dosya) yedekle("claude/settings.json", dosya, true);
   const sil = kaldir && !kayit.claude.dosyaVardi && Object.keys(ayarlar).length === 0;
   planla(konum.claude, dosya, sil ? null : { veri: json(ayarlar), kip: dosya?.kip ?? 0o600 },
-    kaldir ? "Claude statusLine geri alınacak" : "Claude statusLine ayarlanacak");
+    kaldir ? "Will restore Claude statusLine" : "Will set Claude statusLine");
 }
 
 function nesne(deger) {
@@ -371,12 +371,12 @@ function tusPlanla({ kaldir, kayit, konum, paketTuslari, planla, yedekle, yazdir
     dosya = oku(yol);
     if (dosya) tuslar = nesneOku(dosya);
   } catch {
-    yazdir(`Tuş ayarları okunamadı. Dosyayı düzeltip komutu tekrar çalıştır: ${yol}`);
+    yazdir(`Could not read the keybindings. Fix the file and run the command again: ${yol}`);
     return;
   }
   if (!dosya) {
     delete kayit.tuslar;
-    if (!kaldir) yazdir("Herdr'ı bir kez açıp kurulumu yeniden çalıştır. Şimdilik Ara kısayolu yok.");
+    if (!kaldir) yazdir("Open Herdr once and run setup again. There is no search shortcut for now.");
     return;
   }
 
@@ -398,10 +398,10 @@ function tusPlanla({ kaldir, kayit, konum, paketTuslari, planla, yedekle, yazdir
   } else if (paketTuslari) {
     for (const [bolum, baglar] of Object.entries(nesneOku(paketTuslari))) {
       if (!/^(layout|mod):kokpit$/.test(bolum) || !nesne(baglar)) {
-        throw new Error(`Paket tuş bölümü geçersiz: ${bolum}`);
+        throw new Error(`Invalid keybinding section in the package: ${bolum}`);
       }
       if (Object.hasOwn(tuslar, bolum) && !nesne(tuslar[bolum])) {
-        yazdir(`Mevcut tuş bölümü korundu: ${bolum}`);
+        yazdir(`Existing keybinding section kept: ${bolum}`);
         continue;
       }
       for (const [tus, deger] of Object.entries(baglar)) {
@@ -409,7 +409,7 @@ function tusPlanla({ kaldir, kayit, konum, paketTuslari, planla, yedekle, yazdir
         const dolu = ["layout:kokpit", "mod:kokpit", "global", "terminal"].some((alan) =>
           nesne(tuslar[alan]) && Object.keys(tuslar[alan]).some((ad) => ad.toLowerCase() === tus.toLowerCase()));
         if (dolu) {
-          yazdir(`Mevcut tuş korundu: ${bolum} / ${tus}`);
+          yazdir(`Existing keybinding kept: ${bolum} / ${tus}`);
           continue;
         }
         if (!Object.hasOwn(tuslar, bolum)) {
@@ -429,7 +429,7 @@ function tusPlanla({ kaldir, kayit, konum, paketTuslari, planla, yedekle, yazdir
   if (isDeepStrictEqual(tuslar, nesneOku(dosya))) return;
   yedekle(tusAdi, dosya);
   const sil = kaldir && onceki?.dosyaVardi === false && !Object.keys(tuslar).length;
-  planla(yol, dosya, sil ? null : { veri: json(tuslar), kip: dosya.kip }, "Herdr tuş ayarları güncellenecek");
+  planla(yol, dosya, sil ? null : { veri: json(tuslar), kip: dosya.kip }, "Will update Herdr keybindings");
 }
 
 function ayni(bir, iki) {
@@ -451,7 +451,7 @@ function duzenSec(herdr, ad) {
     try {
       herdr.sec(ad);
       if (herdr.duzenOku() === ad) return;
-      throw new Error(`Herdr düzen değişikliğini doğrulamadı: ${ad}`);
+      throw new Error(`Herdr did not confirm the layout change: ${ad}`);
     } catch (hata) {
       if (deneme === 5) throw hata;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
@@ -466,7 +466,7 @@ function geriAl(islem, herdr, yazdir, app) {
     try {
       is();
     } catch (hata) {
-      yazdir(`Geri almada korundu: ${hata.message}`);
+      yazdir(`Kept during rollback: ${hata.message}`);
       eksik = true;
     }
   };
@@ -476,7 +476,7 @@ function geriAl(islem, herdr, yazdir, app) {
   const geriAlinacak = ({ yol, once, sonra }) => {
     const mevcut = oku(yol);
     if (ayni(mevcut, once)) return false;
-    if (!ayni(mevcut, sonra)) throw new Error(`Dosya sonradan değişmiş: ${yol}`);
+    if (!ayni(mevcut, sonra)) throw new Error(`The file changed later: ${yol}`);
     return true;
   };
   const klasoruGeriAl = (klasor) => {
@@ -523,7 +523,7 @@ function geriAl(islem, herdr, yazdir, app) {
       if (!oku(yol)) yaz(yol, sonra, { app });
     });
     for (const { yol } of yedekler) {
-      if (fs.existsSync(yol)) yazdir(`İşlem yedeği korundu: ${yol}`);
+      if (fs.existsSync(yol)) yazdir(`Operation backup kept: ${yol}`);
     }
   }
   return eksik;
@@ -536,7 +536,7 @@ function zamanDamgasi() {
 function islemArsivle(gunluk, yazdir) {
   const arsiv = gunluk.replace(/\.json$/, `-${zamanDamgasi()}.json`);
   fs.renameSync(gunluk, arsiv);
-  yazdir(`İşlem kaydı kenara alındı: ${arsiv}`);
+  yazdir(`Operation record set aside: ${arsiv}`);
 }
 
 function islemOku(dosya, konum) {
@@ -550,13 +550,13 @@ function islemOku(dosya, konum) {
   };
   const ustler = new Set();
   for (const adim of islem.adimlar) {
-    if (!path.isAbsolute(adim.yol) || !izinli(adim.yol)) throw new Error("Geri alma kaydındaki dosya yolu geçersiz.");
+    if (!path.isAbsolute(adim.yol) || !izinli(adim.yol)) throw new Error("Invalid file path in the rollback record.");
     for (let ust = path.dirname(adim.yol); path.dirname(ust) !== ust; ust = path.dirname(ust)) ustler.add(ust);
     for (const durum of [adim.once, adim.sonra]) {
       if (durum) durum.veri = Buffer.from(durum.veri.data);
     }
   }
-  if (islem.klasorler.some((yol) => !ustler.has(yol))) throw new Error("Geri alma kaydındaki klasör geçersiz.");
+  if (islem.klasorler.some((yol) => !ustler.has(yol))) throw new Error("Invalid folder in the rollback record.");
   return islem;
 }
 
@@ -587,17 +587,17 @@ function kilitle(yol) {
     fs.unlinkSync(yol);
     return olustur();
   }
-  throw new Error(`Kurulum kilitli. Başka bir kurulum veya kaldırma çalışmıyorsa şu dosyayı silip tekrar dene: ${yol}`);
+  throw new Error(`Setup is locked. If no other install or uninstall is running, delete this file and try again: ${yol}`);
 }
 
 function elleDuzen(herdr, ad, yazdir) {
   const kisayol = process.platform === "darwin" ? "Cmd+Shift+L" : "Ctrl+Shift+L";
-  yazdir(`Herdr'ı aç ve ${kisayol} ile ${ad === "kokpit" ? "Kokpit" : ad} düzenine geç.`);
+  yazdir(`Open Herdr and press ${kisayol} to switch to the ${ad === "kokpit" ? "Kokpit" : ad} layout.`);
   if (!herdr.program) return;
   const ps = (deger) => "'" + deger.replaceAll("'", "''") + "'";
   const arg = process.platform === "win32" ? ps : tirnak;
   const bas = process.platform === "win32" ? "& " : "";
-  yazdir(`Terminalden düzeni seçmek için ${bas}${arg(herdr.program)} do layout.switch --name ${ad === "kokpit" ? ad : arg(ad)}`);
+  yazdir(`To select the layout from a terminal: ${bas}${arg(herdr.program)} do layout.switch --name ${ad === "kokpit" ? ad : arg(ad)}`);
 }
 
 function bosModKlasorleriniSil(klasor) {
@@ -613,7 +613,7 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
   const kayitYolu = path.join(konum.app, kayitAdi);
   const eskiKayit = oku(kayitYolu);
   if (kaldir && !eskiKayit) {
-    yazdir("Kaldırılacak Kokpit kurulumu bulunamadı.");
+    yazdir("No Kokpit installation to remove.");
     return null;
   }
   const kayit = kayitOku(eskiKayit);
@@ -630,7 +630,7 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
   }
   function yedekle(ad, dosya, ozel = false) {
     const yedek = `.kokpit-yedekler/${islemKimligi}/${ad}`;
-    planla(path.join(konum.app, yedek), null, ozel ? { ...dosya, kip: 0o600 } : dosya, "Yedek alınacak");
+    planla(path.join(konum.app, yedek), null, ozel ? { ...dosya, kip: 0o600 } : dosya, "Will back up");
     return yedek;
   }
 
@@ -638,13 +638,13 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
     [duzen, { ...oku(path.join(kaynak, duzen)), kip: 0o644 }],
     ...paketDosyalari(path.resolve(kaynak, kokpit), kokpit),
   ]);
-  if (!kaldir && !dosyalar.get(duzen).veri) throw new Error("Paket içinde Kokpit düzeni bulunamadı.");
+  if (!kaldir && !dosyalar.get(duzen).veri) throw new Error("The Kokpit layout is missing from the package.");
   // Mod, kurulumun yeni bir düzen yazdığını bu özetten anlar; kaldırmada diğer dosyalarla silinir.
   if (!kaldir) dosyalar.set(kokpit + "paket-ozeti.txt", { veri: Buffer.from(ozet(dosyalar.get(duzen).veri) + "\n"), kip: 0o644 });
 
   const paketDuzeni = () => dosyalar.get(duzen) ?? oku(path.join(kaynak, duzen));
   for (const [ad, yeni] of dosyalar) {
-    if (!paketYolu(ad)) throw new Error(`Paket dosyasının adı geçersiz: ${ad}`);
+    if (!paketYolu(ad)) throw new Error(`Invalid package file name: ${ad}`);
     const yol = path.join(konum.app, ad);
     const once = oku(yol);
     const eski = kayit.dosyalar[ad];
@@ -652,7 +652,7 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
     if (once && !bizimDosya(ad, once, eski, paketDuzeni)) yedek = yedekle(ad, once);
     // Temayla değişmiş düzenin de kopyası kalsın; kurulumdan önceki yedek korunur.
     else if (once && ozet(once.veri) !== eski.ozet) yedekle(ad, once);
-    planla(yol, once, yeni, once ? "Güncellenecek" : "Kopyalanacak");
+    planla(yol, once, yeni, once ? "Will update" : "Will copy");
     kayit.dosyalar[ad] = {
       ozet: ozet(yeni.veri), yedek,
       ...(ad === duzen && { paketDuzeni: yeni.veri.toString("utf8") }),
@@ -669,14 +669,14 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
     const bizim = once && bizimDosya(ad, once, eski, paketDuzeni);
     if (bizim && ozet(once.veri) !== eski.ozet) yedekle(ad, once);
     if (!bizim) {
-      if (once) yazdir(`Değişmiş dosya korundu: ${yol}`);
-      if (yedek) yazdir(`Önceki dosyanın yedeği: ${yedek}`);
+      if (once) yazdir(`Changed file kept: ${yol}`);
+      if (yedek) yazdir(`Backup of the previous file: ${yedek}`);
     } else if (yedek) {
       const geri = oku(yedek);
-      if (!geri) throw new Error(`Geri konacak yedek bulunamadı: ${yedek}`);
-      planla(yol, once, geri, "Yedekten geri konacak");
+      if (!geri) throw new Error(`Backup to restore not found: ${yedek}`);
+      planla(yol, once, geri, "Will restore from backup");
     } else {
-      planla(yol, once, null, "Kaldırılacak");
+      planla(yol, once, null, "Will remove");
     }
     delete kayit.dosyalar[ad];
   }
@@ -697,7 +697,7 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
   } else if (!etkin) {
     elleDuzen(herdr, "kokpit", yazdir);
   }
-  if (gecis) yazdir(`Herdr'da ${gecis.sonra} düzeni seçilecek.`);
+  if (gecis) yazdir(`Will select the ${gecis.sonra} layout in Herdr.`);
   const kayitKalacak = kaldir && Boolean(claudeKalacak || kayit.tuslar);
   planla(kayitYolu, eskiKayit, kaldir && !kayitKalacak ? null : { veri: json(kayit), kip: 0o600 });
   return { gecis, adimlar, kayitKalacak, klasorler: [...klasorler].sort((a, b) => b.length - a.length) };
@@ -713,26 +713,26 @@ export function calistir({ kaldir, kota, deneme }, {
     ? herdrKomutlari(calistirilabilir(herdrAdaylari(process.env, process.platform)), konum.app)
     : herdr ?? herdrKomutlari(null, konum.app);
   if (!kaldir && herdr.program === null) {
-    throw new Error("Herdr bulunamadı. Herdr masaüstü uygulamasını kurup tekrar dene.");
+    throw new Error("Herdr not found. Install the Herdr desktop app and try again.");
   }
   const kaynak = path.resolve(paketKoku);
   const app = path.resolve(konum.app);
   const goreli = path.relative(kaynak.toLowerCase(), app.toLowerCase());
   if (!goreli || (!goreli.startsWith(".." + path.sep) && goreli !== ".." && !path.isAbsolute(goreli))) {
-    throw new Error("Herdr konumu paket klasörünün dışında olmalı.");
+    throw new Error("The Herdr location must be outside the package folder.");
   }
-  const secenek = { kaldir, kota, konum, herdr, kaynak, yazdir: deneme ? (metin) => yazdir("Deneme · " + metin) : yazdir };
+  const secenek = { kaldir, kota, konum, herdr, kaynak, yazdir: deneme ? (metin) => yazdir("Dry run · " + metin) : yazdir };
   const gunluk = path.join(app, ".kokpit-islem.json");
   const kilit = path.join(app, ".kokpit-kurulum.lock");
   if (deneme) {
-    if (oku(gunluk)) secenek.yazdir("Yarım kalan işlem gerçek çalıştırmada geri alınacak. Ardından yeniden dene.");
+    if (oku(gunluk)) secenek.yazdir("The unfinished operation will be rolled back on a real run. Then try again.");
     else hazirla(secenek);
     return;
   }
   ebeveynleriDogrula(app);
   const appVardi = bilgi(app);
   if (kaldir && !appVardi) {
-    yazdir("Kaldırılacak Kokpit kurulumu bulunamadı.");
+    yazdir("No Kokpit installation to remove.");
     return;
   }
   fs.mkdirSync(app, { recursive: true, mode: 0o700 });
@@ -743,10 +743,10 @@ export function calistir({ kaldir, kota, deneme }, {
       const eksik = geriAl(islemOku(yarim, konum), herdr, yazdir, app);
       islemArsivle(gunluk, yazdir);
       if (eksik) {
-        yazdir("Diğer adımlar geri alındı. Devam etmek için komutu yeniden çalıştır.");
+        yazdir("The other steps were rolled back. Run the command again to continue.");
         return;
       }
-      yazdir("Yarım kalan işlem geri alındı.");
+      yazdir("The unfinished operation was rolled back.");
     }
     const islem = hazirla(secenek);
     if (!islem || (!kaldir && !islem.adimlar.length && !islem.gecis)) return;
@@ -755,7 +755,7 @@ export function calistir({ kaldir, kota, deneme }, {
       const { gecis, adimlar } = islem;
       if (gecis && kaldir) duzenSec(herdr, gecis.sonra);
       for (const { yol, once, sonra } of adimlar) {
-        if (!ayni(oku(yol), once)) throw new Error(`İşlem sırasında dosya değişmiş: ${yol}`);
+        if (!ayni(oku(yol), once)) throw new Error(`The file changed during the operation: ${yol}`);
         yaz(yol, sonra, { app });
       }
       if (gecis && !kaldir) duzenSec(herdr, gecis.sonra);
@@ -767,15 +767,15 @@ export function calistir({ kaldir, kota, deneme }, {
         if (eksik) islemArsivle(gunluk, yazdir);
         else fs.unlinkSync(gunluk);
       } catch (geriHata) {
-        throw new Error(`${hata.message}\nGeri alma tamamlanamadı: ${geriHata.message}\nİşlem kaydı: ${gunluk}`);
+        throw new Error(`${hata.message}\nRollback could not finish: ${geriHata.message}\nOperation record: ${gunluk}`);
       }
-      throw new Error(`${hata.message}\n${eksik ? "Değişmemiş adımlar geri alındı." : "İşlem geri alındı."}`);
+      throw new Error(`${hata.message}\n${eksik ? "Unchanged steps were rolled back." : "The operation was rolled back."}`);
     }
     if (kaldir) {
       bosModKlasorleriniSil(path.resolve(app, kokpit));
-      yazdir(islem.kayitKalacak ? "Kaldırma kısmen tamamlandı. Korunan ayarları düzelttikten sonra yeniden çalıştır." : "Kokpit kaldırıldı.");
+      yazdir(islem.kayitKalacak ? "Uninstall partly finished. Fix the kept settings and run it again." : "Kokpit removed.");
     } else {
-      yazdir("Kokpit hazır.");
+      yazdir("Kokpit is ready.");
     }
   } finally {
     fs.unlinkSync(kilit);
@@ -787,14 +787,14 @@ function ana(args) {
   const [is, ...bayraklar] = args;
   if (!["kur", "kaldir"].includes(is) ||
       bayraklar.some((ad) => !["--deneme", ...(is === "kur" ? ["--claude-kota"] : [])].includes(ad))) {
-    throw new Error("Kullanım: kur [--deneme] [--claude-kota] veya kaldir [--deneme]");
+    throw new Error("Usage: kur [--deneme] [--claude-kota] or kaldir [--deneme]");
   }
   calistir({ kaldir: is === "kaldir", kota: bayraklar.includes("--claude-kota"), deneme: bayraklar.includes("--deneme") });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    if (Number(process.versions.node.split(".")[0]) < 20) throw new Error("Node.js 20 veya üzeri gerekli.");
+    if (Number(process.versions.node.split(".")[0]) < 20) throw new Error("Node.js 20 or later is required.");
     ana(process.argv.slice(2));
   } catch (hata) {
     console.error(`Kokpit: ${hata.message}`);

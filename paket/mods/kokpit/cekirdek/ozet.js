@@ -1,4 +1,5 @@
 // Genel bakışın saf hesapları: bekleyenler, ajan sınıflama, dağılım, git çıktısı.
+import { m } from "./dil.js";
 import { sure } from "./sure.js";
 
 export const ARACLAR = ["claude", "codex", "agy"];
@@ -58,7 +59,7 @@ export function semaSatirlari(kayitlar, ajanlar, projeSpaceleri) {
   });
 }
 
-export const bekleme = (ms) => (Math.round(ms / 60_000) < 1 ? "az önce" : `${sure(ms)} bekliyor`);
+export const bekleme = (ms) => (Math.round(ms / 60_000) < 1 ? m("az önce") : m("{sure} bekliyor", { sure: sure(ms) }));
 
 /** Araç satırları × durum sütunları. Tanınmayan programlar yalnızca varsa "diger" satırında. */
 export function ajanTablosu(ajanlar) {

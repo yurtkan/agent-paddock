@@ -1,5 +1,6 @@
 // Yeni proje penceresi (openOverlay dialog): klasör aç, GitHub'dan indir, boş proje.
 // Pencere kapanınca iş kaybolmasın diye yalnızca isteği yazar; işi "ust" (nobet.js) yürütür.
+import { m } from "../cekirdek/dil.js";
 import { randomUUID } from "crypto";
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Button, InputState, Input } from "gpui-base";
@@ -29,10 +30,10 @@ export default class YeniProje {
   get mesgul() { return this.hazirlaniyor || surenler.includes(this.is?.durum); }
 
   init(cx) {
-    this.adres = InputState.new({ placeholder: "https://github.com/kullanici/proje" });
-    this.hedef = InputState.new({ placeholder: "~/Dev/yeni-proje" });
-    this.klasor = InputState.new({ placeholder: "~/Dev/yeni-proje" });
-    this.yol = InputState.new({ placeholder: "~/Dev/yeni-proje" });
+    this.adres = InputState.new({ placeholder: m("https://github.com/kullanici/proje") });
+    this.hedef = InputState.new({ placeholder: m("~/Dev/yeni-proje") });
+    this.klasor = InputState.new({ placeholder: m("~/Dev/yeni-proje") });
+    this.yol = InputState.new({ placeholder: m("~/Dev/yeni-proje") });
     this.ad = InputState.new({ placeholder: "" });
     this.yol.on("submit", (_e, cx) => this.ekle(cx));
     this.ad.on("submit", (_e, cx) => this.ekle(cx));
@@ -86,7 +87,7 @@ export default class YeniProje {
 
   gerekliYol(girdi) {
     const yol = tamYol(girdi.value());
-    if (!mutlakMi(yol, platform())) throw new Error("Tam klasör yolu yaz, örneğin ~/Dev/yeni-proje.");
+    if (!mutlakMi(yol, platform())) throw new Error(m("Tam klasör yolu yaz, örneğin ~/Dev/yeni-proje."));
     return yol;
   }
 
@@ -114,10 +115,10 @@ export default class YeniProje {
     if (this.mesgul) return;
     cx.spawn(async (cx) => {
       try {
-        const yol = await pickFolder({ prompt: "Projeyi aç" });
+        const yol = await pickFolder({ prompt: m("Projeyi aç") });
         if (yol && !this.mesgul && this.kaynak === "klasor") this.yol.set_value(yol);
       } catch (e) {
-        this.hata = `Klasör seçilemedi. Yeniden dene. (${e?.message ?? e})`;
+        this.hata = m("Klasör seçilemedi. Yeniden dene. ({hata})", { hata: e?.message ?? e });
       }
       cx.notify();
     });
@@ -144,7 +145,7 @@ export default class YeniProje {
       try {
         const sonuc = await exec("git", ["-C", hedef, "version"]);
         if (!guncel()) return;
-        if (sonuc.code !== 0) throw new Error("Klasör bulunamadı. Yolu denetle ya da “Klasör seç”i kullan.");
+        if (sonuc.code !== 0) throw new Error(m("Klasör bulunamadı. Yolu denetle ya da “Klasör seç”i kullan."));
         if (pano) await this.panoOlustur(hedef, guncel);
         if (!guncel()) return;
         if (ad) setShared("kokpit.adlar", { ...shared("kokpit.adlar"), [anahtarYol(hedef)]: ad });
@@ -165,14 +166,14 @@ export default class YeniProje {
     try {
       if (await readTextFile(dosya) === null && guncel()) await writeTextFile(dosya, yaz(bosPano()), null);
     } catch (e) {
-      if (guncel()) notify({ title: "Pano dosyası oluşturulamadı", body: `İlk görevde oluşur. (${e?.message ?? e})`, level: "warning" });
+      if (guncel()) notify({ title: m("Pano dosyası oluşturulamadı"), body: m("İlk görevde oluşur. ({hata})", { hata: e?.message ?? e }), level: "warning" });
     }
   }
 
   indir(cx) {
     this.iste(cx, "github", () => {
       const adres = this.adres.value().trim();
-      if (!adres) throw new Error("GitHub adresini yaz.");
+      if (!adres) throw new Error(m("GitHub adresini yaz."));
       return { adres, hedef: this.gerekliYol(this.hedef) };
     });
   }
@@ -192,23 +193,23 @@ export default class YeniProje {
   form() {
     const t = renk();
     if (this.kaynak === "github") return v_flex().gap(16)
-      .child(this.alan("GitHub adresi", this.adres))
-      .child(this.alan("Hedef klasör", this.hedef));
-    if (this.kaynak === "bos") return this.alan("Oluşturulacak klasör", this.klasor);
+      .child(this.alan(m("GitHub adresi"), this.adres))
+      .child(this.alan(m("Hedef klasör"), this.hedef));
+    if (this.kaynak === "bos") return this.alan(m("Oluşturulacak klasör"), this.klasor);
     return v_flex().gap(12)
       .child(h_flex().items_end().gap(8)
-        .child(this.alan("Klasör yolu", this.yol).flex_1().min_w_0())
-        .child(dugme("yeni-sec", "Klasör seç", (cx) => this.sec(cx), { kapali: this.mesgul }).h(40)))
-      .child(this.alan("Proje adı", this.ad))
+        .child(this.alan(m("Klasör yolu"), this.yol).flex_1().min_w_0())
+        .child(dugme("yeni-sec", m("Klasör seç"), (cx) => this.sec(cx), { kapali: this.mesgul }).h(40)))
+      .child(this.alan(m("Proje adı"), this.ad))
       .child(Button.new("yeni-pano").flex().flex_none().items_center().justify_start().w_full().gap(8).h(28).rounded(kose("cip")).cursor_pointer()
         .border_1().border_color("#00000000").focus((s) => s.border_color(t.odak))
-        .accessibility_label(`Pano dosyası oluştur, ${this.pano ? "seçili" : "seçili değil"}`)
+        .accessibility_label(m(this.pano ? "Pano dosyası oluştur, seçili" : "Pano dosyası oluştur, seçili değil"))
         .disabled(this.mesgul)
         .on_click((_e, cx) => { if (!this.mesgul) { this.pano = !this.pano; cx.notify(); } })
         .child(div().flex().flex_none().items_center().justify_center().size(16).rounded(4).border_1()
           .border_color(this.pano ? t.accent : t.muted)
           .when(this.pano, (el) => el.bg(t.accent).child(ikon("ok", 12).text_color(t.accent_foreground))))
-        .child(div().child("Proje klasöründe pano dosyası oluştur")));
+        .child(div().child(m("Proje klasöründe pano dosyası oluştur"))));
   }
 
   render() {
@@ -216,14 +217,14 @@ export default class YeniProje {
     const is = this.is;
     const hata = this.hata ?? (is?.durum === "hata" && is.tur === this.kaynak ? is.hata : null);
     const [etiket, eylem] = {
-      klasor: ["Projeyi ekle", (cx) => this.ekle(cx)],
-      github: ["İndir ve aç", (cx) => this.indir(cx)],
-      bos: ["Oluştur ve aç", (cx) => this.olustur(cx)],
+      klasor: [m("Projeyi ekle"), (cx) => this.ekle(cx)],
+      github: [m("İndir ve aç"), (cx) => this.indir(cx)],
+      bos: [m("Oluştur ve aç"), (cx) => this.olustur(cx)],
     }[this.kaynak];
     const kutu = camPencere(v_flex().id("yeni-proje").max_h_full().min_h(0).p(20).gap(16).rounded(12)
       .border_1().border_color(t.border).bg(t.popover).text_size(14).text_color(t.foreground)
-      .child(baslik("Yeni proje ekle"))
-      .child(anahtar("kaynak", KAYNAKLAR, this.kaynak, (k, cx) => {
+      .child(baslik(m("Yeni proje ekle")))
+      .child(anahtar("kaynak", KAYNAKLAR.map(([k, ad]) => [k, m(ad)]), this.kaynak, (k, cx) => {
         if (this.mesgul) return;
         this.kaynak = k;
         this.hata = null;
@@ -232,10 +233,10 @@ export default class YeniProje {
       .child(v_flex().id("yeni-govde").flex_shrink(1).min_h(0).gap(12).overflow_y_scroll()
         .child(this.form())
         .when(this.mesgul && this.kaynak !== "klasor", (el) => el.child(iskelet()))
-        .when(Boolean(hata), (el) => el.child(mesaj("Proje eklenemedi", hata, { hata: true }))))
+        .when(Boolean(hata), (el) => el.child(mesaj(m("Proje eklenemedi"), hata, { hata: true }))))
       .child(h_flex().flex_none().gap(8)
-        .child(dugme("yeni-tamam", this.mesgul ? "Bekle…" : etiket, eylem, { birincil: true, kapali: this.mesgul }))
-        .child(dugme("yeni-vazgec", "Vazgeç", () => this.kapat()))));
+        .child(dugme("yeni-tamam", this.mesgul ? m("Bekle…") : etiket, eylem, { birincil: true, kapali: this.mesgul }))
+        .child(dugme("yeni-vazgec", m("Vazgeç"), () => this.kapat()))));
     // Pencere dikeyde ortalandığı için boyu %76: kutu üstten %12'de durur.
     return v_flex().size_full().child(kutu);
   }

@@ -1,4 +1,5 @@
 // Proje seçicinin açılır listesi (openOverlay popup).
+import { m } from "../cekirdek/dil.js";
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Button, ScrollHandle } from "gpui-base";
 import { exec, props, closeOverlay, checking, window } from "herdr";
@@ -171,10 +172,15 @@ export default class ProjeMenu {
     const hedef = kapatmaHedefi(proje.yol);
     return camKart(v_flex().flex_none().gap(8).p(12).rounded(OLCU.kose).bg(t.selected)
       .child(div().truncate().font_medium().text_color(t.foreground).child(proje.ad))
-      .child(div().text_size(13).text_color(t.muted).child(`${this.onay.degisti ? "Terminaller değişti. " : ""}${hedef.terminal} terminal kapanacak. ${hedef.yardimci ? `${hedef.yardimci} yardımcı ajan da kapanır. ` : ""}Dosyalar silinmez.`))
+      .child(div().text_size(13).text_color(t.muted).child([
+        this.onay.degisti ? m("Terminaller değişti.") : null,
+        m("{n} terminal kapanacak.", { n: hedef.terminal }),
+        hedef.yardimci ? m("{n} yardımcı ajan da kapanır.", { n: hedef.yardimci }) : null,
+        m("Dosyalar silinmez."),
+      ].filter(Boolean).join(" ")))
       .child(h_flex().gap(8)
-        .child(dugme(`proje-kapat-onay-${k}`, "Kapat", (cx) => this.onayla(proje.yol, cx), { birincil: true }))
-        .child(this.izle(dugme(`proje-vazgec-${k}`, "Vazgeç", (cx) => {
+        .child(dugme(`proje-kapat-onay-${k}`, m("Kapat"), (cx) => this.onayla(proje.yol, cx), { birincil: true }))
+        .child(this.izle(dugme(`proje-vazgec-${k}`, m("Vazgeç"), (cx) => {
           this.onay = null;
           this.odakla(k, cx);
         }), k))), { secili: true });
@@ -187,7 +193,7 @@ export default class ProjeMenu {
     const t = renk();
     const k = anahtarYol(proje.yol);
     const gorunur = this.etkinSatir(k);
-    const ayar = Button.new(`proje-ayar-${k}`).accessibility_label(`${proje.ad} proje ayarları`).tooltip("Proje ayarları")
+    const ayar = Button.new(`proje-ayar-${k}`).accessibility_label(m("{ad} proje ayarları", { ad: proje.ad })).tooltip(m("Proje ayarları"))
       .flex().flex_none().items_center().justify_center().size(28).rounded(kose("cip")).cursor_pointer()
       .border_1().border_color("#00000000")
       .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
@@ -196,7 +202,7 @@ export default class ProjeMenu {
         ayarAc(proje.yol);
       })
       .child(ikon("gear").text_color(t.muted));
-    const kapat = Button.new(`proje-kapat-${k}`).accessibility_label(`${proje.ad} projesini kapat`)
+    const kapat = Button.new(`proje-kapat-${k}`).accessibility_label(m("{ad} projesini kapat", { ad: proje.ad }))
       .flex().flex_none().items_center().justify_center().size(28).rounded(kose("cip")).cursor_pointer()
       .border_1().border_color(t.border).bg(t.selected).text_size(12).text_color(t.foreground)
       .hover((s) => s.border_color(t.muted))
@@ -222,7 +228,7 @@ export default class ProjeMenu {
       .border_1().border_color("#00000000")
       .when(secili, (el) => el.bg(t.selected))
       .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.odak))
-      .accessibility_label([ad, alt, bekleyen ? `${bekleyen} bekliyor` : null].filter(Boolean).join(", "))
+      .accessibility_label([ad, alt, bekleyen ? m("{n} bekliyor", { n: bekleyen }) : null].filter(Boolean).join(", "))
       .on_click(tikla)
       .child(v_flex().flex_1().min_w_0().line_height("20px")
         .child(div().truncate().font_medium().text_color(t.foreground).child(ad))
@@ -244,17 +250,17 @@ export default class ProjeMenu {
     const bekleyen = bekleyenler(this.erisim.oku().gorevler, liste);
     const sayi = (p) => bekleyen.filter((b) => (b.tur === "soru" ? b.yol === p.yol : p.spaceler.includes(b.ajan.space))).length;
     const satirlar = [
-      this.satir(cx, "hepsi", secili === null, "Tüm projeler", `${liste.length} proje, ${hepsi.length} açık ajan`, bekleyen.length, 1, () => this.sec(null)),
+      this.satir(cx, "hepsi", secili === null, m("Tüm projeler"), `${m("{n} proje", { n: liste.length })}, ${m("{n} açık ajan", { n: hepsi.length })}`, bekleyen.length, 1, () => this.sec(null)),
       ...liste.map((p, i) => {
         if (this.onay?.k === anahtarYol(p.yol)) return this.onaySatiri(cx, p);
         const ajanSayisi = hepsi.filter((a) => p.spaceler.includes(a.space)).length;
         const dal = p.dal || this.dallar[p.yol];
         return this.projeSatiri(cx, p, this.satir(cx, anahtarYol(p.yol), anahtarYol(p.yol) === secili, p.ad,
-          `${dal ? `${dal}, ` : ""}${ajanSayisi} açık ajan`, sayi(p), i + 2, () => this.sec(p.yol)));
+          `${dal ? `${dal}, ` : ""}${m("{n} açık ajan", { n: ajanSayisi })}`, sayi(p), i + 2, () => this.sec(p.yol)));
       }),
     ];
-    if (durum === "unavailable") satirlar.push(mesaj("Açık projeler okunamadı", "herdr-core'a ulaşılamıyor. Herdr'ı yeniden başlat.", { hata: true }));
-    else if (!liste.length) satirlar.push(div().p(12).text_color(renk().muted).child("Henüz proje yok."));
+    if (durum === "unavailable") satirlar.push(mesaj(m("Açık projeler okunamadı"), m("herdr-core'a ulaşılamıyor. Herdr'ı yeniden başlat."), { hata: true }));
+    else if (!liste.length) satirlar.push(div().p(12).text_color(renk().muted).child(m("Henüz proje yok.")));
     return satirlar;
   }
 
@@ -272,6 +278,6 @@ export default class ProjeMenu {
         .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.odak))
         .on_click(() => this.yeni())
         .child(ikon("plus", 18).text_color(t.accent))
-        .child("Yeni proje ekle"))));
+        .child(m("Yeni proje ekle")))));
   }
 }

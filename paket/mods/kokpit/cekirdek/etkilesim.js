@@ -1,4 +1,5 @@
 // Görevler, Genel bakış ve üst çubuğun ortak etkileşim kuralları. Saf.
+import { m } from "./dil.js";
 import { soruKimligi } from "./hiz.js";
 
 /** Yanıt taslakları soru başınadır (yol, görev no, soru zamanı): soru değişince eskisi taşınmaz. */
@@ -50,12 +51,12 @@ export const formProjesi = (istenen, yollar, secili) =>
  *  cizilenYazan: kullanıcının gördüğü bağ. surukle: yalnızca boş ve kilitsiz karta. */
 export function bagHatasi(pano, no, { cizilenYazan, ajanProjede, yazanCanli, surukle }) {
   const gorev = pano?.gorevler.find((g) => g.no === no);
-  if (!gorev) return "Görev artık yok.";
-  if (!ajanProjede) return "Ajan bu görevin projesinde değil.";
-  if (gorev.asama === "bitti") return "Bu görev bitti.";
-  if (gorev.yazanAjan !== cizilenYazan) return "Kartın bağı değişti. Yeniden dene.";
+  if (!gorev) return m("Görev artık yok.");
+  if (!ajanProjede) return m("Ajan bu görevin projesinde değil.");
+  if (gorev.asama === "bitti") return m("Bu görev bitti.");
+  if (gorev.yazanAjan !== cizilenYazan) return m("Kartın bağı değişti. Yeniden dene.");
   if (!surukle) return null;
-  if (yazanCanli) return "Bu görevin ajanı var.";
+  if (yazanCanli) return m("Bu görevin ajanı var.");
   const bekleyen = gorev.bagimli.find((n) => pano.gorevler.find((g) => g.no === n)?.asama !== "bitti");
-  return bekleyen ? `Önce T-${bekleyen} bitmeli.` : null;
+  return bekleyen ? m("Önce T-{no} bitmeli.", { no: bekleyen }) : null;
 }

@@ -4,10 +4,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as bekle } from "node:timers/promises";
 
-const pencereler = [["five_hour", "5 saat"], ["seven_day", "Hafta"]];
+const pencereler = [["five_hour", "5 h"], ["seven_day", "Week"]];
 
 function yuzdeYaz(deger) {
-  return Number.isFinite(deger) ? "%" + Math.round(Math.max(0, Math.min(100, deger))) : "—";
+  return Number.isFinite(deger) ? Math.round(Math.max(0, Math.min(100, deger))) + "%" : "—";
 }
 
 async function kilitAl(yol) {
@@ -78,14 +78,14 @@ async function kotaYaz(rateLimits) {
   }
 }
 
-let satir = "Claude · Bağlam —";
+let satir = "Claude · Context —";
 try {
   const parcalar = [];
   for await (const parca of process.stdin) parcalar.push(parca);
   const veri = JSON.parse(Buffer.concat(parcalar).toString("utf8"));
   const ad = veri?.model?.display_name;
   const model = typeof ad === "string" ? ad.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ").trim().slice(0, 60) : "";
-  satir = (model || "Claude") + " · Bağlam " + yuzdeYaz(veri?.context_window?.used_percentage);
+  satir = (model || "Claude") + " · Context " + yuzdeYaz(veri?.context_window?.used_percentage);
 
   const rateLimits = {};
   for (const [alan, etiket] of pencereler) {

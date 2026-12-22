@@ -1,3 +1,4 @@
+import { m } from "../cekirdek/dil.js";
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { checking, closeOverlay, hc, notify, setShared, shared } from "herdr";
@@ -27,7 +28,7 @@ export default class Bildirim {
 
   init(cx) {
     if (checking()) return;
-    this.yanit = InputState.new({ placeholder: "Başka bir yanıt yaz" });
+    this.yanit = InputState.new({ placeholder: m("Başka bir yanıt yaz") });
     this.yanit.set_value(shared(TASLAK)?.[this.p.kimlik] ?? "");
     // Kart yeniden boyutlanınca yeni örnek açılır; yazılan her değişiklikte saklanır.
     this.yanit.on("change", () => this.taslakYaz(this.yanit.value()));
@@ -60,9 +61,9 @@ export default class Bildirim {
     cx.spawn(async (cx) => {
       try {
         const r = await hc(["read", this.p.adres, "--lines", String(SATIR)]);
-        this.satirlar = r.code === 0 ? r.stdout.trimEnd().split(/\r?\n/).slice(-SATIR) : [r.stderr.trim() || "Terminal okunamadı."];
+        this.satirlar = r.code === 0 ? r.stdout.trimEnd().split(/\r?\n/).slice(-SATIR) : [r.stderr.trim() || m("Terminal okunamadı.")];
       } catch (e) {
-        this.satirlar = [`Terminal okunamadı. ${e?.message ?? e}`];
+        this.satirlar = [m("Terminal okunamadı. {hata}", { hata: e?.message ?? e })];
       }
       cx.notify();
     });
@@ -111,7 +112,7 @@ export default class Bildirim {
         if (!this.kapandi) this.kapat();
       } catch (e) {
         this.hata = String(e?.message ?? e);
-        if (this.kapandi) notify({ title: "Yanıt işlemi tamamlanamadı", body: this.hata, level: "error" });
+        if (this.kapandi) notify({ title: m("Yanıt işlemi tamamlanamadı"), body: this.hata, level: "error" });
       } finally {
         this.mesgul = false;
         if (shared(BILDIRIM_GONDERIM) === ornek) setShared(BILDIRIM_GONDERIM, null);
@@ -130,8 +131,8 @@ export default class Bildirim {
       .child(h_flex().items_center().gap(8).min_w_0()
         .child(aracKaresi(arac))
         .child(div().min_w_0().truncate().child(`${adres ? ajanAdi(adres) : ajan}, ${proje}`)))
-      .when(this.gozAt, (el) => el.child(baglanti("bildirim-kapat", "Kapat", () => this.kapat())));
-    const soru = metin(gorev ? gorev.soru.metin : "Ajan seni bekliyor.").font_medium().flex_none();
+      .when(this.gozAt, (el) => el.child(baglanti("bildirim-kapat", m("Kapat"), () => this.kapat())));
+    const soru = metin(gorev ? gorev.soru.metin : m("Ajan seni bekliyor.")).font_medium().flex_none();
     const hata = this.hata ? metin(this.hata).text_size(13).text_color(t.blocked).flex_none() : null;
     const secenekler = () => (gorev?.soru.secenekler ?? []).map((s, i) =>
       dugme(`bildirim-yanit-${i}`, div().min_w_0().whitespace_normal().child(s), (cx) => this.yanitla(cx, s),
@@ -151,28 +152,28 @@ export default class Bildirim {
         .child(v_flex().id("bildirim-soru").min_h(0).overflow_y_scrollbar().pt(4).child(soru))
         .when(Boolean(hata), (el) => el.child(hata))
         .child(h_flex().flex_none().gap(8).pt(12)
-          .child(dugme("bildirim-goz", "Göz at ve yanıtla", (cx) => this.gozAtAc(cx), { birincil: true, kapali }))
-          .child(dugme("bildirim-sonra", "Sonra", () => this.kapat(), { kapali }))));
+          .child(dugme("bildirim-goz", m("Göz at ve yanıtla"), (cx) => this.gozAtAc(cx), { birincil: true, kapali }))
+          .child(dugme("bildirim-sonra", m("Sonra"), () => this.kapat(), { kapali }))));
     }
     return kart
       .child(v_flex().flex_none().px(16).py(12).child(ust))
       // Kesit içeriği kadar, en çok 176 px.
       .child(v_flex().id("bildirim-terminal").max_h(176).min_h(0).overflow_y_scrollbar().px(16).py(12).bg(t.zemin)
         .font_family("JetBrains Mono").text_size(13.5).line_height("22px")
-        .children((this.satirlar ?? ["Okunuyor…"]).map((s) => div().flex_none().w_full().min_w_0().whitespace_normal().child(s || " "))))
+        .children((this.satirlar ?? [m("Okunuyor…")]).map((s) => div().flex_none().w_full().min_w_0().whitespace_normal().child(s || " "))))
       .child(v_flex().flex_none().px(16).py(12).gap(8)
         .child(v_flex().id("bildirim-soru").max_h(120).overflow_y_scrollbar().child(soru))
         .when(Boolean(hata), (el) => el.child(hata))
         .when(this.hata === IZINDE, (el) => el.child(h_flex()
-          .child(dugme("bildirim-izin", "Terminali aç", (cx) => this.terminal(cx)))))
+          .child(dugme("bildirim-izin", m("Terminali aç"), (cx) => this.terminal(cx)))))
         .child(h_flex().flex_wrap().gap(8).pt(4)
           .children(secenekler())
-          .when(!gorev, (el) => el.child(dugme("bildirim-ac", "Terminali aç", (cx) => this.ac(cx), { birincil: true, kapali })))
+          .when(!gorev, (el) => el.child(dugme("bildirim-ac", m("Terminali aç"), (cx) => this.ac(cx), { birincil: true, kapali })))
           // Yanıt alanı seçeneklerle aynı satırda; sığmazsa alta iner.
           .when(Boolean(gorev && this.yanit), (el) => el.child(h_flex().flex_1().flex_basis(260).min_w(216).gap(8)
             .child(camAlan(h_flex().flex_1().min_w_0().h(36).px(12).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.raised))
               .child(Input.new(this.yanit).flex_1().text_color(t.foreground)))
-            .child(dugme("bildirim-gonder", "Gönder", (cx) => this.serbestYanit(cx), { kapali })))))
-        .when(Boolean(gorev), (el) => el.child(h_flex().child(baglanti("bildirim-ac", "Görevi aç", (cx) => this.ac(cx))))));
+            .child(dugme("bildirim-gonder", m("Gönder"), (cx) => this.serbestYanit(cx), { kapali })))))
+        .when(Boolean(gorev), (el) => el.child(h_flex().child(baglanti("bildirim-ac", m("Görevi aç"), (cx) => this.ac(cx))))));
   }
 }

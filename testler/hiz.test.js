@@ -9,6 +9,9 @@ import { ara, bildirimGizli, bildirimYerlesimi, sonSecim, soruKimligi } from "..
 import { ajanArgv, ayarlariCoz, gorevVarsayilanlari } from "../paket/mods/kokpit/cekirdek/ayarlar.js";
 import { devamRolleri, oturumKaydi, oturumSecenArgv, panoDurumu, surdurmeArgv } from "../paket/mods/kokpit/cekirdek/devam.js";
 import { tuslariBirlestir } from "../paket/mods/kokpit/cekirdek/tuslar.js";
+import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+
+dilAyarla("tr");
 
 const UUID = "6743832a-88e1-4094-9178-b968ac2d52c9";
 
@@ -100,7 +103,7 @@ test("sürdürme doğru rol, araç, adres ve doğrulanmış oturum kimliğini ku
   assert.equal(oturumSecenArgv(["codex", "resume"], "codex"), true);
   assert.equal(oturumSecenArgv(["claude", "--model", "sonnet"], "claude"), false);
   assert.equal(oturumSecenArgv(["codex", "-c", "sandbox_mode=workspace-write"], "codex"), false);
-  assert.match(panoDurumu(gorev, { gorevler: [{ no: 1, ad: "Ön iş", asama: "bitti" }] }),
+  assert.match(panoDurumu(gorev, { gorevler: [{ no: 1, ad: "Ön iş", asama: "bitti" }] }, "tr"),
     /denetim\n- \[x\] Testler geçti\nBağımlılık T-1: Ön iş \(bitti\)/);
 });
 
@@ -126,15 +129,15 @@ test("ayar yazımı eski metni karşılaştırır, bozuk dosyayı ve sembolik ba
     JSON.stringify({ ayarlar, onceki })], { stdio: "pipe" });
   yaz(null);
   assert.deepEqual(JSON.parse(readFileSync(dosya, "utf8")), ayarlar);
-  assert.throws(() => yaz(null), /Ayarlar değişti/);
+  assert.throws(() => yaz(null), /settings changed/);
   writeFileSync(dosya, "{");
-  assert.throws(() => yaz("{"), /Geçersiz JSON/);
+  assert.throws(() => yaz("{"), /Invalid JSON/);
   assert.equal(readFileSync(dosya, "utf8"), "{");
   const hedef = join(yol, "hedef");
   mkdirSync(hedef);
   rmSync(dosya);
   symlinkSync(hedef, dosya, "junction");
-  assert.throws(() => yaz(null), /sembolik bağ/);
+  assert.throws(() => yaz(null), /symbolic links/);
 });
 
 test("oturum kimliğini yalnızca göreve bağlı terminal kaydeder", (t) => {
@@ -144,7 +147,7 @@ test("oturum kimliğini yalnızca göreve bağlı terminal kaydeder", (t) => {
     { encoding: "utf8", stdio: "pipe", env: { ...process.env, HC_TERMINAL_ID: adres } });
   komut("t2", "ekle", "Devam görevi", "--yazan", "claude:sonnet");
   komut("t2", "bagla", "1", "yazan");
-  assert.throws(() => komut("t9", "oturum", "1", "yazan", UUID), /bağlı ajan/);
+  assert.throws(() => komut("t9", "oturum", "1", "yazan", UUID), /agent linked/);
   komut("t2", "oturum", "1", "yazan", UUID);
   assert.equal(oturumKaydi(JSON.parse(komut("t2", "liste", "--json")).gorevler[0], "yazan"), UUID);
 });

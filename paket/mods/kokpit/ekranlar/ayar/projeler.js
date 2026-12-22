@@ -1,4 +1,5 @@
 // Kokpit ayarlarının Projeler sekmesi: her projeden kendi ayarına geçilir.
+import { m } from "../../cekirdek/dil.js";
 import { camSatir, kose } from "../../ortak/parcalar.js";
 import { div } from "gpui-kit";
 import { v_flex, Button } from "gpui-base";
@@ -14,8 +15,8 @@ export class ProjelerSekmesi {
     const t = renk();
     const liste = projeler();
     return v_flex().flex_none().gap(4)
-      .child(div().text_size(13).text_color(t.muted).child("Projeler"))
-      .children(liste.map((p, i) => camSatir(Button.new(`ayar-proje-${i}`).accessibility_label(`${p.ad} proje ayarları`)
+      .child(div().text_size(13).text_color(t.muted).child(m("Projeler")))
+      .children(liste.map((p, i) => camSatir(Button.new(`ayar-proje-${i}`).accessibility_label(m("{ad} proje ayarları", { ad: p.ad }))
         .flex().flex_none().items_center().gap(12).h(36).px(8).rounded(kose("dugme")).cursor_pointer()
         .border_1().border_color("#00000000")
         .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
@@ -25,7 +26,7 @@ export class ProjelerSekmesi {
           ayarAc(p.yol);
         })
         .child(div().flex_1().min_w_0().truncate().child(p.ad))
-        .child(div().text_size(13).text_color(t.muted).child("Proje ayarları")))))
-      .when(!liste.length, (el) => el.child(div().text_size(13).text_color(t.muted).child("Henüz proje yok.")));
+        .child(div().text_size(13).text_color(t.muted).child(m("Proje ayarları"))))))
+      .when(!liste.length, (el) => el.child(div().text_size(13).text_color(t.muted).child(m("Henüz proje yok."))));
   }
 }

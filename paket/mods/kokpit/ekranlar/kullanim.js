@@ -1,3 +1,4 @@
+import { m } from "../cekirdek/dil.js";
 import { div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { settings, window as herdrPenceresi } from "herdr";
@@ -27,13 +28,13 @@ function haftalikGrafik(arac, hafta, gecmis, olcum, simdi, eski, ayar) {
   const baslik = h_flex().items_center().gap(8)
     .child(aracKaresi(arac.id))
     .child(h_flex().flex_wrap().gap(4)
-      .child(kotaAltBaslik(son === null ? ad : `${ad}: yenilenene kadar tahmin`))
-      .when(son !== null, (el) => el.child(kotaAltBaslik(`%${gorunenYuzde(son, ayar.goster)}`)
+      .child(kotaAltBaslik(son === null ? ad : m("{ad}: yenilenene kadar tahmin", { ad })))
+      .when(son !== null, (el) => el.child(kotaAltBaslik(m("%{n}", { n: gorunenYuzde(son, ayar.goster) }))
         .text_color(seviye === "kritik" ? kritikYazi(ayar) : t.foreground)))
-      .when(eski || gecti, (el) => el.child(kotaNotu("Eski ölçüm"))));
+      .when(eski || gecti, (el) => el.child(kotaNotu(m("Eski ölçüm")))));
   const govde = v_flex().flex_1().min_w_0().gap(8).child(baslik);
   const noktalar = Number.isFinite(hafta.yenilenme) ? haftalikNoktalar(gecmis, arac.id, hafta, olcum) : [];
-  if (noktalar.length < 2 || noktalar.at(-1)[0] !== olcum) return govde.child(kotaNotu("Geçmiş birikiyor"));
+  if (noktalar.length < 2 || noktalar.at(-1)[0] !== olcum) return govde.child(kotaNotu(m("Geçmiş birikiyor")));
 
   const baslangic = hafta.yenilenme - hafta.pencereDk * 60_000;
   const ustSinir = Math.max(110, son ?? 0, ...noktalar.map(([, yuzde]) => yuzde));
@@ -49,18 +50,18 @@ function haftalikGrafik(arac, hafta, gecmis, olcum, simdi, eski, ayar) {
   const cizgiRengi = dolguRengi(ayar, seviye, t.accent, t[arac.id]);
   const grafik = div().relative().h(144).w_full()
     .accessibility_label(kalan
-      ? `Haftalık kalan kullanım grafiği. Son ölçüm: %${gorunenYuzde(hafta.yuzde, ayar.goster)} kaldı. Sınır %0.`
-      : `Haftalık kullanım grafiği. Son ölçüm %${Math.round(hafta.yuzde)}. Sınır %100.`)
+      ? m("Haftalık kalan kullanım grafiği. Son ölçüm: %{n} kaldı. Sınır %0.", { n: gorunenYuzde(hafta.yuzde, ayar.goster) })
+      : m("Haftalık kullanım grafiği. Son ölçüm %{n}. Sınır %100.", { n: Math.round(hafta.yuzde) }))
     .child(ciz(PathBuilder.stroke(2).move_to("0%", y(0)).line_to("100%", y(0)), t.track))
     .child(ciz(sinir, t.muted)).child(ciz(gercek, cizgiRengi));
   if (son !== null) {
     grafik.child(ciz(PathBuilder.stroke(2).dash_array([6, 6])
       .move_to(x(olcum), y(hafta.yuzde)).line_to(x(hafta.yenilenme), y(son)), cizgiRengi));
   }
-  const aciklama = son === null ? "Noktalı çizgi sınırı gösterir."
-    : !ongoru.asiyor ? "Bu hızla sınıra ulaşmaz. Noktalı çizgi sınırı gösterir."
-    : ongoru.bitisZamani <= simdi ? "Bu hızla sınır dolmuş olabilir. Noktalı çizgi sınırı gösterir."
-    : `Bu hızla ${sure(ongoru.bitisZamani - simdi)} sonra sınıra ulaşır, yenilenmesine ${sure(hafta.yenilenme - simdi)} var. Noktalı çizgi sınırı gösterir.`;
+  const aciklama = son === null ? m("Noktalı çizgi sınırı gösterir.")
+    : !ongoru.asiyor ? m("Bu hızla sınıra ulaşmaz. Noktalı çizgi sınırı gösterir.")
+    : ongoru.bitisZamani <= simdi ? m("Bu hızla sınır dolmuş olabilir. Noktalı çizgi sınırı gösterir.")
+    : m("Bu hızla {bitis} sonra sınıra ulaşır, yenilenmesine {yenilenme} var. Noktalı çizgi sınırı gösterir.", { bitis: sure(ongoru.bitisZamani - simdi), yenilenme: sure(hafta.yenilenme - simdi) });
   return govde.child(grafik).child(kotaNotu(aciklama).line_height("20px"));
 }
 
@@ -73,11 +74,11 @@ function haftalikTahmin(simdi, sutun, ayar) {
     if (!hafta || sinirDolu(hafta.yuzde)) continue;
     grafikler.push(haftalikGrafik(arac, hafta, veri.gecmis ?? [], olcumZamani(kayit, simdi), simdi, eski, ayar));
   }
-  const el = v_flex().gap(12).child(baslik("Haftalık tahmin"));
+  const el = v_flex().gap(12).child(baslik(m("Haftalık tahmin")));
   if (veri.gecmisHatasi) el.child(kotaNotu(veri.gecmisHatasi, true));
   if (!grafikler.length) {
-    if (veri.hata) return el.child(kotaNotu("Tahmin gösterilemiyor. Kota okunamadı.", true));
-    return el.child(kotaNotu(veri.araclar ? "Tahmin için veri yok." : "Kota okunuyor…"));
+    if (veri.hata) return el.child(kotaNotu(m("Tahmin gösterilemiyor. Kota okunamadı."), true));
+    return el.child(kotaNotu(veri.araclar ? m("Tahmin için veri yok.") : m("Kota okunuyor…")));
   }
   return el.child((sutun ? h_flex().items_start() : v_flex()).gap(32).children(grafikler));
 }
@@ -92,12 +93,12 @@ function bitenGorevler(gorevler, simdi, aralik) {
   const t = renk();
   const gunler = bitenGorevGunleri(gorevler, simdi);
   const enCok = Math.max(...gunler.map((g) => g.toplam));
-  if (!enCok) return mesaj("Bu hafta biten görev yok", "Kartlar Bitti sütununa geçince sayılır.");
+  if (!enCok) return mesaj(m("Bu hafta biten görev yok"), m("Kartlar Bitti sütununa geçince sayılır."));
   const grafik = h_flex().gap(aralik).h(232).w_full().max_w(880).items_end();
   for (const gun of gunler) {
-    const ad = GUN_ADLARI[new Date(gun.zaman).getDay()];
+    const ad = m(GUN_ADLARI[new Date(gun.zaman).getDay()]);
     const sutun = v_flex().flex_1().min_w_0().gap(4)
-      .accessibility_label(`${ad}, ${gun.toplam} görev. ${ARACLAR.map((a) => `${ARAC_AD[a]} ${gun.sayilar[a]}`).join(", ")}. Yazarı seçilmemiş ${gun.diger}.`)
+      .accessibility_label(m("{gun}, {n} görev. {araclar}. Yazarı seçilmemiş {diger}.", { gun: ad, n: gun.toplam, araclar: ARACLAR.map((a) => `${ARAC_AD[a]} ${gun.sayilar[a]}`).join(", "), diger: gun.diger }))
       .child(kotaNotu(String(gun.toplam)).line_height("20px").text_center());
     if (gun.diger) sutun.child(div().rounded(4).w_full().h(160 * gun.diger / enCok).bg(t.muted));
     for (const arac of [...ARACLAR].reverse()) {
@@ -108,7 +109,7 @@ function bitenGorevler(gorevler, simdi, aralik) {
   return v_flex().gap(8).child(grafik).child(h_flex().flex_wrap().gap(16)
     .child(aciklama(ARACLAR))
     .when(gunler.some((g) => g.diger), (el) => el.child(h_flex().items_center().gap(8)
-      .child(aracKaresi(null)).child(kotaNotu("Yazarı seçilmemiş")))));
+      .child(aracKaresi(null)).child(kotaNotu(m("Yazarı seçilmemiş"))))));
 }
 
 function projeDagilimi(projeler, gorevler, sutun) {
@@ -129,7 +130,7 @@ function projeDagilimi(projeler, gorevler, sutun) {
       for (const arac of araclar) cubuk.child(div().flex_1().flex_grow(satir[arac]).h_full().bg(t[arac]).rounded(2));
       kart.child(cubuk).child(aciklama(araclar, satir));
     } else {
-      kart.child(kotaNotu("Yazanı seçilmiş görev yok."));
+      kart.child(kotaNotu(m("Yazanı seçilmiş görev yok.")));
     }
     liste.child(kart.when(sutun, (el) => el.min_w(240).flex_1()));
   }
@@ -155,7 +156,7 @@ export default class Kullanim {
     const bolum = v_flex().gap(12).child(baslik(ad));
     if (durum === "yukleniyor") return bolum.child(iskelet());
     if (durum === "hata" || listeDurumu() === "unavailable") {
-      return bolum.child(mesaj("Geçmiş okunamadı", hatalar.map((h) => h.mesaj).join(" ") || "Proje listesi alınamadı.", { hata: true }));
+      return bolum.child(mesaj(m("Geçmiş okunamadı"), hatalar.map((h) => h.mesaj).join(" ") || m("Proje listesi alınamadı."), { hata: true }));
     }
     if (hatalar.length) bolum.child(kotaNotu(hatalar.map((h) => h.mesaj).join(" "), true));
     return bolum.child(icerik(gorevler));
@@ -180,12 +181,12 @@ export default class Kullanim {
         cx.notify();
       })
       // Kaydırılan sütunda kartlar ezilmesin: flex_none.
-      .child(camBolum(v_flex().flex_none().gap(12).child(kotaBasligi("kullanim", "Kullanılan sınırlar", simdi))
+      .child(camBolum(v_flex().flex_none().gap(12).child(kotaBasligi("kullanim", m("Kullanılan sınırlar"), simdi))
         .child(kotaIcerigi(simdi, false, this.sutun))))
       .when(ayar.tahmin, (el) => el.child(camBolum(haftalikTahmin(simdi, this.grafikSutun, ayar).flex_none())))
-      .child(camBolum(this.panoBolumu("Son 7 günde biten görevler", (gorevler) => bitenGorevler(gorevler, simdi, this.gunAraligi ?? 24)).flex_none()))
-      .child(camBolum(this.panoBolumu("Projelere göre yazan", (gorevler) => gorevler.length
+      .child(camBolum(this.panoBolumu(m("Son 7 günde biten görevler"), (gorevler) => bitenGorevler(gorevler, simdi, this.gunAraligi ?? 24)).flex_none()))
+      .child(camBolum(this.panoBolumu(m("Projelere göre yazan"), (gorevler) => gorevler.length
         ? projeDagilimi(projeleriAl(), gorevler, this.sutun)
-        : mesaj("Henüz görev yok", "İlk görevle birlikte görünür.")).flex_none()));
+        : mesaj(m("Henüz görev yok"), m("İlk görevle birlikte görünür."))).flex_none()));
   }
 }

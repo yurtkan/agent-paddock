@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bagHatasi, bosaltilir, formProjesi, kapananlar, gorevIstegi, istekIsi, Taslaklar } from "../paket/mods/kokpit/cekirdek/etkilesim.js";
+import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+
+dilAyarla("tr");
 
 test("yanıt taslağı soru kimliğiyle tutulur", () => {
   const taslaklar = new Taslaklar();

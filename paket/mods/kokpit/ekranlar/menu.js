@@ -1,3 +1,4 @@
+import { m } from "../cekirdek/dil.js";
 import { exists } from "fs/promises";
 import { div } from "gpui-kit";
 import { v_flex, Button } from "gpui-base";
@@ -39,9 +40,9 @@ export default class Menu {
   async gorselDenetle() {
     const { zemin, gorsel } = temaSecimi();
     if (zemin !== "gorsel" || !gorsel || await exists(`${appHome()}/${gorsel}`)) return;
-    const soz = "Seçili görsel bulunamadı, Manzara'ya dönüldü.";
+    const soz = m("Seçili görsel bulunamadı, Manzara'ya dönüldü.");
     setShared(TEMA_GORSEL_HATA, soz);
-    notify({ title: "Arka plan değişti", body: soz, level: "warning" });
+    notify({ title: m("Arka plan değişti"), body: soz, level: "warning" });
     temaSec({ zemin: "manzara" });
   }
 
@@ -84,11 +85,11 @@ export default class Menu {
     const makine = etkinMakine();
     const satirlar = MENU_ALT.map(([kimlik, ad, simge, ac], i) => {
       const makineDugmesi = kimlik === "makineler";
-      const yazi = makineDugmesi ? makineAdi(makine) : ad;
+      const yazi = makineDugmesi ? makineAdi(makine) : m(ad);
       return camSatir(suruklemesiz(Button.new(`menu-${kimlik}`))
         .track_focus(this.odakAlt[i])
         .tab_index(EKRANLAR.length + i + 1)
-        .accessibility_label(makineDugmesi ? `Makineler, ${yazi}` : ad)
+        .accessibility_label(makineDugmesi ? m("Makineler, {ad}", { ad: yazi }) : m(ad))
         .when(dar, (el) => el.tooltip(yazi).justify_center())
         .flex().flex_none().items_center().gap(8).h(MAKINE_DUGME_BOYU).px(dar ? 0 : 8).rounded(kose("satir")).cursor_pointer()
         .border_1().border_color(makineDugmesi ? t.border : "#00000000")
@@ -130,8 +131,8 @@ export default class Menu {
         camSatir(suruklemesiz(Button.new(`menu-${kimlik}`))
           .track_focus(this.odak[i])
           .tab_index(i + 1)
-          .accessibility_label(kimlik === "genel" && bekleyen ? `${ad}, ${bekleyen} bekleyen` : ad)
-          .flex().items_center().gap(12).flex_none().h(40).px(dar ? 0 : 12).rounded(OLCU.kose).relative().when(dar, (el) => el.tooltip(ad).justify_center()).cursor_pointer()
+          .accessibility_label(kimlik === "genel" && bekleyen ? m("{ad}, {n} bekleyen", { ad: m(ad), n: bekleyen }) : m(ad))
+          .flex().items_center().gap(12).flex_none().h(40).px(dar ? 0 : 12).rounded(OLCU.kose).relative().when(dar, (el) => el.tooltip(m(ad)).justify_center()).cursor_pointer()
           .border_1().border_color("#00000000")
           .text_color(kimlik === etkin ? t.foreground : t.muted)
           .when(kimlik === etkin, (el) => el.bg(t.camSecili).font_medium())
@@ -139,7 +140,7 @@ export default class Menu {
           .focus((s) => s.border_color(t.odak))
           .on_click(() => ekranaGit(kimlik))
           .child(ikon(simge, 18).text_color(kimlik === etkin ? t.foreground : t.muted))
-          .when(!dar, (el) => el.child(div().flex_1().child(ad)))
+          .when(!dar, (el) => el.child(div().flex_1().child(m(ad))))
           .when(kimlik === "genel" && bekleyen > 0, (el) => el.child(
             div().when(dar, (b) => b.absolute().top(0).right(0)).min_w(20).h(20).px(4).flex().items_center().justify_center().rounded(8)
               .bg(t.blocked).text_color(t.rozet).text_size(12).font_semibold().child(String(bekleyen)))), kimlik === etkin)))

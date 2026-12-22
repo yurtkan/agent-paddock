@@ -1,4 +1,5 @@
 // Tema ayarlarının başlıksız gövdesi: tema penceresi ve Kokpit ayarlarının Görünüm sekmesi kullanır.
+import { m } from "../cekirdek/dil.js";
 import { createHash } from "crypto";
 import * as fs from "fs/promises";
 import { div } from "gpui-kit";
@@ -62,7 +63,7 @@ export class TemaAyari {
   koduUygula(cx) {
     const vurgu = this.kod.value().trim();
     if (renkGecerli(vurgu)) return this.sec({ vurgu }, cx);
-    this.hata = "Renk kodu # ile başlayan 6 haneli olmalı. Örnek: #8fdccb";
+    this.hata = m("Renk kodu # ile başlayan 6 haneli olmalı. Örnek: #8fdccb");
     cx.notify();
   }
 
@@ -70,7 +71,7 @@ export class TemaAyari {
     const t = renk();
     const secili = tema.id === secim.tema;
     return camSatir(Button.new(`tema-${tema.id}`).track_focus(this.odak[i])
-      .accessibility_label(secili ? `${tema.ad}, seçili` : tema.ad)
+      .accessibility_label(secili ? m("{ad}, seçili", { ad: m(tema.ad) }) : m(tema.ad))
       .flex().flex_none().items_center().gap(12).h(36).px(8).rounded(8).cursor_pointer()
       .border_1().border_color("#00000000")
       .when(secili, (el) => el.bg(t.selected))
@@ -78,14 +79,14 @@ export class TemaAyari {
       .on_click((_e, cx) => this.sec({ tema: tema.id }, cx))
       .child(h_flex().flex_none().gap(4).p(4).rounded(4).bg(tema.sayfa).border_1().border_color(t.border)
         .children([tema.secili, tema.yazi, tema.vurgu].map((c) => div().size(12).rounded(2).bg(c))))
-      .child(div().flex_1().child(tema.ad))
+      .child(div().flex_1().child(m(tema.ad)))
       .when(secili, (el) => el.child(div().text_color(t.accent).child("✓"))), secili);
   }
 
   nokta(vurgu, ad, renkKodu, secim) {
     const t = renk();
     const secili = secim.vurgu === vurgu;
-    return Button.new(`vurgu-${ad}`).accessibility_label(secili ? `${ad}, seçili` : ad).tooltip(ad)
+    return Button.new(`vurgu-${ad}`).accessibility_label(secili ? m("{ad}, seçili", { ad }) : ad).tooltip(ad)
       .flex().flex_none().items_center().justify_center().size(28).rounded(14).cursor_pointer()
       .border_1().border_color(secili ? t.foreground : "#00000000")
       .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
@@ -120,16 +121,16 @@ export class TemaAyari {
       .child(div().flex_none().child(ad))
       .child(h_flex().id(kimlik).track_focus(odak).flex_1().min_w_0().px(8).rounded(4)
         .border_1().border_color("#00000000").focus((s) => s.border_color(t.odak))
-        .accessibility_label(`${ad} %${deger}${acik ? "" : ", kapalı"}`)
+        .accessibility_label(m(acik ? "{ad} %{n}" : "{ad} %{n}, kapalı", { ad, n: deger }))
         .when(acik, (el) => el.on_key_down((e, cx) => this.kaydiriciTusu(e, cx, alan, enCok)))
         .child(kaydirici))
-      .child(div().flex_none().w(36).text_right().text_color(t.muted).child(`%${deger}`));
+      .child(div().flex_none().w(36).text_right().text_color(t.muted).child(m("%{n}", { n: deger })));
   }
 
   camSatirlari(secim) {
     const t = renk();
     const acik = secim.cam;
-    const anahtari = Button.new("tema-cam").track_focus(this.camOdak).accessibility_label(`Cam efekti, ${acik ? "açık" : "kapalı"}`)
+    const anahtari = Button.new("tema-cam").track_focus(this.camOdak).accessibility_label(m(acik ? "Cam efekti, açık" : "Cam efekti, kapalı"))
       .flex().flex_none().items_center().when(acik, (el) => el.justify_end()).w(40).h(24).p(2).rounded(12).cursor_pointer()
       .border_1().border_color(acik ? "#00000000" : t.muted).bg(acik ? t.birincil : t.surface)
       .focus((s) => s.border_color(t.foreground))
@@ -137,8 +138,8 @@ export class TemaAyari {
       .child(div().size(18).rounded(9).bg(acik ? t.birincilYazi : t.muted));
     return [
       h_flex().flex_none().pt(8).items_center().justify_between().gap(12)
-        .child(div().child("Cam efekti")).child(anahtari),
-      this.kaydiriciSatiri({ kimlik: "tema-saydamlik", ad: "Saydamlık", alan: "saydamlik", durum: this.kaydirici,
+        .child(div().child(m("Cam efekti"))).child(anahtari),
+      this.kaydiriciSatiri({ kimlik: "tema-saydamlik", ad: m("Saydamlık"), alan: "saydamlik", durum: this.kaydirici,
         odak: this.kaydiriciOdak, enCok: SAYDAMLIK_EN_COK, surukleme: this.surukleme, acik }),
     ];
   }
@@ -148,17 +149,17 @@ export class TemaAyari {
     // Dosya penceresi açılır pencereyi kapatsa da kopya tamamlanır.
     cx.spawn(async (cx) => {
       try {
-        const [kaynak] = await pickFiles({ prompt: "Görseli seç" }) ?? [];
+        const [kaynak] = await pickFiles({ prompt: m("Görseli seç") }) ?? [];
         if (!kaynak) return;
         const uzanti = gorselUzantisi(kaynak);
-        if (!uzanti) throw new Error("PNG, JPEG ya da WebP dosyası seç.");
+        if (!uzanti) throw new Error(m("PNG, JPEG ya da WebP dosyası seç."));
         const veri = await fs.readFile(kaynak);
         const yol = `backgrounds/kokpit-${createHash("sha256").update(veri).digest("hex").slice(0, 16)}.${uzanti}`;
         await fs.mkdir(`${appHome()}/backgrounds`, { recursive: true });
         await fs.writeFile(`${appHome()}/${yol}`, veri);
         this.sec({ zemin: "gorsel", gorsel: yol }, cx);
       } catch (e) {
-        this.gorselHatasi = `Görsel alınamadı. ${e?.message ?? e}`;
+        this.gorselHatasi = m("Görsel alınamadı. {hata}", { hata: e?.message ?? e });
       }
       cx.notify();
     }, { owner: null });
@@ -170,24 +171,24 @@ export class TemaAyari {
     const not = (metin, c = t.muted) => div().flex_none().text_size(13).text_color(c).child(metin);
     const satirlar = [];
     if (secim.zemin === "cam") {
-      satirlar.push(this.kaydiriciSatiri({ kimlik: "tema-arka", ad: "Arka plan saydamlığı", alan: "arkaSaydamlik",
+      satirlar.push(this.kaydiriciSatiri({ kimlik: "tema-arka", ad: m("Arka plan saydamlığı"), alan: "arkaSaydamlik",
         durum: this.arkaKaydirici, odak: this.arkaOdak, enCok: 100, surukleme: this.arkaSurukleme, acik: true }));
     }
     if (secim.zemin === "gorsel") {
-      satirlar.push(h_flex().flex_none().child(dugme("tema-gorsel", "Görsel seç", (cx) => this.gorselSec(cx))));
-      if (!secim.gorsel) satirlar.push(not("Görsel seçilmedi, Manzara gösteriliyor."));
+      satirlar.push(h_flex().flex_none().child(dugme("tema-gorsel", m("Görsel seç"), (cx) => this.gorselSec(cx))));
+      if (!secim.gorsel) satirlar.push(not(m("Görsel seçilmedi, Manzara gösteriliyor.")));
     }
     const hata = this.gorselHatasi ?? shared(TEMA_GORSEL_HATA);
     if (hata) satirlar.push(not(hata, t.blocked));
-    if (arkaUyarisi(secim)) satirlar.push(not("Açık renkli arka planda menü yazıları zor okunabilir.", t.blocked));
+    if (arkaUyarisi(secim)) satirlar.push(not(m("Açık renkli arka planda menü yazıları zor okunabilir."), t.blocked));
     return satirlar;
   }
 
   sifirlaDugmesi() {
-    return h_flex().flex_none().child(dugme("tema-varsayilan", "Varsayılana dön", (cx) => this.sec(VARSAYILAN_SECIM, cx)));
+    return h_flex().flex_none().child(dugme("tema-varsayilan", m("Varsayılana dön"), (cx) => this.sec(VARSAYILAN_SECIM, cx)));
   }
 
-  /** sifirla: "Varsayılana dön" gövdenin sonunda mı (tema penceresi onu kendisi alta sabitler). */
+  /** sifirla: m("Varsayılana dön") gövdenin sonunda mı (tema penceresi onu kendisi alta sabitler). */
   ciz(_cx, { sifirla = true } = {}) {
     const t = renk();
     const secim = temaSecimi();
@@ -196,24 +197,24 @@ export class TemaAyari {
     const ezilmis = shared("layout") === "kokpit" && temaEzilmis(theme(), secim);
     return v_flex().flex_none().gap(8)
       .child(v_flex().flex_none().gap(4).children(TEMALAR.map((x, i) => this.temaSatiri(x, i, secim))))
-      .child(etiket("Vurgu rengi"))
+      .child(etiket(m("Vurgu rengi")))
       .child(h_flex().flex_none().gap(8).flex_wrap()
-        .child(this.nokta(null, "Temanın rengi", TEMALAR.find((x) => x.id === secim.tema).vurgu, secim))
-        .children(VURGULAR.map(([kod, ad]) => this.nokta(kod, ad, kod, secim))))
+        .child(this.nokta(null, m("Temanın rengi"), TEMALAR.find((x) => x.id === secim.tema).vurgu, secim))
+        .children(VURGULAR.map(([kod, ad]) => this.nokta(kod, m(ad), kod, secim))))
       .child(h_flex().flex_none().gap(8).items_center()
         .child(camAlan(h_flex().flex_1().h(36).px(8).items_center().rounded(8).border_1().border_color(t.border).bg(t.sayfa)
           .child(Input.new(this.kod).w_full())))
-        .child(dugme("vurgu-uygula", "Uygula", (cx) => this.koduUygula(cx))))
+        .child(dugme("vurgu-uygula", m("Uygula"), (cx) => this.koduUygula(cx))))
       .when(Boolean(this.hata ?? shared(TEMA_HATA)), (el) => el.child(div().text_size(13).text_color(t.blocked)
         .child(this.hata ?? shared(TEMA_HATA))))
       .children(this.camSatirlari(secim))
-      .child(etiket("Arka plan"))
-      .child(anahtar("tema-zemin", ZEMINLER, secim.zemin, (zemin, cx) => this.sec({ zemin }, cx)).flex_none())
+      .child(etiket(m("Arka plan")))
+      .child(anahtar("tema-zemin", ZEMINLER.map(([k, ad]) => [k, m(ad)]), secim.zemin, (zemin, cx) => this.sec({ zemin }, cx)).flex_none())
       .children(this.zeminSatirlari(secim))
       .when(Boolean(ezilmis), (el) => el.child(v_flex().flex_none().gap(8).pt(8)
         .child(div().text_size(13).text_color(t.blocked)
-          .child("Herdr ayarlarında seçili tema Kokpit renklerinin önüne geçiyor."))
-        .child(h_flex().child(dugme("tema-herdr", "Herdr ayarlarını aç", () => run("app.settings", { section: "look" }))))))
+          .child(m("Herdr ayarlarında seçili tema Kokpit renklerinin önüne geçiyor.")))
+        .child(h_flex().child(dugme("tema-herdr", m("Herdr ayarlarını aç"), () => run("app.settings", { section: "look" }))))))
       .when(sifirla, (el) => el.child(this.sifirlaDugmesi()));
   }
 }
