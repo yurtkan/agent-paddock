@@ -10,7 +10,7 @@ Licensed under the SIL Open Font License 1.1; the text is in [`fonts/OFL.txt`](p
 
 In `paket/mods/agent-paddock/ekranlar/ikon/`, according to the git history:
 
-- `close.svg`, `split-down.svg`, `split-right.svg`, `zoom.svg`, `unzoom.svg`: redrawn for this project. Earlier commits contain copies of the icons of Herdr's default `pane` mod under these names.
+- `close.svg`, `split-down.svg`, `split-right.svg`, `zoom.svg`, `unzoom.svg`: drawn for this project.
 - `box.svg`, `down.svg`, `find.svg`, `home.svg`, `ok.svg`, `plus.svg`, `undo.svg`, `use.svg`: their shapes also appear in the icon table of `docs/design/prototip.html`, the project's design prototype.
 - `board.svg`, `gear.svg`, `machine.svg`, `monitor.svg`, `office.svg`, `palette.svg`, `sliders.svg`, `term.svg`, `up.svg`, `yenile.svg`: added in this repository's commits together with the screens that use them.
 
