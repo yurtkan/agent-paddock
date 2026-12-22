@@ -110,3 +110,19 @@ test("zaman aşımından sonra ilk tıklama yalnızca uyarır, ikincisi gönderi
   assert.equal(gonderim, 3);
   assert.deepEqual(depo.get("kokpit.yanitBelirsiz"), {});
 });
+
+test("beklenen ajan verilmişse, güncel hedef farklıyken gönderilmez", async (t) => {
+  const hc = h.hc;
+  t.after(() => { h.hc = hc; depo.clear(); });
+  depo.clear();
+  h.panes = () => [{ terminal: "t1", tab: "a" }];
+  h.terminals = () => [ajan("t1")];
+  let gonderim = 0;
+  h.hc = async () => { gonderim++; return { code: 0, stderr: "" }; };
+  const erisim = { degistir: async () => ({}) };
+  await assert.rejects(soruYanitla(cx, erisim, "/p", gorev, "Evet", "t2"), /Görev başka ajana geçti/);
+  assert.equal(gonderim, 0);
+  assert.deepEqual(depo.get("kokpit.yanitKilidi"), {});
+  await soruYanitla(cx, erisim, "/p", gorev, "Evet", "t1");
+  assert.equal(gonderim, 1);
+});

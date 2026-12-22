@@ -60,22 +60,23 @@ function hedefUygun(adres, yol, gorev) {
  * erisim: ortak/pano.js PanoErisim. gorev.soru dolu olmalı.
  * Başarıda { adres, adim } döner (adim, erisim.geriAl içindir). Gönderilemezse gösterilecek
  * metinle hata verir; pano değişmez. Aynı soruya iki ekrandan aynı anda tek gönderim yapılır.
+ * beklenen (isteğe bağlı): kullanıcının gördüğü ajan; hedef artık o değilse gönderilmez.
  */
-export async function soruYanitla(cx, erisim, yol, gorev, metin) {
+export async function soruYanitla(cx, erisim, yol, gorev, metin, beklenen) {
   const anahtar = JSON.stringify([yol, gorev.no, gorev.soru.zaman]);
   // Kilit ilk await'ten önce, eşzamanlı alınır.
   if (Date.now() - (shared(KILIT)?.[anahtar]?.zaman ?? -Infinity) < KILIT_SURESI) throw new Error("Bu soruya yanıt zaten gönderiliyor.");
   const sahip = randomUUID();
   setShared(KILIT, { ...shared(KILIT), [anahtar]: { sahip, zaman: Date.now() } });
   try {
-    return await gonder(cx, erisim, yol, gorev, metin, anahtar);
+    return await gonder(cx, erisim, yol, gorev, metin, anahtar, beklenen);
   } finally {
     const { [anahtar]: tutan, ...kalan } = shared(KILIT) ?? {};
     if (tutan?.sahip === sahip) setShared(KILIT, kalan);
   }
 }
 
-async function gonder(cx, erisim, yol, gorev, metin, anahtar) {
+async function gonder(cx, erisim, yol, gorev, metin, anahtar, beklenen) {
   const { zaman, metin: soruMetni } = gorev.soru;
   // Göndermeden hemen önce pano yeniden okunur.
   const guncel = (await panoOku(yol))?.gorevler.find((g) => g.no === gorev.no);
@@ -88,6 +89,7 @@ async function gonder(cx, erisim, yol, gorev, metin, anahtar) {
       throw new Error("Yanıt gitmiş olabilir. Yine de göndermek için yeniden tıkla.");
     }
     adres = guncel.soru.ajan ?? guncel.yazanAjan;
+    if (beklenen && adres !== beklenen) throw new Error("Görev başka ajana geçti. Yanıt gönderilmedi.");
     if (!hedefUygun(adres, yol, guncel)) throw new Error("Ajan artık açık değil. Yanıt gönderilmedi.");
     // "--": "-" ile başlayan yanıt seçenek sanılmasın.
     const sonuc = await Promise.race([hc(["send", "--", adres, metin]), cx.sleep(GONDERIM_SINIRI).then(() => null)]);
