@@ -173,14 +173,14 @@ export default class Genel {
     }
   }
 
-  yanitGonder(cx, k, metin) {
+  yanitGonder(cx, k, metin, beklenen) {
     const id = `${k.yol}#${k.gorev.no}`;
     if (this.mesgul.has(id)) return;
     this.mesgul.add(id);
     this.yanitHata.delete(id);
     cx.spawn(async (cx) => {
       try {
-        await soruYanitla(cx, this.erisim, k.yol, k.gorev, metin);
+        await soruYanitla(cx, this.erisim, k.yol, k.gorev, metin, beklenen);
       } catch (e) {
         this.yanitHata.set(id, String(e?.message ?? e));
       }
@@ -199,15 +199,17 @@ export default class Genel {
     const { yol, gorev } = k;
     const id = `${yol}#${gorev.no}`;
     const kapali = this.mesgul.has(id);
+    const adres = gorev.soru.ajan ?? gorev.yazanAjan;
     return v_flex().flex_none().gap(8).p(16).rounded(12).bg(t.blockbg).border_1().border_color(t.blocked).w_full()
       .child(h_flex().justify_between().gap(12)
         .child(kotaNotu(`T-${gorev.no} ${gorev.ad} · ${projeAdi(yol)}`).min_w_0().truncate())
         .child(kotaNotu(bekleme(simdi - gorev.soru.zaman)).flex_none()))
+      .child(kotaNotu(adres ? `Ajan ${adres}` : "Ajan bağlı değil"))
       .child(div().w_full().text_size(16).font_medium().child(gorev.soru.metin))
       .child(h_flex().flex_wrap().gap(8).children(gorev.soru.secenekler.length
         // Uzun seçenek kartı taşırmasın, satıra bölünsün.
         ? gorev.soru.secenekler.map((s, i) => dugme(`genel-yanit-${id}-${i}`, div().min_w_0().child(s),
-          (cx) => this.yanitGonder(cx, k, s), { birincil: i === 0, kapali })
+          (cx) => this.yanitGonder(cx, k, s, adres), { birincil: i === 0, kapali })
           .h_auto().min_h(OLCU.dugme).py(8).max_w_full().accessibility_label(s))
         : [dugme(`genel-yanitla-${id}`, "Görevlerde yanıtla", () => ekranaGit("gorevler"), { birincil: true })]))
       .when(this.yanitHata.has(id), (el) => el.child(kotaNotu(this.yanitHata.get(id), true)));

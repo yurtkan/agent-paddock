@@ -1,0 +1,9 @@
+{
+  "layout:kokpit": {
+    "cmd-k": "kokpit.ara",
+    "ctrl-shift-k": "kokpit.ara"
+  },
+  "mod:kokpit": {
+    "ctrl-k": "kokpit.ara"
+  }
+}

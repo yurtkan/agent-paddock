@@ -51,6 +51,11 @@ export const projeAjanTerminalleri = (yol) =>
 export const projeAjani = (yol, adres) =>
   (adres && projeAjanTerminalleri(yol).some((a) => a.address === adres) ? ajanBul(adres) : null);
 
+export function bagliAjanDurumu(yol, adres) {
+  if (!ajanBul(adres)) return null;
+  return projeAjani(yol, adres) ? "proje" : "baska";
+}
+
 function hedefUygun(adres, yol, gorev) {
   const arac = programAraci(projeAjani(yol, adres)?.program);
   return Boolean(arac) && (arac === gorev.yazan?.arac || arac === gorev.denetleyen?.arac);
@@ -84,12 +89,12 @@ async function gonder(cx, erisim, yol, gorev, metin, anahtar, beklenen) {
 
   let adres = shared(GONDERILEN)?.[anahtar];
   if (!adres) {
+    adres = guncel.soru.ajan ?? guncel.yazanAjan ?? null;
+    if (beklenen !== undefined && adres !== beklenen) throw new Error("Görev başka ajana geçti. Yanıt gönderilmedi.");
     if (shared(BELIRSIZ)?.[anahtar] === "uyar") {
       belirsizYaz(anahtar, "gonder");
       throw new Error("Yanıt gitmiş olabilir. Yine de göndermek için yeniden tıkla.");
     }
-    adres = guncel.soru.ajan ?? guncel.yazanAjan;
-    if (beklenen && adres !== beklenen) throw new Error("Görev başka ajana geçti. Yanıt gönderilmedi.");
     if (!hedefUygun(adres, yol, guncel)) throw new Error("Ajan artık açık değil. Yanıt gönderilmedi.");
     // "--": "-" ile başlayan yanıt seçenek sanılmasın.
     const sonuc = await Promise.race([hc(["send", "--", adres, metin]), cx.sleep(GONDERIM_SINIRI).then(() => null)]);

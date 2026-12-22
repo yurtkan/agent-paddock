@@ -80,3 +80,15 @@ export function kotaCubugu(yuzde, gecenYuzde, uyari) {
     .when(Number.isFinite(gecenYuzde), (el) => el
       .child(div().absolute().bottom(4).left(oran(gecenYuzde)).w(2).h(4).bg(t.foreground)));
 }
+
+export function talimatKutusu(talimat, dosya, onayla, vazgec) {
+  const t = renk();
+  return v_flex().gap(8).p(8).rounded(4).border_1().border_color(t.border)
+    .child(baslik("Proje talimatını onayla"))
+    .child(div().text_size(13).text_color(t.muted).child(dosya))
+    .child(v_flex().id("proje-talimat").max_h(160).overflow_y_scrollbar()
+      .child(div().text_size(13).child(talimat)))
+    .child(h_flex().gap(4).flex_wrap()
+      .child(dugme("talimat-onayla", "Onayla ve başlat", onayla, { birincil: true }))
+      .child(dugme("talimat-vazgec", "Vazgeç", vazgec)));
+}

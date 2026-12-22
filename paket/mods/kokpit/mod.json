@@ -1,1 +1,5 @@
-{ "place": "none", "focusable": true }
+{
+  "place": "none",
+  "focusable": true,
+  "palette": [{ "title": "Ara ve git", "command": "kokpit.ara", "words": "proje görev ajan ekran" }]
+}

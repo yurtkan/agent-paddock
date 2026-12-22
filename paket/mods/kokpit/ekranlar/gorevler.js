@@ -1,8 +1,12 @@
 // Görevler: beş sütunlu pano, sağda görev ayrıntısı, yeni görev penceresi.
 // Pencere panonun yerine çizilir: alttaki kartlar tık almasın.
+import { randomUUID } from "crypto";
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Button, InputState, Input, TextareaState, Textarea } from "gpui-base";
-import { appHome, knownAgents, layout, run, checking, window } from "herdr";
+import { appHome, knownAgents, layout, run, checking, window, shared, setShared } from "herdr";
+import { ARACLAR, VARSAYILAN, ajanArgv, gorevVarsayilanlari, modelGecerli } from "../cekirdek/ayarlar.js";
+import { devamRolleri, oturumKaydi, oturumSecenArgv, panoDurumu, surdurmeArgv } from "../cekirdek/devam.js";
+import { ayarDosyasi, ayarOku, onayGerekli, talimatOnayla } from "../ortak/ayarlar.js";
 import { Gecmis, sirada } from "../cekirdek/gecmis.js";
 import { kabukYolu } from "../cekirdek/kabuk.js";
 import { programAraci } from "../cekirdek/ozet.js";
@@ -10,14 +14,11 @@ import { PanoErisim, panoOku } from "../ortak/pano.js";
 import {
   anahtarYol, duzendekiEkran, etkinEkran, listeDurumu, platform, projeAdi, projeler, seciliProje, yeniProjeAc, yerelSpaceler,
 } from "../ortak/proje.js";
-import { ajanBul, projeAjani, projeAjanTerminalleri, soruYanitla } from "../ortak/yanit.js";
-import { aracKaresi, baslik, dugme, iskelet, mesaj, suruklemesiz } from "../ortak/parcalar.js";
+import { ajanBul, bagliAjanDurumu, projeAjani, projeAjanTerminalleri, soruYanitla } from "../ortak/yanit.js";
+import { aracKaresi, baslik, dugme, iskelet, mesaj, suruklemesiz, talimatKutusu } from "../ortak/parcalar.js";
 import { ARAC_AD, OLCU, renk } from "../ortak/tema.js";
 
 const SUTUNLAR = [["plan", "Plan"], ["yapiliyor", "Yapılıyor"], ["denetim", "Denetim"], ["bekliyor", "Seni bekliyor"], ["bitti", "Bitti"]];
-const ARACLAR = ["claude", "codex", "agy"];
-const VARSAYILAN = "varsayılan";
-const MODEL_BAYRAGI = { claude: "--model", agy: "--model", codex: "-m" };
 const BASLAMA_SINIRI = 60_000;
 const TERMINAL = "gorev-terminal";
 
@@ -36,7 +37,7 @@ const terminalAcik = () => {
 
 const gorunur = () => window()?.visible === true && etkinEkran() === "gorevler";
 
-function gorevMetni(yol, gorev) {
+function gorevMetni(yol, gorev, rol, devam, pano, surdurulen, kaydedilecek, talimat) {
   const tirnak = (y) => kabukYolu(y, platform());
   const komut = `node ${tirnak(`${appHome()}/mods/kokpit/araclar/pano.mjs`)} --proje ${tirnak(yol)}`;
   return [
@@ -45,11 +46,15 @@ function gorevMetni(yol, gorev) {
     `Proje klasörü: ${yol}`,
     `Pano komutu: ${komut} <komut>`,
     "Kurallar:",
-    `- Başlayınca: ${komut} bagla ${gorev.no} yazan`,
-    `  ardından: ${komut} tasi ${gorev.no} yapiliyor`,
+    `- Başlayınca: ${komut} bagla ${gorev.no} ${rol}`,
+    `- Oturum kimliğin kesin olarak biliniyorsa bağlandıktan sonra kaydet: ${komut} oturum ${gorev.no} ${rol} ${kaydedilecek ?? "<oturum-kimliği>"}`,
+    !devam && rol === "yazan" ? `- Ardından: ${komut} tasi ${gorev.no} yapiliyor` : "",
+    devam && gorev.soru ? "- Bekleyen soru sana aitse gerekirse kendi terminalinden yeniden kaydet." : "",
     `- Soru sorman gerekirse: ${komut} sor ${gorev.no} "soru" --secenek "Evet" --secenek "Hayır" (sonra yanıtı bekle)`,
-    `- İş bitince: ${komut} tasi ${gorev.no} denetim`,
+    rol === "yazan" ? `- İş bitince: ${komut} tasi ${gorev.no} denetim` : "",
     "- pano.json dosyasını elle düzenleme.",
+    devam && !surdurulen ? panoDurumu(gorev, pano) : "",
+    talimat ? `Proje talimatı:\n${talimat}` : "",
   ].filter(Boolean).join("\n");
 }
 
@@ -85,7 +90,7 @@ export default class Gorevler {
     this.tasima = null;
     this.baslayan = new Map();
     this.yanit = InputState.new({ placeholder: "Başka bir yanıt yaz" });
-    this.yanit.on("submit", (_e, cx) => this.serbestYanit(cx));
+    this.yanit.on("submit", (_e, cx) => this.serbestYanit(cx, this.cizilenYanitKarti));
     this.ad = InputState.new({ placeholder: "Görev adı" });
     this.ad.on("submit", (_e, cx) => this.formKaydet(cx));
     this.yazanModel = InputState.new({ placeholder: "Model (isteğe bağlı)" });
@@ -117,9 +122,15 @@ export default class Gorevler {
     const veri = this.erisim.oku();
     if (veri.durum === "yukleniyor") return;
     let degisti = false;
+    const git = shared("kokpit.goreveGit");
+    if (git && seciliProje()?.yol === git.yol) {
+      setShared("kokpit.goreveGit", null);
+      this.form = null;
+      this.sec(this.bul(git), cx);
+    }
     // Kilit, bağlanan yeni ajan canlı görünene ya da süre dolana kadar kalır.
-    for (const [a, { yol, no, eski, zaman }] of this.baslayan) {
-      const adres = this.bul({ yol, no })?.gorev.yazanAjan;
+    for (const [a, { yol, no, rol, eski, zaman }] of this.baslayan) {
+      const adres = this.bul({ yol, no })?.gorev[`${rol}Ajan`];
       if ((adres !== eski && projeAjani(yol, adres)) || Date.now() - zaman >= BASLAMA_SINIRI) {
         this.baslayan.delete(a);
         degisti = true;
@@ -203,59 +214,89 @@ export default class Gorevler {
     this.hata = null;
     this.bilgi = null;
     this.yanit.set_value("");
+    this.onay = null;
     cx.notify();
   }
 
-  yanitGonder(cx, k, metin) {
+  yanitGonder(cx, k, metin, beklenen) {
     const { yol, gorev } = k;
     this.is(cx, anahtarGorev(yol, gorev.no), async (cx) => {
       // Gönderilen yanıt geri alınamaz; geçmişe girmez.
-      const { adres } = await soruYanitla(cx, this.erisim, yol, gorev, metin);
+      const { adres } = await soruYanitla(cx, this.erisim, yol, gorev, metin, beklenen);
       this.yanit.set_value("");
       this.bilgi = `Yanıt ${adres} ajanına gönderildi.`;
     });
   }
 
-  serbestYanit(cx) {
-    const k = this.bul(this.secim);
+  serbestYanit(cx, kart) {
     const metin = this.yanit.value().trim();
-    if (k?.gorev.soru && metin) this.yanitGonder(cx, k, metin);
+    if (kart && metin) this.yanitGonder(cx, kart.k, metin, kart.adres);
   }
 
-  ajanBaslat(cx, k) {
+  ajanBaslat(cx, k, rol = "yazan", devam = false) {
     const { yol, gorev } = k;
     const a = anahtarGorev(yol, gorev.no);
-    if (this.baslayan.has(a)) return;
-    this.baslayan.set(a, { yol, no: gorev.no, eski: gorev.yazanAjan, zaman: Date.now() });
+    if (this.baslayan.has(a) || this.mesgul.has(a)) return;
+    this.onay = null;
     this.is(cx, a, async (cx) => {
-      try {
-        const { arac, model } = gorev.yazan;
-        const task = gorevMetni(yol, gorev);
-        const bagliMi = async () => {
-          const guncel = (await panoOku(yol))?.gorevler.find((g) => g.no === gorev.no);
-          if (!guncel) throw new Error(`T-${gorev.no} artık panoda yok.`);
-          if (projeAjani(yol, guncel.yazanAjan)) throw new Error(`Karta zaten açık bir ajan bağlı (${guncel.yazanAjan}).`);
-        };
-        const program = (await knownAgents()).find((p) => programAraci(p) === arac || p.run?.[0] === arac);
-        if (!program?.installed) throw new Error(`${ARAC_AD[arac]} kurulu değil. "Devret" ile başka araç seç.`);
-        const argv = model === VARSAYILAN ? program.run : [...program.run, MODEL_BAYRAGI[arac], model];
-        const bul = () => {
-          const uyan = yerelSpaceler().filter((s) => s.folder && anahtarYol(s.folder) === anahtarYol(yol));
-          return uyan.find((s) => s.active) ?? uyan[0];
-        };
-        if (!bul()) {
-          run("space.new", { folder: yol, machine: "", focus: false });
-          for (let i = 0; i < 50 && !bul(); i++) await cx.sleep(200);
-        }
-        if (!bul()) throw new Error("Projede space açılamadı. Klasörü kontrol edip yeniden dene.");
-        await bagliMi();
-        run("tab.new", { space: bul().id, argv, task, focus: false });
-        this.bilgi = `${ARAC_AD[arac]} başlatıldı. Görevi alınca karta bağlanır.`;
-      } catch (e) {
-        this.baslayan.delete(a);
-        throw e;
+      const gunceliOku = async () => {
+        const pano = await panoOku(yol);
+        const guncel = pano?.gorevler.find((g) => g.no === gorev.no);
+        if (!guncel || guncel.asama === "bitti") throw new Error(`T-${gorev.no} artık başlatılamıyor.`);
+        if (kilit(pano, guncel)) throw new Error("Önce görev bağımlılıklarını bitir.");
+        const adres = guncel[`${rol}Ajan`];
+        const durum = bagliAjanDurumu(yol, adres);
+        if (durum === "baska") throw new Error(`Ajan başka projede açık (${adres}).`);
+        if (durum === "proje") throw new Error(`Karta zaten açık bir ajan bağlı (${adres}).`);
+        if (!guncel[rol] || (devam && adres !== gorev[`${rol}Ajan`])) throw new Error("Görev ataması değişti. Yeniden dene.");
+        return { pano, gorev: guncel };
+      };
+      await gunceliOku();
+      const { ayarlar } = await ayarOku(yol);
+      if (onayGerekli(yol, ayarlar.talimat)) {
+        this.onay = { a, yol, talimat: ayarlar.talimat, rol, devam };
+        return;
       }
+      const programlar = await knownAgents();
+      const bul = () => {
+        const uyan = yerelSpaceler().filter((s) => s.folder && anahtarYol(s.folder) === anahtarYol(yol));
+        return uyan.find((s) => s.active) ?? uyan[0];
+      };
+      await gunceliOku();
+      if (!bul()) {
+        run("space.new", { folder: yol, machine: "", focus: false });
+        for (let i = 0; i < 50 && !bul(); i++) await cx.sleep(200);
+      }
+      if (!bul()) throw new Error("Projede space açılamadı. Klasörü kontrol edip yeniden dene.");
+      const { pano, gorev: guncel } = await gunceliOku();
+      const { arac, model } = guncel[rol];
+      const program = programlar.find((p) => programAraci(p) === arac || p.run?.[0] === arac);
+      if (!program?.installed) throw new Error(`${ARAC_AD[arac]} kurulu değil.`);
+      if (oturumSecenArgv(program.run, arac)) throw new Error("Ajanın Herdr başlatma komutu bir oturum seçiyor. Program ayarından oturum seçimini kaldır.");
+      const temel = ajanArgv(program.run, arac, model);
+      const kimlik = devam ? oturumKaydi(guncel, rol) : null;
+      const yeniOturum = arac === "claude" && !kimlik ? randomUUID() : null;
+      const argv = surdurmeArgv(temel, arac, kimlik) ?? (yeniOturum ? [...temel, "--session-id", yeniOturum] : temel);
+      const task = gorevMetni(yol, guncel, rol, devam, pano, kimlik, kimlik ?? yeniOturum, ayarlar.talimat);
+      run("tab.new", { space: bul().id, argv, task, focus: false });
+      this.baslayan.set(a, { yol, no: gorev.no, rol, eski: guncel[`${rol}Ajan`], zaman: Date.now() });
+      this.bilgi = kimlik ? `${ARAC_AD[arac]} oturumu açılıyor.` : `${ARAC_AD[arac]} başlatıldı. Görevi alınca karta bağlanır.`;
     });
+  }
+
+  devamDugmeleri(k) {
+    const { yol, gorev, pano } = k;
+    const a = anahtarGorev(yol, gorev.no);
+    const roller = devamRolleri(gorev, ajanBul);
+    const baska = gorev.asama !== "bitti" && [gorev.yazanAjan, gorev.denetleyenAjan]
+      .some((adres) => bagliAjanDurumu(yol, adres) === "baska");
+    return [
+      ...(baska ? [etiket("Ajan başka projede açık")] : []),
+      ...roller.map((rol) => dugme(`devam-${a}-${rol}`,
+        this.baslayan.has(a) ? "Başlıyor…" : rol === "yazan" ? "Devam et" : "Denetlemeye devam et",
+        (cx) => { this.sec(k, cx); this.ajanBaslat(cx, k, rol, true); },
+        { kapali: this.mesgul.has(a) || this.baslayan.has(a) || Boolean(kilit(pano, gorev)) })),
+    ];
   }
 
   // Eski ajana hiçbir şey gönderilmez, kapatılmaz.
@@ -292,11 +333,12 @@ export default class Gorevler {
     const secili = seciliProje();
     const liste = projeler();
     if (!secili && !liste.length) return yeniProjeAc();
-    this.form = { yol: secili?.yol ?? liste[0].yol, yazan: "claude", denetleyen: "codex", bagimli: [], hata: null };
+    this.form = { yol: secili?.yol ?? liste[0].yol, bagimli: [], hata: null };
     this.ad.set_value("");
     this.yazanModel.set_value("");
     this.denetleyenModel.set_value("");
     this.olcutler.set_value("");
+    this.formAyari(cx, this.form);
     cx.spawn(async (cx) => {
       await cx.sleep(0);
       this.ad.focus();
@@ -304,9 +346,33 @@ export default class Gorevler {
     cx.notify();
   }
 
+  formAyari(cx, form) {
+    const yol = form.yol;
+    const istek = {};
+    form.ayarIstek = istek;
+    form.yukleniyor = true;
+    form.ayarHata = null;
+    cx.spawn(async (cx) => {
+      try {
+        const { ayarlar } = await ayarOku(yol);
+        if (this.form !== form || form.ayarIstek !== istek) return;
+        const roller = gorevVarsayilanlari(ayarlar);
+        form.yazan = roller.yazan.arac;
+        form.denetleyen = roller.denetleyen.arac;
+        this.yazanModel.set_value(roller.yazan.model === VARSAYILAN ? "" : roller.yazan.model);
+        this.denetleyenModel.set_value(roller.denetleyen.model === VARSAYILAN ? "" : roller.denetleyen.model);
+      } catch (e) {
+        if (form.ayarIstek === istek) form.ayarHata = e.message;
+      } finally {
+        if (form.ayarIstek === istek) form.yukleniyor = false;
+        cx.notify();
+      }
+    });
+  }
+
   formKaydet(cx) {
     const form = this.form;
-    if (!form || this.mesgul.has("form")) return;
+    if (!form || form.yukleniyor || form.ayarHata || this.mesgul.has("form")) return;
     const ad = this.ad.value().trim();
     if (!ad) {
       form.hata = "Görev adını yaz.";
@@ -319,6 +385,10 @@ export default class Gorevler {
       bagimli: [...form.bagimli],
       olcut: this.olcutler.value().split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map((s) => ({ ad: s, tamam: false })),
     };
+    if (![alanlar.yazan.model, alanlar.denetleyen.model].every(modelGecerli)) {
+      form.hata = "Geçerli bir model adı gir.";
+      return cx.notify();
+    }
     form.hata = null;
     this.is(cx, "form", async (cx) => {
       try {
@@ -405,6 +475,7 @@ export default class Gorevler {
     const secili = this.secim && anahtarGorev(this.secim.yol, this.secim.no) === a;
     const bekleyen = kilit(pano, gorev);
     const tamam = gorev.olcut.filter((o) => o.tamam).length;
+    const soruAdresi = gorev.soru?.ajan ?? gorev.yazanAjan;
     const arac = (rol, secim) => h_flex().items_center().gap(4).min_w_0()
       .child(aracKaresi(secim?.arac))
       .child(div().truncate().child(`${rol}: ${aracAdi(secim)}`));
@@ -437,11 +508,13 @@ export default class Gorevler {
         .child(arac("Denetleyen", gorev.denetleyen))
         .when(gorev.olcut.length > 0, (el) => el.child(div().child(`Ölçüt ${tamam}/${gorev.olcut.length}`))))
       .when(Boolean(bekleyen), (el) => el.child(div().text_size(13).text_color(t.blocked).child(`Önce T-${bekleyen} bitmeli`)))
+      .child(sira().children(this.devamDugmeleri(k)))
       .when(this.baslayan.has(a), (el) => el.child(div().text_size(13).text_color(t.accent).child("Başlıyor…")))
       .when(Boolean(gorev.soru), (el) => el
+        .child(etiket(soruAdresi ? `Ajan ${soruAdresi}` : "Ajan bağlı değil"))
         .child(div().text_size(13).text_color(t.foreground).child(gorev.soru.metin))
         .child(sira()
-          .children(gorev.soru.secenekler.map((s, i) => secenek(`kart-yanit-${a}-${i}`, s, false, (cx) => this.yanitGonder(cx, k, s), { kapali: this.mesgul.has(a) })))
+          .children(gorev.soru.secenekler.map((s, i) => secenek(`kart-yanit-${a}-${i}`, s, false, (cx) => this.yanitGonder(cx, k, s, soruAdresi), { kapali: this.mesgul.has(a) })))
           .child(secenek(`kart-yaz-${a}`, "Yanıt yaz", false, (cx) => this.sec(k, cx)))))
       .when(this.kartHata.has(a) && this.kartHata.get(a) !== `Önce T-${bekleyen} bitmeli`, (el) => el
         .child(div().text_size(13).text_color(t.blocked).child(this.kartHata.get(a))));
@@ -500,6 +573,11 @@ export default class Gorevler {
     const mesgul = this.mesgul.has(a);
     const ajanlar = projeAjanTerminalleri(yol);
     const yazan = projeAjani(yol, gorev.yazanAjan);
+    const yazanAd = yazan ? ajanAdi(yazan) : gorev.yazanAjan;
+    const yazanAcik = yazan || ajanBul(yazanAd);
+    const soruAdresi = gorev.soru?.ajan ?? gorev.yazanAjan;
+    const yanitKarti = gorev.soru ? { k, adres: soruAdresi } : null;
+    this.cizilenYanitKarti = yanitKarti;
     const bagli = yazan ?? projeAjani(yol, gorev.denetleyenAjan);
     const devralabilir = ajanlar.filter((x) => programAraci(x.program) && x.address !== gorev.yazanAjan);
     const bekleyen = kilit(pano, gorev);
@@ -510,11 +588,12 @@ export default class Gorevler {
           .child(baslik(gorev.ad)))
         .child(dugme("ayrinti-kapat", "Kapat", (cx) => this.sec(null, cx))))
       .when(Boolean(gorev.soru), (el) => el.child(v_flex().gap(8).p(12).rounded(OLCU.kose).bg(t.blockbg)
+        .child(etiket(soruAdresi ? `Ajan ${soruAdresi}` : "Ajan bağlı değil"))
         .child(div().font_medium().child(gorev.soru.metin))
-        .child(sira().children(gorev.soru.secenekler.map((s, i) => secenek(`yanit-${i}`, s, false, (cx) => this.yanitGonder(cx, k, s), { kapali: mesgul }))))
+        .child(sira().children(gorev.soru.secenekler.map((s, i) => secenek(`yanit-${i}`, s, false, (cx) => this.yanitGonder(cx, k, s, soruAdresi), { kapali: mesgul }))))
         .child(h_flex().gap(8)
           .child(this.alan(Input.new(this.yanit)).flex_1().min_w_0())
-          .child(dugme("yanit-gonder", "Gönder", (cx) => this.serbestYanit(cx), { kapali: mesgul })))))
+          .child(dugme("yanit-gonder", "Gönder", (cx) => this.serbestYanit(cx, yanitKarti), { kapali: mesgul })))))
       .when(this.kartHata.has(a), (el) => el.child(mesaj("İşlem yapılamadı", this.kartHata.get(a), { hata: true })))
       .child(this.adimlarListesi(gorev))
       .child(v_flex().gap(4)
@@ -541,13 +620,19 @@ export default class Gorevler {
         .child(sira().children(SUTUNLAR.map(([asama, ad]) =>
           secenek(`asama-${asama}`, ad, gorev.asama === asama, (cx) => this.tasi(cx, k, asama), { kapali: mesgul })))))
       .child(v_flex().gap(8)
-        .child(etiket(yazan ? `Yazan ajan: ${ajanAdi(yazan)}` : gorev.yazanAjan && !ajanBul(gorev.yazanAjan) ? `Yazan ajan ${gorev.yazanAjan} açık değil` : "Yazan ajan bağlı değil"))
+        .child(etiket(yazanAd ? `Yazan ajan ${yazanAd}${yazanAcik ? "" : " açık değil"}` : "Yazan ajan bağlı değil"))
         .child(sira()
-          .when(!yazan && Boolean(gorev.yazan) && gorev.asama !== "bitti", (el) => el.child(
+          .when(!yazan && !gorev.yazanAjan && Boolean(gorev.yazan) && gorev.asama !== "bitti", (el) => el.child(
             dugme("ajan-baslat", this.baslayan.has(a) ? "Başlıyor…" : mesgul ? "Bekle…" : "Ajan başlat", (cx) => this.ajanBaslat(cx, k),
               { birincil: true, kapali: mesgul || this.baslayan.has(a) || Boolean(bekleyen) })))
+          .children(this.devamDugmeleri(k))
           .child(dugme("devret", this.devret ? "Vazgeç" : "Devret", (cx) => { this.devret = !this.devret; cx.notify(); }))
           .when(Boolean(bagli), (el) => el.child(dugme("terminal-yanda", "Terminali yanda aç", (cx) => this.terminalAc(cx, bagli.address)))))
+        .when(this.onay?.a === a, (el) => el.child(talimatKutusu(this.onay.talimat, ayarDosyasi(yol), (cx) => {
+          const { yol, talimat, rol, devam } = this.onay;
+          talimatOnayla(yol, talimat);
+          this.ajanBaslat(cx, k, rol, devam);
+        }, (cx) => { this.onay = null; cx.notify(); })))
         .when(Boolean(bekleyen), (el) => el.child(etiket(`Başlatmak için önce T-${bekleyen} bitmeli.`)))
         .when(this.devret, (el) => el
           .child(etiket("Yeni yazan araç (eski ajan açık kalır)"))
@@ -592,8 +677,13 @@ export default class Gorevler {
             secenek(`form-proje-${p.yol}`, p.ad, form.yol === p.yol, (cx) => {
               form.yol = p.yol;
               form.bagimli = [];
+              form.hata = null;
+              this.formAyari(cx, form);
               cx.notify();
             }))))
+          .when(form.yukleniyor, (el) => el.child(etiket("Proje ayarları okunuyor…")))
+          .when(Boolean(form.ayarHata), (el) => el.child(mesaj("Proje ayarları okunamadı", form.ayarHata, { hata: true })))
+          .when(!form.yukleniyor && !form.ayarHata, (el) => el
           .child(etiket("Yazan"))
           .child(secim("yazan", (x) => {
             form.yazan = x;
@@ -602,7 +692,7 @@ export default class Gorevler {
           .child(this.alan(Input.new(this.yazanModel)))
           .child(etiket("Denetleyen"))
           .child(secim("denetleyen", (x) => { form.denetleyen = x; }))
-          .child(this.alan(Input.new(this.denetleyenModel)))
+          .child(this.alan(Input.new(this.denetleyenModel))))
           .when(gorevler.length > 0, (el) => el.child(etiket("Bağımlılık")).child(sira().children(gorevler.map((g) =>
             secenek(`form-bagimli-${g.no}`, `T-${g.no} ${g.ad}`, form.bagimli.includes(g.no), (cx) => {
               form.bagimli = form.bagimli.includes(g.no) ? form.bagimli.filter((n) => n !== g.no) : [...form.bagimli, g.no];
@@ -612,7 +702,7 @@ export default class Gorevler {
           .child(this.alan(Textarea.new(this.olcutler).h(96)))
           .when(Boolean(form.hata), (el) => el.child(mesaj("Görev eklenemedi", form.hata, { hata: true }))))
         .child(h_flex().flex_none().gap(8).p(20).pt(0)
-          .child(dugme("form-ekle", this.mesgul.has("form") ? "Bekle…" : "Plana ekle", (cx) => this.formKaydet(cx), { birincil: true, kapali: this.mesgul.has("form") }))
+          .child(dugme("form-ekle", this.mesgul.has("form") ? "Bekle…" : "Plana ekle", (cx) => this.formKaydet(cx), { birincil: true, kapali: this.mesgul.has("form") || form.yukleniyor || Boolean(form.ayarHata) }))
           .child(dugme("form-vazgec", "Vazgeç", (cx) => { this.form = null; cx.notify(); }))));
   }
 
@@ -638,6 +728,7 @@ export default class Gorevler {
     if (veri.durum !== "yukleniyor") this.sonVeri = { secim, veri };
     else if (this.sonVeri?.secim === secim) veri = this.sonVeri.veri;
     const detay = this.bul(this.secim);
+    this.cizilenYanitKarti = null;
     if (this.form) return v_flex().id("gorevler").size_full().text_size(14).text_color(t.foreground)
       .on_key_down((e, cx) => {
         if (e.key !== "escape") return;

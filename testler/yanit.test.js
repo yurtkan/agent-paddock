@@ -8,14 +8,17 @@ const modul = (adlar) => "data:text/javascript," + encodeURIComponent(
   adlar.map((ad) => `export const ${ad} = (...a) => globalThis.kokpitTaklit.${ad}(...a);`).join("\n"));
 const taklitler = {
   herdr: modul(["agents", "hc", "panes", "readTextFile", "setShared", "shared", "spaces", "terminals",
-    "watchFolder", "window", "checking", "exec", "appHome"]),
-  "./proje.js": modul(["projeBul", "yerelSpaceler"]),
+    "watchFolder", "window", "checking", "exec", "appHome", "openOverlay", "closeOverlay", "run", "focused", "settings"]),
+  "./proje.js": modul(["projeBul", "yerelSpaceler", "ekranaGit", "projeSec", "etkinEkran", "listeDurumu", "projeler", "seciliProje"]),
+  "../ekranlar/bildirim.js": "data:text/javascript," + encodeURIComponent(
+    ["GONDERIM", "KAPALI", "OLCU"].map((ad) => `export const BILDIRIM_${ad} = "${ad}";`).join("\n")),
 };
 registerHooks({
   resolve: (ad, baglam, sonraki) => (Object.hasOwn(taklitler, ad)
     ? { url: taklitler[ad], shortCircuit: true } : sonraki(ad, baglam)),
 });
-const { soruYanitla, projeAjanTerminalleri } = await import("../paket/mods/kokpit/ortak/yanit.js");
+const { ajanBul, bagliAjanDurumu, soruYanitla, projeAjanTerminalleri } = await import("../paket/mods/kokpit/ortak/yanit.js");
+const { devamRolleri } = await import("../paket/mods/kokpit/cekirdek/devam.js");
 const { bosPano, ekle, sor, yaz } = await import("../paket/mods/kokpit/cekirdek/pano.js");
 
 let pano = ekle(bosPano(), { ad: "İş", yazan: { arac: "claude", model: "varsayılan" } }, 1);
@@ -125,4 +128,107 @@ test("beklenen ajan verilmişse, güncel hedef farklıyken gönderilmez", async 
   assert.deepEqual(depo.get("kokpit.yanitKilidi"), {});
   await soruYanitla(cx, erisim, "/p", gorev, "Evet", "t1");
   assert.equal(gonderim, 1);
+});
+
+test("kart çizildikten sonra soru aynı kalsa da değişen veya yeni bağlanan ajana gönderilmez", async (t) => {
+  const { hc, panes, terminals, readTextFile } = h;
+  t.after(() => { Object.assign(h, { hc, panes, terminals, readTextFile }); depo.clear(); });
+  depo.clear();
+  h.panes = () => [{ terminal: "t1", tab: "a" }, { terminal: "t2", tab: "a" }];
+  h.terminals = () => [ajan("t1"), ajan("t2")];
+  const guncel = { ...gorev, yazanAjan: "t2", soru: { ...gorev.soru, ajan: null } };
+  h.readTextFile = async () => yaz({ ...pano, gorevler: [guncel] });
+  let gonderim = 0;
+  h.hc = async () => { gonderim++; return { code: 0, stderr: "" }; };
+  const erisim = { degistir: async () => ({}) };
+  await assert.rejects(soruYanitla(cx, erisim, "/p", gorev, "Evet", "t1"), /Görev başka ajana geçti/);
+  await assert.rejects(soruYanitla(cx, erisim, "/p", gorev, "Evet", null), /Görev başka ajana geçti/);
+  assert.equal(gonderim, 0);
+  await soruYanitla(cx, erisim, "/p", gorev, "Evet", "t2");
+  assert.equal(gonderim, 1);
+});
+
+test("başka projedeki canlı ajan başlatmayı engeller ve devam rolü sayılmaz", (t) => {
+  const { panes, terminals } = h;
+  t.after(() => { Object.assign(h, { panes, terminals }); });
+  h.panes = () => [{ terminal: "t1", tab: "a" }, { terminal: "t2", tab: "b" }];
+  h.terminals = () => [ajan("t1"), ajan("t2"), ajan("t3", "t2")];
+  assert.equal(bagliAjanDurumu("/p", "t1"), "proje");
+  assert.equal(bagliAjanDurumu("/p", "t2"), "baska");
+  assert.equal(bagliAjanDurumu("/p", "t3"), "baska");
+  assert.equal(bagliAjanDurumu("/p", "t4"), null);
+  assert.deepEqual(devamRolleri({ ...gorev, yazanAjan: "t2" }, ajanBul), []);
+  assert.deepEqual(devamRolleri({ ...gorev, yazanAjan: "t4" }, ajanBul), ["yazan"]);
+});
+
+test("arama komutu ikinci pencere açmak yerine mevcut aramayı kapatır", async (t) => {
+  const { araAc, araAcik, araKapandi } = await import("../paket/mods/kokpit/ortak/git.js");
+  const olusan = [];
+  const kapanan = [];
+  const oturum = new Map();
+  globalThis.sessionStorage = {
+    getItem: (k) => oturum.get(k) ?? null,
+    setItem: (k, v) => oturum.set(k, v),
+    removeItem: (k) => oturum.delete(k),
+  };
+  h.openOverlay = (spec) => { olusan.push(spec); return `arama-${olusan.length}`; };
+  h.closeOverlay = (id) => kapanan.push(id);
+  t.after(() => { delete globalThis.sessionStorage; delete h.openOverlay; delete h.closeOverlay; });
+
+  araAc();
+  assert.equal(araAcik(), "arama-1");
+  assert.equal(olusan[0].props.parca, "ara");
+  araAc();
+  assert.deepEqual(kapanan, ["arama-1"]);
+  assert.equal(olusan.length, 1);
+  assert.equal(araAcik(), null);
+  araAc();
+  araKapandi("arama-1");
+  assert.equal(araAcik(), "arama-2");
+  araKapandi("arama-2");
+  assert.equal(araAcik(), null);
+});
+
+test("arama yeni bildirimleri bekletir ve kart ölçüden sonra köşeye yerleşir", async (t) => {
+  const { Bildirimler } = await import("../paket/mods/kokpit/ortak/bildirimler.js");
+  const eski = { ...h };
+  const acilan = [];
+  const kapanan = [];
+  const oturum = new Map([["kokpit.araPenceresi", "arama"]]);
+  globalThis.sessionStorage = { getItem: (k) => oturum.get(k) ?? null };
+  globalThis.window = { viewport_size: () => ({ width: 1100, height: 700 }) };
+  Object.assign(h, {
+    window: () => ({ visible: true }),
+    settings: () => ({ zoom: 1 }),
+    etkinEkran: () => "kullanim",
+    seciliProje: () => null,
+    focused: () => null,
+    projeler: () => [{ yol: "/p", ad: "Proje", spaceler: ["s1"] }],
+    openOverlay: (spec) => { acilan.push(spec); return `bildirim-${acilan.length}`; },
+    closeOverlay: (id) => kapanan.push(id),
+  });
+  t.after(() => {
+    for (const k of Object.keys(h)) if (!Object.hasOwn(eski, k)) delete h[k];
+    Object.assign(h, eski);
+    delete globalThis.sessionStorage;
+    delete globalThis.window;
+    depo.clear();
+  });
+
+  const bildirimler = new Bildirimler();
+  bildirimler.erisim = { esitle() {}, oku: () => ({ durum: "dolu", gorevler: [{ yol: "/p", gorev }] }) };
+  bildirimler.tik(cx);
+  assert.equal(acilan.length, 0);
+  oturum.clear();
+  bildirimler.tik(cx);
+  assert.equal(acilan[0].props.icerikBoyu, null);
+  assert.equal(acilan[0].width, 360);
+  assert.equal(acilan[0].height, undefined);
+  depo.set("OLCU", { ornek: acilan[0].props.ornek, boy: 140, hata: null });
+  bildirimler.tik(cx);
+  assert.deepEqual(acilan[1].at, { x: 716, y: 536 });
+  assert.equal(acilan[1].kind, "window");
+  assert.deepEqual(kapanan, ["bildirim-1"]);
+  bildirimler.tik(cx);
+  assert.equal(acilan.length, 2);
 });

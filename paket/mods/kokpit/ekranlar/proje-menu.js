@@ -2,6 +2,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Button, ScrollHandle } from "gpui-base";
 import { exec, props, closeOverlay, checking } from "herdr";
+import { ayarAc } from "../ortak/ayarlar.js";
 import { renk, OLCU } from "../ortak/tema.js";
 import { ikon, mesaj, iskelet, dugme } from "../ortak/parcalar.js";
 import { projeler, projeAjanlari, projeSec, seciliProje, listeDurumu, yerelAjanlar, anahtarYol,
@@ -168,6 +169,10 @@ export default class ProjeMenu {
     const k = anahtarYol(proje.yol);
     return h_flex().flex_none().items_center().gap(4)
       .child(satir.flex_1().min_w_0())
+      .child(dugme(`proje-ayar-${k}`, "Ayarlar", () => {
+        closeOverlay(props().overlay);
+        ayarAc(proje.yol);
+      }))
       .child(Button.new(`proje-kapat-${k}`).accessibility_label(`${proje.ad} projesini kapat`)
         .flex().flex_none().items_center().justify_center().size(28).rounded(OLCU.kose).cursor_pointer()
         .border_1().border_color("#00000000").text_size(12).text_color(t.muted)

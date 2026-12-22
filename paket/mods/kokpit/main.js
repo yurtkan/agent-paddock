@@ -16,11 +16,14 @@ import Gorevler from "./ekranlar/gorevler.js";
 import Yan from "./ekranlar/yan.js";
 import Kullanim from "./ekranlar/kullanim.js";
 import Ofis from "./ekranlar/ofis.js";
+import Ara from "./ekranlar/ara.js";
+import Ayarlar from "./ekranlar/ayarlar.js";
+import Bildirim from "./ekranlar/bildirim.js";
 
 const PARCALAR = {
   menu: Menu, ust: Ust, sekmeler: Sekmeler, "proje-menu": ProjeMenu, "yeni-proje": YeniProje,
   "terminal-bos": TerminalBos, onay: Onay, bolme: Bolme, "baslat-menu": BaslatMenu,
-  genel: Genel, gorevler: Gorevler, yan: Yan, kullanim: Kullanim, ofis: Ofis,
+  genel: Genel, gorevler: Gorevler, yan: Yan, kullanim: Kullanim, ofis: Ofis, ara: Ara, ayarlar: Ayarlar, bildirim: Bildirim,
 };
 
 export default class Kokpit extends View {
@@ -29,10 +32,11 @@ export default class Kokpit extends View {
     const Parca = PARCALAR[p.parca ?? "genel"];
     this.parca = Parca ? new Parca(this, p) : null;
     this.parca?.init?.(cx);
-    if (this.parca?.odaklan && !checking()) cx.spawn(async (cx) => {
+    if ((this.parca?.odaklan || this.parca?.komut) && !checking()) cx.spawn(async (cx) => {
       for (;;) {
-        if ((await nextCommand()) !== "focus") continue;
-        this.parca.odaklan();
+        const komut = await nextCommand();
+        if (komut === "focus") this.parca.odaklan?.();
+        else this.parca.komut?.(komut);
         cx.notify();
       }
     });

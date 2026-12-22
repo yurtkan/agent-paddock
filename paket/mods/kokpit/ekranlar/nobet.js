@@ -3,8 +3,10 @@
 // Kendiliğinden terminal açmaz.
 import { exec, spaces, run, shared, setShared, notify, window } from "herdr";
 import {
-  projeAc, projeBul, projeKaydet, seciliProje, listeDurumu, anahtarYol, duzendekiEkran, yeniKimlik, govdeSec, spaceSec, kapatildiMi,
+  EKRANLAR, ekranaGit, projeSec, projeAc, projeBul, projeKaydet, seciliProje, listeDurumu, anahtarYol, duzendekiEkran, yeniKimlik, govdeSec, spaceSec, kapatildiMi,
 } from "../ortak/proje.js";
+
+import { sonSecim } from "../cekirdek/hiz.js";
 
 export const surenler = ["istek", "suruyor", "aciliyor"];
 
@@ -14,12 +16,28 @@ export default class Nobet {
     const is = shared("kokpit.indirme");
     if (surenler.includes(is?.durum)) this.yaz({ durum: "hata", hata: "İşlem yarıda kaldı. Klasörü denetleyip yeniden dene." });
     setShared("kokpit.pencere", null);
+    this.geriYuklenecek = { ekran: shared("kokpit.ekran"), yol: shared("kokpit.proje"),
+      kimlik: shared("kokpit.kimlik"), ekranYuklendi: false };
+    cx.timer.after(0, (cx) => this.tik(cx));
     cx.timer.every(1000, (cx) => this.tik(cx));
   }
 
   yaz(alanlar) { setShared("kokpit.indirme", { ...shared("kokpit.indirme"), ...alanlar }); }
 
   tik(cx) {
+    if (this.geriYuklenecek && duzendekiEkran()) {
+      const kayit = this.geriYuklenecek;
+      const durum = listeDurumu();
+      const son = sonSecim(kayit.ekran, kayit.yol, EKRANLAR.map(([id]) => id), kayit.yol && projeBul(kayit.yol));
+      if (!kayit.ekranYuklendi) {
+        kayit.ekranYuklendi = true;
+        if (shared("kokpit.ekran") === kayit.ekran && duzendekiEkran() !== son.ekran) ekranaGit(son.ekran);
+      }
+      if (durum === "loading" && shared("kokpit.kimlik") === kayit.kimlik) return;
+      this.geriYuklenecek = null;
+      if (shared("kokpit.kimlik") === kayit.kimlik && (durum === "ready" || son.yol)) projeSec(son.yol);
+      return;
+    }
     // Pencere görünmezken ekran eşitlemesi yok, yalnızca bekleyen işler yürür.
     if (window()?.visible !== false) {
       const ekran = duzendekiEkran();
@@ -33,6 +51,7 @@ export default class Nobet {
 
   // "ust" render'ı: terminal gövdesi hemen eşleşir, paylaşılan değer yazan işler sonraya kalır.
   ciz(cx) {
+    if (this.geriYuklenecek) return;
     const degisti = this.karsilastir();
     const is = this.gereken();
     if (is?.govde) govdeSec(is.govde);

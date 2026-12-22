@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { ayarlariCoz, ayarlariDogrula } from "../cekirdek/ayarlar.js";
+import { oturumGecerli } from "../cekirdek/devam.js";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as bekle } from "node:timers/promises";
@@ -20,6 +22,8 @@ const yardim = `Kullanım: node pano.mjs [--proje klasör] <komut>
   ekle "ad" [--yazan claude:sonnet] [--denetleyen codex:gpt-6.2-sol] [--bagimli 1,2] [--json]
   tasi 3 denetim
   bagla 3 yazan [adres]
+  oturum 3 yazan <oturum-kimliği>
+  ayar-yaz '{"ayarlar":{},"onceki":null}'
   sor 3 "soru" [--secenek "Evet"] [--secenek "Hayır"]
   yanitla 3
   sil 3
@@ -148,7 +152,11 @@ async function kilitle(klasor, ad, gecici, islem) {
 }
 
 // sonra(sonuc): pano yazıldıktan sonra, aynı kilit altında çalışır; hata vermemelidir.
-async function panoyuDegistir(klasor, yol, islem, sonra) {
+function panoyuDegistir(klasor, yol, islem, sonra) {
+  return atomikDegistir(klasor, yol, panoMetni, yaz, (metin) => metin === null ? bosPano() : coz(metin), islem, sonra);
+}
+
+async function atomikDegistir(klasor, yol, metniOku, kodla, kodCoz, islem, sonra) {
   mkdirSync(klasor, { recursive: true });
   for (;;) {
     const kimlik = randomUUID();
@@ -158,18 +166,18 @@ async function panoyuDegistir(klasor, yol, islem, sonra) {
       let yazildi = false;
       try {
         while (kilitGecerli()) {
-          const metin = panoMetni(yol);
-          const pano = metin === null ? bosPano() : coz(metin);
+          const metin = metniOku(yol);
+          const pano = kodCoz(metin);
           let sonuc;
           try {
             sonuc = islem(pano, Date.now(), metin);
           } catch (hata) {
-            if (panoMetni(yol) !== metin) continue;
+            if (metniOku(yol) !== metin) continue;
             throw hata;
           }
-          writeFileSync(geciciPano, yaz(sonuc));
+          writeFileSync(geciciPano, kodla(sonuc));
           yazildi = dosyaIslemi(() => {
-            if (!kilitGecerli() || panoMetni(yol) !== metin) return false;
+            if (!kilitGecerli() || metniOku(yol) !== metin) return false;
             renameSync(geciciPano, yol);
             return true;
           });
@@ -360,12 +368,44 @@ function projeKoku(proje) {
   return git.status === 0 && git.stdout.trim() ? git.stdout.trim() : process.cwd();
 }
 
+async function ayarYaz(klasor, istekMetni) {
+  const { ayarlar, onceki } = JSON.parse(istekMetni);
+  const temiz = ayarlariDogrula(ayarlar);
+  if (onceki !== null && typeof onceki !== "string") throw new Error("Önceki ayar metni gerekli");
+  const yol = join(klasor, "ayarlar.json");
+  const bagDenetle = (hedef) => {
+    if (varsa(() => lstatSync(hedef))?.isSymbolicLink()) throw new Error("Proje ayarlarında sembolik bağ kullanılamaz");
+  };
+  bagDenetle(klasor);
+  const metniOku = (hedef) => {
+    bagDenetle(klasor);
+    bagDenetle(hedef);
+    const veri = oku(hedef);
+    return veri === null ? null : kodCozucu.decode(veri);
+  };
+  await atomikDegistir(klasor, yol, metniOku, yaz, ayarlariCoz, (_ayarlar, _simdi, metin) => {
+    if (metin !== onceki) throw new Error("Ayarlar değişti. Pencereyi yeniden aç.");
+    return temiz;
+  });
+}
+
+function oturumKaydet(pano, no, rol, kimlik, simdi) {
+  if (!["yazan", "denetleyen"].includes(rol) || !oturumGecerli(kimlik)) throw new Error("Ajan rolü veya oturum kimliği geçersiz");
+  const gorev = pano.gorevler.find((g) => g.no === no);
+  const adres = process.env.HC_TERMINAL_ID;
+  if (!adres || gorev?.[`${rol}Ajan`] !== adres || !gorev[rol]) throw new Error("Oturumu yalnızca göreve bağlı ajan kaydedebilir");
+  return { ...pano, gorevler: pano.gorevler.map((g) => g === gorev
+    ? { ...g, degisme: simdi, [`${rol}Oturum`]: { adres, arac: g[rol].arac, kimlik } } : g) };
+}
+
 async function calistir(argumanlar) {
   const { konumlar: [komut = "yardim", ...degerler], secimler } = ayristir(argumanlar);
   const bicimler = new Map([
     ["yardim", [0, 0]],
     ["islem", [1, 1]],
     ["geri-al", [1, 1]],
+    ["ayar-yaz", [1, 1]],
+    ["oturum", [3, 3]],
     ["liste", [0, 0, "--json"]],
     ["ekle", [1, 1, "--yazan", "--denetleyen", "--bagimli", "--json"]],
     ["tasi", [2, 2]],
@@ -389,10 +429,11 @@ async function calistir(argumanlar) {
 
   const klasor = join(projeKoku(secimler.get("--proje")), klasorAdi);
   const yol = join(klasor, dosyaAdi);
-  if (komut === "islem" || komut === "geri-al") {
+  if (["islem", "geri-al", "ayar-yaz"].includes(komut)) {
     const proje = projeKoku(secimler.get("--proje"));
     // Silinmiş proje klasörü yeniden oluşturulmaz.
     if (!statSync(proje, { throwIfNoEntry: false })?.isDirectory()) throw new Error("Proje klasörü bulunamadı");
+    if (komut === "ayar-yaz") return ayarYaz(klasor, degerler[0]);
     const sonuc = komut === "islem"
       ? await islemUygula(klasor, yol, degerler[0])
       : await geriAl(klasor, yol, degerler[0]);
@@ -435,6 +476,7 @@ async function calistir(argumanlar) {
   const islemler = {
     tasi: (pano, simdi) => tasi(pano, no, ikinci, simdi),
     bagla: (pano, simdi) => bagla(pano, no, ikinci, ucuncu ?? process.env.HC_TERMINAL_ID, simdi),
+    oturum: (pano, simdi) => oturumKaydet(pano, no, ikinci, ucuncu, simdi),
     sor: (pano, simdi) => sor(pano, no, ikinci, secimler.get("--secenek") ?? [], simdi, process.env.HC_TERMINAL_ID || null),
     yanitla: (pano, simdi) => yanitla(pano, no, simdi),
     sil: (pano) => sil(pano, no),

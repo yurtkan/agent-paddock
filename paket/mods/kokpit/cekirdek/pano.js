@@ -179,7 +179,10 @@ export function sil(pano, no) {
 export function bagla(pano, no, rol, adres, simdi) {
   dogrula(rol === "yazan" || rol === "denetleyen", "Ajan rolü geçersiz");
   dogrula(doluMetin(adres), "Ajan adresi geçersiz");
-  return guncelle(pano, { ...bul(pano, no), [`${rol}Ajan`]: adres }, simdi);
+  const gorev = { ...bul(pano, no) };
+  if (gorev[`${rol}Ajan`] !== adres) delete gorev[`${rol}Oturum`];
+  gorev[`${rol}Ajan`] = adres;
+  return guncelle(pano, gorev, simdi);
 }
 
 export function olcutIsaretle(pano, no, sira, ad, tamam, simdi) {
@@ -202,7 +205,9 @@ export function yanitlaSoru(pano, no, zaman, metin, simdi) {
 
 export function ayir(pano, no, rol, simdi) {
   dogrula(rol === "yazan" || rol === "denetleyen", "Ajan rolü geçersiz");
-  return guncelle(pano, { ...bul(pano, no), [`${rol}Ajan`]: null }, simdi);
+  const gorev = { ...bul(pano, no), [`${rol}Ajan`]: null };
+  delete gorev[`${rol}Oturum`];
+  return guncelle(pano, gorev, simdi);
 }
 
 export function sor(pano, no, metin, secenekler, simdi, ajan) {
