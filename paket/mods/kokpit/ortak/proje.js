@@ -1,6 +1,8 @@
 // Proje = klasör. Liste: açık space klasörleri ile elle eklenenlerin birleşimi.
-import { spaces, agents, machines, layout, run, shared, setShared, window } from "herdr";
+import { spaces, panes, agents, machines, layout, run, shared, setShared, window, openOverlay, terminals } from "herdr";
 import { yolAnahtari } from "../cekirdek/yol.js";
+import { altTerminaller } from "../cekirdek/alt.js";
+import { OLCU } from "./tema.js";
 
 export const EKRANLAR = [
   ["genel", "Genel bakış", "home"],
@@ -57,13 +59,73 @@ export function yeniKimlik() {
 }
 const guncel = (kimlik) => shared("kokpit.kimlik") === kimlik;
 
-/** Seçimi "ust" yürütür: space açık ve etkin olunca yazılır. */
-export function projeSec(yol) {
-  const kimlik = yeniKimlik();
-  if (yol) return setShared("kokpit.acilacak", { yol, kimlik });
-  setShared("kokpit.acilacak", null);
-  setShared("kokpit.proje", null);
+const kayitli = () => shared("kokpit.projeler") ?? [];
+export function projeKaydet(yol) {
+  const k = anahtarYol(yol);
+  if (!kayitli().some((y) => anahtarYol(y) === k)) setShared("kokpit.projeler", [...kayitli(), yol]);
 }
+
+/** Terminal gövdesi: "main" (etkin sekme) | "terminal-bos". */
+export function govdeSec(govde) {
+  if (yiginda("terminal-govde") !== govde) run("layout.select", { stack: "terminal-govde", child: govde });
+}
+
+/** Yanlış terminal bir an bile görünmesin: önce boş hal, sonra space; "main"i "ust" açar. */
+export function spaceSec(id) {
+  govdeSec("terminal-bos");
+  run("space.select", { id });
+}
+
+/** Yalnızca seçimi yazar, terminal açmaz. Projenin space'i varsa etkinleştirir. */
+export function projeSec(yol) {
+  yeniKimlik();
+  const etkin = spaces().find((s) => s.active);
+  const proje = yol ? projeBul(yol) : null;
+  const uyuyor = yol ? Boolean(proje?.spaceler.includes(etkin?.id)) : Boolean(etkin && !etkin.machine);
+  if (!uyuyor) govdeSec("terminal-bos");
+  setShared("kokpit.proje", yol);
+  if (!uyuyor && proje?.spaceler.length) run("space.select", { id: proje.spaceler[0] });
+}
+
+/** Bu terminallerle birlikte kapanacak, bölmesi olmayan alt ajanlar. */
+export const yardimcilar = (kapananlar) => altTerminaller(terminals(), kapananlar, panes().map((p) => p.terminal).filter(Boolean));
+
+/** Kapatılacakların tek listesi: space kimlikleri, terminal ve yardımcı sayısı, değişim imzası. */
+export function kapatmaHedefi(yol) {
+  const k = anahtarYol(yol);
+  const uyan = yerelSpaceler().filter((s) => s.folder && anahtarYol(s.folder) === k);
+  const sekmeler = new Set(uyan.flatMap((s) => s.tabs.map((t) => t.id)));
+  const terminaller = panes().filter((p) => p.terminal && sekmeler.has(p.tab)).map((p) => p.terminal);
+  const spaceler = uyan.map((s) => s.id);
+  const alt = yardimcilar(terminaller).map((t) => t.address);
+  return { yol, spaceler, terminal: terminaller.length, yardimci: alt.length, imza: [...spaceler, ...terminaller, ...alt].sort().join() };
+}
+
+/** Bu klasör, istek (kimlik) verildikten sonra kapatıldı mı? */
+export const kapatildiMi = (yol, kimlik) => (shared("kokpit.kapanan")?.[anahtarYol(yol)] ?? 0) > kimlik;
+
+/** Projenin bütün yerel terminallerini kapatır, listeden çıkarır, bekleyen açmayı iptal eder. */
+export function projeKapat({ yol, spaceler }) {
+  const k = anahtarYol(yol);
+  setShared("kokpit.kapanan", { ...shared("kokpit.kapanan"), [k]: yeniKimlik() });
+  const secili = shared("kokpit.proje");
+  if (secili && anahtarYol(secili) === k) setShared("kokpit.proje", null);
+  setShared("kokpit.projeler", kayitli().filter((y) => anahtarYol(y) !== k));
+  if (spaces().some((s) => s.active && spaceler.includes(s.id))) govdeSec("terminal-bos");
+  for (const id of spaceler) run("space.close", { id, confirmed: true });
+}
+
+export const yeniProjeAc = () =>
+  openOverlay({ mod: "kokpit", kind: "dialog", modal: true, width: 520, height: 520, props: { parca: "yeni-proje" } });
+
+export function projeMenuAc() {
+  // Satır 48 px; "Tüm projeler", ayraç, "Yeni proje ekle" ve iç boşluklar.
+  const yukseklik = Math.min(480, Math.max(1, projeler().length) * 48 + 48 + 9 + 40 + 18);
+  openOverlay({ mod: "kokpit", kind: "popup", at: { x: OLCU.menu + 8, y: OLCU.ust - 4 }, width: 360, height: yukseklik, props: { parca: "proje-menu" } });
+}
+
+export const ajanMenusuAc = () =>
+  openOverlay({ mod: "kokpit", kind: "popup", width: 260, height: 320, props: { parca: "baslat-menu" } });
 
 export function yerelAjanlar() {
   const yerel = new Set(yerelSpaceler().map((s) => s.id));
@@ -77,7 +139,8 @@ export function bekleyenler() {
 }
 
 const dugum = (n, id) => (n?.id === id ? n : (n?.children ?? []).map((c) => dugum(c, id)).find(Boolean));
-export const duzendekiEkran = () => dugum(layout(), "ekranlar")?.active ?? null;
+export const yiginda = (id) => dugum(layout(), id)?.active ?? null;
+export const duzendekiEkran = () => yiginda("ekranlar");
 // Düzen esas alınır: ekran menü dışından (layout.select) da değişebilir.
 export const etkinEkran = () => duzendekiEkran() ?? shared("kokpit.ekran") ?? "genel";
 export function ekranaGit(ekran) {
@@ -85,10 +148,9 @@ export function ekranaGit(ekran) {
   setShared("kokpit.ekran", ekran);
 }
 
-/** Gerekirse space açar (odağı almadan) ve projeyi listeye ekler. İstek hâlâ güncelse
- *  space'i seçer ve seçimi yazar. "nobet": açılmakta olan klasörler ve etkin space takibi. */
-export async function projeAc(cx, yol, kimlik, nobet) {
-  const { acilan } = nobet;
+/** Kullanıcı istediğinde: gerekirse space açar, projeyi listeye ekler ve seçer.
+ *  İstek geride kaldıysa seçime dokunmaz ve false döner. */
+export async function projeAc(cx, yol, kimlik) {
   const k = anahtarYol(yol);
   // Aynı klasörde birden çok space varsa etkin olan korunur.
   const bul = () => {
@@ -99,28 +161,21 @@ export async function projeAc(cx, yol, kimlik, nobet) {
     for (let i = 0; i < 50 && !kosul(); i++) await cx.sleep(200);
     return kosul();
   };
-  // Space yoksa açarız; Herdr başka space göstermiyorsa onu kendisi etkinleştirir.
+  if (kapatildiMi(yol, kimlik)) return false;
   if (!bul()) {
-    const ilk = !acilan.has(k);
-    if (ilk) {
-      acilan.add(k);
-      run("space.new", { folder: yol, machine: "", focus: false });
-    }
-    const oldu = await bekle(() => Boolean(bul()));
-    if (bul()?.active) nobet.sectim(bul().id);
-    if (ilk) acilan.delete(k);
-    if (!oldu) throw new Error("Klasör hazır ama space açılamadı. Yeniden dene; yalnızca açma adımı çalışır.");
+    run("space.new", { folder: yol, machine: "", focus: false });
+    const geldi = await bekle(() => kapatildiMi(yol, kimlik) || Boolean(bul()));
+    if (!geldi) throw new Error("Klasör hazır ama space açılamadı. Yeniden dene; yalnızca açma adımı çalışır.");
   }
-  const elle = shared("kokpit.projeler") ?? [];
-  if (!elle.some((y) => anahtarYol(y) === k)) setShared("kokpit.projeler", [...elle, yol]);
-  nobet.izle();
-  if (!guncel(kimlik)) return;
-  if (!bul().active) {
-    nobet.sectim(bul().id);
-    run("space.select", { id: bul().id });
-  }
-  const etkin = await bekle(() => !guncel(kimlik) || Boolean(bul()?.active));
-  if (!guncel(kimlik)) return;
-  if (!etkin) throw new Error("Space açıldı ama etkinleştirilemedi. Projeyi yeniden seç.");
+  // Beklerken proje kapatıldıysa kayıt ve seçim yapılmaz; açılan space'e dokunulmaz.
+  if (kapatildiMi(yol, kimlik)) return false;
+  projeKaydet(yol);
+  if (!guncel(kimlik)) return false;
+  if (!bul().active) govdeSec("terminal-bos");
   setShared("kokpit.proje", yol);
+  if (!bul().active) run("space.select", { id: bul().id });
+  const etkin = await bekle(() => !guncel(kimlik) || Boolean(bul()?.active));
+  if (!guncel(kimlik)) return false;
+  if (!etkin) throw new Error("Space açıldı ama etkinleştirilemedi. Projeyi yeniden seç.");
+  return true;
 }

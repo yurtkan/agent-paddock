@@ -1,9 +1,9 @@
 import { div } from "gpui-kit";
 import { h_flex, Button } from "gpui-base";
-import { openOverlay, run, window, checking } from "herdr";
+import { run, window, checking } from "herdr";
 import { renk, OLCU } from "../ortak/tema.js";
 import { ikon, suruklemesiz } from "../ortak/parcalar.js";
-import { EKRANLAR, etkinEkran, seciliProje, projeler, yerelAjanlar } from "../ortak/proje.js";
+import { EKRANLAR, etkinEkran, seciliProje, yerelAjanlar, projeMenuAc } from "../ortak/proje.js";
 import Nobet from "./nobet.js";
 
 export default class Ust {
@@ -12,12 +12,6 @@ export default class Ust {
     if (checking()) return;
     this.nobet = new Nobet();
     this.nobet.basla(cx);
-  }
-
-  menuAc() {
-    // Satır 48 px; "Tüm projeler", ayraç, "Yeni proje ekle" ve iç boşluklar.
-    const yukseklik = Math.min(480, Math.max(1, projeler().length) * 48 + 48 + 9 + 40 + 18);
-    openOverlay({ mod: "kokpit", kind: "popup", at: { x: OLCU.menu + 8, y: OLCU.ust - 4 }, width: 360, height: yukseklik, props: { parca: "proje-menu" } });
   }
 
   pencereDugmesi(id, ad, komut, simge) {
@@ -43,7 +37,7 @@ export default class Ust {
         .flex().items_center().gap(8).h(OLCU.dugme).px(12).rounded(OLCU.kose).flex_none().cursor_pointer()
         .bg(t.camDugme).border_1().border_color(t.border).font_medium().text_color(t.foreground)
         .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.accent))
-        .on_click(() => this.menuAc())
+        .on_click(() => projeMenuAc())
         .child(div().max_w(240).truncate().child(secili?.ad ?? "Tüm projeler"))
         .when(baskaBekleyen > 0, (el) => el.child(div().text_size(13).text_color(t.blocked).child(`${baskaBekleyen} başka projede`)))
         .child(ikon("down").text_color(t.muted)))

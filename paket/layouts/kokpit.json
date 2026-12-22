@@ -8,7 +8,7 @@
   "theme": "graphite",
   "ui_font": "Geist",
   "colors": {
-    "background": "#091214",
+    "background": "#09121400",
     "surface": "#142123",
     "canvas": "#00000000",
     "chrome": "#0d1a1cb3",
@@ -50,12 +50,16 @@
                     { "id": "term-sol", "type": "column",
                       "children": [
                         { "id": "sekmeler", "type": "block", "size": { "px": 36 }, "content": { "mod": "kokpit", "props": { "parca": "sekmeler" } } },
-                        { "id": "main", "type": "block",
-                          "content": { "tab": "active",
-                            "pane": { "gap": 8, "lone": true,
-                              "border": { "width": 1, "color": "border" },
-                              "focus": { "width": 1, "color": "accent" },
-                              "header": { "content": { "mod": "pane" }, "height": 32 } } } }
+                        { "id": "terminal-govde", "type": "stack", "active": "main",
+                          "children": [
+                            { "id": "main", "type": "block", "background": "#091214",
+                              "content": { "tab": "active",
+                                "pane": { "gap": 8, "lone": true, "background": "#091214",
+                                  "border": { "width": 1, "color": "border" },
+                                  "focus": { "width": 1, "color": "accent" },
+                                  "header": { "content": { "mod": "kokpit", "props": { "parca": "bolme" } }, "height": 32 } } } },
+                            { "id": "terminal-bos", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "terminal-bos" } } }
+                          ] }
                       ] },
                     { "id": "yan", "type": "block", "size": { "px": 280 }, "content": { "mod": "kokpit", "props": { "parca": "yan" } } }
                   ] },

@@ -7,6 +7,10 @@ import Ust from "./ekranlar/ust.js";
 import Sekmeler from "./ekranlar/sekmeler.js";
 import ProjeMenu from "./ekranlar/proje-menu.js";
 import YeniProje from "./ekranlar/yeni-proje.js";
+import TerminalBos from "./ekranlar/terminal-bos.js";
+import Onay from "./ekranlar/onay.js";
+import Bolme from "./ekranlar/bolme.js";
+import BaslatMenu from "./ekranlar/baslat-menu.js";
 import Genel from "./ekranlar/genel.js";
 import Gorevler from "./ekranlar/gorevler.js";
 import Yan from "./ekranlar/yan.js";
@@ -15,6 +19,7 @@ import Ofis from "./ekranlar/ofis.js";
 
 const PARCALAR = {
   menu: Menu, ust: Ust, sekmeler: Sekmeler, "proje-menu": ProjeMenu, "yeni-proje": YeniProje,
+  "terminal-bos": TerminalBos, onay: Onay, bolme: Bolme, "baslat-menu": BaslatMenu,
   genel: Genel, gorevler: Gorevler, yan: Yan, kullanim: Kullanim, ofis: Ofis,
 };
 

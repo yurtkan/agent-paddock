@@ -2,9 +2,11 @@
 // takım pencere düğmesi çizdiği ve bu kapatılamadığı için kullanılmıyor.
 import { div } from "gpui-kit";
 import { h_flex, Button, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay } from "herdr";
+import { panes, run } from "herdr";
 import { renk, OLCU } from "../ortak/tema.js";
 import { ikon, durumNoktasi } from "../ortak/parcalar.js";
+import { projeAdi, anahtarYol, seciliProje, yerelSpaceler, ajanMenusuAc } from "../ortak/proje.js";
+import { kapatIste } from "../ortak/kapat.js";
 
 export default class Sekmeler {
   init() { this.kaydir = ScrollHandle.new(); }
@@ -16,6 +18,20 @@ export default class Sekmeler {
       .border_1().border_color("#00000000").text_color(t.muted)
       .hover((s) => s.bg(t.hover).text_color(t.foreground)).focus((s) => s.border_color(t.accent))
       .on_click(tikla);
+  }
+
+  // Seçili projenin sekmeleri; "Tüm projeler"de bütün yerel space'ler proje adına göre gruplu.
+  gruplar() {
+    const secili = seciliProje();
+    const gruplar = new Map();
+    for (const space of yerelSpaceler()) {
+      if (secili && !secili.spaceler.includes(space.id)) continue;
+      const k = space.folder ? anahtarYol(space.folder) : space.id;
+      if (!gruplar.has(k)) gruplar.set(k, { ad: secili ? null : space.folder ? projeAdi(space.folder) : space.name, sekmeler: [] });
+      // Yalnızca gösterilen space'in etkin sekmesi seçili görünür.
+      gruplar.get(k).sekmeler.push(...space.tabs.map((s) => ({ ...s, active: space.active && s.active })));
+    }
+    return [...gruplar.values()];
   }
 
   sekme(s) {
@@ -34,16 +50,24 @@ export default class Sekmeler {
         .on_click((e) => (e.click_count === 2 ? run("tab.rename", { id: s.id }) : run("tab.select", { id: s.id })))
         .when(Boolean(s.status), (el) => el.child(durumNoktasi(s.status)))
         .child(div().max_w(176).truncate().child(ad)))
-      .child(this.dugme(`sekme-kapat-${s.id}`, `${ad} sekmesini kapat`, () => run("tab.close", { id: s.id }))
+      .child(this.dugme(`sekme-kapat-${s.id}`, `${ad} sekmesini kapat`, () => kapatIste({ sekme: s.id }))
         .size(24).text_size(12).child("✕"));
   }
 
   render() {
     const t = renk();
-    const liste = spaces().find((s) => s.active)?.tabs ?? [];
-    const etkin = liste.findIndex((s) => s.active);
+    const ogeler = [];
+    let etkin = -1;
+    const gruplar = this.gruplar();
+    for (const g of gruplar) {
+      if (g.ad) ogeler.push(div().flex_none().max_w(128).truncate().pl(8).pr(4).text_size(12).text_color(t.muted).child(g.ad));
+      for (const s of g.sekmeler) {
+        if (s.active) etkin = ogeler.length;
+        ogeler.push(this.sekme(s));
+      }
+    }
     // Başka sekmeye geçilince ya da etkin sekmenin sırası değişince kaydır.
-    const yer = `${liste[etkin]?.id}:${etkin}`;
+    const yer = `${gruplar.flatMap((g) => g.sekmeler).find((s) => s.active)?.id}:${etkin}`;
     if (etkin >= 0 && yer !== this.yer) {
       this.yer = yer;
       this.kaydir.scroll_to_item(etkin);
@@ -51,8 +75,8 @@ export default class Sekmeler {
     return h_flex().size_full().min_w_0().items_center().gap(4)
       .child(h_flex().id("sekme-serit").flex_1().min_w_0().h_full().items_center().gap(4)
         .overflow_x_scrollbar().track_scroll(this.kaydir)
-        .children(liste.map((s) => this.sekme(s))))
-      .child(this.dugme("sekme-yeni", "Yeni sekme", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))
+        .children(ogeler))
+      .child(this.dugme("sekme-yeni", "Yeni sekme", () => ajanMenusuAc())
         .child(ikon("plus").text_color(t.muted)));
   }
 }

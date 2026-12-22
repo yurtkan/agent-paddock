@@ -1,99 +1,111 @@
-// "ust" parçasının arka plan işleri: seçimi ve ekranı dışarıdan gelen değişikliklerle
-// eşitler, yeni proje isteğini
-// (kokpit.indirme) ve space'i olmayan projeyi açmayı (kokpit.acilacak) yürütür.
-import { exec, spaces, shared, setShared, notify, window } from "herdr";
-import { projeAc, projeBul, anahtarYol, duzendekiEkran, yeniKimlik } from "../ortak/proje.js";
+// "ust" parçasının arka plan işleri: seçimi, ekranı ve terminal gövdesini dışarıdan
+// gelen değişikliklerle eşitler, yeni proje isteğini (kokpit.indirme) yürütür.
+// Kendiliğinden terminal açmaz.
+import { exec, spaces, run, shared, setShared, notify, window } from "herdr";
+import {
+  projeAc, projeBul, projeKaydet, seciliProje, listeDurumu, anahtarYol, duzendekiEkran, yeniKimlik, govdeSec, spaceSec, kapatildiMi,
+} from "../ortak/proje.js";
 
 export const surenler = ["istek", "suruyor", "aciliyor"];
 
 export default class Nobet {
   basla(cx) {
-    this.acilan = new Set();
     // Önceki çalışmadan "sürüyor" kalan iş bir daha ilerlemez.
     const is = shared("kokpit.indirme");
     if (surenler.includes(is?.durum)) this.yaz({ durum: "hata", hata: "İşlem yarıda kaldı. Klasörü denetleyip yeniden dene." });
     setShared("kokpit.pencere", null);
-    setShared("kokpit.acilacak", null);
     cx.timer.every(1000, (cx) => this.tik(cx));
   }
 
   yaz(alanlar) { setShared("kokpit.indirme", { ...shared("kokpit.indirme"), ...alanlar }); }
 
   tik(cx) {
-    // Pencere görünmezken eşitleme yok, yalnızca bekleyen işler yürür.
+    // Pencere görünmezken ekran eşitlemesi yok, yalnızca bekleyen işler yürür.
     if (window()?.visible !== false) {
       const ekran = duzendekiEkran();
       if (ekran && ekran !== shared("kokpit.ekran")) setShared("kokpit.ekran", ekran);
     }
+    this.karsilastir();
+    this.uygula();
+    this.esitle();
     this.baslat(cx);
   }
 
-  // "ust" render'ı: etkin space değişimi anında yakalanır, yazma işi sonraya bırakılır.
+  // "ust" render'ı: terminal gövdesi hemen eşleşir, paylaşılan değer yazan işler sonraya kalır.
   ciz(cx) {
-    if (this.karsilastir()) cx.spawn(async (cx) => { await cx.sleep(0); this.uygula(); });
+    const degisti = this.karsilastir();
+    const is = this.gereken();
+    if (is?.govde) govdeSec(is.govde);
+    if (degisti || is?.space) cx.spawn(async (cx) => {
+      await cx.sleep(0);
+      this.uygula();
+      this.esitle();
+    });
     this.baslat(cx);
   }
 
   // "ust" render'ından da çağrılır: burada paylaşılan değer yazılmaz, işler cx.spawn ile başlar.
   baslat(cx) {
     if (!this.calisiyor && shared("kokpit.indirme")?.durum === "istek") this.yurut(cx);
-    const istek = shared("kokpit.acilacak");
-    if (istek && istek.kimlik !== this.islenen) this.ac(cx, istek);
   }
 
-  ac(cx, { yol, kimlik }) {
-    this.islenen = kimlik;
-    cx.spawn(async (cx) => {
-      await cx.sleep(0);
-      try {
-        await projeAc(cx, yol, kimlik, this);
-      } catch (e) {
-        notify({ title: "Proje açılamadı", body: `${yol}: ${e?.message ?? e} Klasörün durduğunu denetle.`, level: "error" });
-      }
-      if (shared("kokpit.acilacak")?.kimlik === kimlik) setShared("kokpit.acilacak", null);
-    });
-  }
-
-  // Yalnızca karşılaştırır. Bizim açma işimizin yol açmadığı bir değişim varsa not eder.
+  // Yalnızca karşılaştırır: etkin space değiştiyse not eder.
+  // sonSpace: undefined = henüz bakılmadı, null = hiç space yok.
   karsilastir() {
-    const etkin = spaces().find((s) => s.active);
+    const liste = spaces();
+    if (!liste.length) {
+      if (listeDurumu() === "ready") this.sonSpace = null;
+      return false;
+    }
+    const etkin = liste.find((s) => s.active);
     if (!etkin) return false;
     const onceki = this.sonSpace;
     if (onceki === etkin.id) return false;
     this.sonSpace = etkin.id;
-    const bizim = this.beklenen === etkin.id || Boolean(etkin.folder && !etkin.machine && this.acilan.has(anahtarYol(etkin.folder)));
-    this.beklenen = null;
-    if (onceki === undefined || bizim) return false;
-    this.degisim = { onceki, etkin };
+    if (onceki === undefined) return false;
+    this.degisim = { onceki, etkin, kimlik: shared("kokpit.kimlik") };
     return true;
   }
 
-  // Dışarıdan değişim: geride kalan işler seçimi geri alamaz. Seçili proje varsa yeni
-  // space'in projesine geçer; "Tüm projeler" olduğu gibi kalır.
+  // Dışarıdan değişim: seçili proje varsa yeni space'in projesine geçer;
+  // "Tüm projeler" olduğu gibi kalır.
   uygula() {
     const degisim = this.degisim;
     if (!degisim) return;
     this.degisim = null;
-    const { onceki, etkin } = degisim;
-    yeniKimlik();
-    if (etkin.machine || !etkin.folder) return;
+    const { onceki, etkin, kimlik } = degisim;
+    // Ertelenirken yeni bir seçim yapıldıysa ya da etkin space yine değiştiyse geçersiz.
+    if (shared("kokpit.kimlik") !== kimlik || spaces().find((s) => s.active)?.id !== etkin.id) return;
     // Önceki space kapandıysa seçim korunur.
-    if (!spaces().some((s) => s.id === onceki)) return;
+    if (onceki !== null && !spaces().some((s) => s.id === onceki)) return;
     const secili = shared("kokpit.proje");
-    if (!secili || anahtarYol(secili) === anahtarYol(etkin.folder)) return;
+    if (etkin.folder && !etkin.machine && secili && anahtarYol(secili) === anahtarYol(etkin.folder)) return;
+    // Geride kalan işler seçimi geri alamaz. Hiç space yokken açılan, kendi açma işimiz olabilir.
+    if (onceki !== null) yeniKimlik();
+    if (etkin.machine || !etkin.folder || !secili) return;
     const proje = projeBul(etkin.folder);
     if (proje) setShared("kokpit.proje", proje.yol);
   }
 
-  // Açma işi space'i etkinleştirmeden hemen önce çağırır.
-  sectim(id) {
-    if (id !== this.sonSpace) this.beklenen = id;
+  // Terminal ekranında başka projenin ya da uzak makinenin terminali görünmesin.
+  // Seçim değişmek üzereyken "main" açılmaz.
+  gereken() {
+    const etkin = spaces().find((s) => s.active);
+    // Uzak terminal, yerel liste henüz hazır değilken de gösterilmez.
+    if (listeDurumu() !== "ready") return etkin?.machine ? { govde: "terminal-bos" } : null;
+    const secili = seciliProje();
+    const uyuyor = secili ? secili.spaceler.includes(etkin?.id) : Boolean(etkin && !etkin.machine);
+    if (uyuyor) return this.degisim ? null : { govde: "main" };
+    return { govde: "terminal-bos", space: this.degisim ? undefined : secili?.spaceler[0] };
   }
 
-  // Açma işi seçimi yazmadan önce: pencere çizilmiyorsa da dış değişim kaçmasın.
-  izle() {
-    this.karsilastir();
-    this.uygula();
+  esitle() {
+    const secili = seciliProje();
+    // Açık terminali olan seçili proje, terminalleri kapanınca da listede kalsın.
+    if (secili?.spaceler.length) projeKaydet(secili.yol);
+    const is = this.gereken();
+    if (is?.space) spaceSec(is.space);
+    else if (is) govdeSec(is.govde);
   }
 
   async git(args) {
@@ -124,9 +136,13 @@ export default class Nobet {
           await this.git(tur === "github" ? ["clone", "--", adres, hedef] : ["init", "--", hedef]);
         }
         this.yaz({ durum: "aciliyor", hazir: true });
-        await projeAc(cx, hedef, kimlik, this);
-        this.yaz({ durum: "bitti" });
-        if (!shared("kokpit.pencere")) notify({ title: "Proje hazır", body: hedef, level: "success" });
+        await projeAc(cx, hedef, kimlik);
+        // Proje bu sırada kapatıldıysa istek sessizce düşer.
+        if (kapatildiMi(hedef, kimlik)) setShared("kokpit.indirme", null);
+        else {
+          this.yaz({ durum: "bitti" });
+          if (!shared("kokpit.pencere")) notify({ title: "Proje hazır", body: hedef, level: "success" });
+        }
       } catch (e) {
         const hata = String(e?.message ?? e);
         this.yaz({ durum: "hata", hata });

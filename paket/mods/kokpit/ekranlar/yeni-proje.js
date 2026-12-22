@@ -117,7 +117,7 @@ export default class YeniProje {
     const t = renk();
     return v_flex().gap(4)
       .child(div().text_size(13).text_color(t.muted).child(etiket))
-      .child(h_flex().h(40).px(12).items_center().rounded(OLCU.kose).border_1().border_color(t.border).bg(t.background)
+      .child(h_flex().h(40).px(12).items_center().rounded(OLCU.kose).border_1().border_color(t.border).bg(t.zemin)
         .child(Input.new(durum).flex_1().text_color(t.foreground)));
   }
 
