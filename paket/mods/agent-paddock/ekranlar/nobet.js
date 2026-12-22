@@ -2,11 +2,14 @@
 // gelen değişikliklerle eşitler, yeni proje isteğini (agent-paddock.indirme) yürütür.
 // Kendiliğinden terminal açmaz.
 import { m } from "../cekirdek/dil.js";
-import { exec, machines, spaces, run, shared, setShared, notify, window } from "herdr";
+import { checking, exec, home, machines, panes, readTextFile, spaces, run, shared, setShared, notify, window } from "herdr";
 import {
-  EKRANLAR, ekranaGit, projeSec, projeAc, projeBul, projeKaydet, seciliProje, listeDurumu, anahtarYol, duzendekiEkran, yeniKimlik, govdeSec, spaceSec, kapatildiMi,
+  ALAN_KLASORLERI, EKRANLAR, guncelSpaceler, platform, ekranaGit, projeSec, projeAc, projeBul, projeKaydet, seciliProje, listeDurumu, anahtarYol, duzendekiEkran, yeniKimlik, govdeSec, spaceSec, kapatildiMi,
 } from "../ortak/proje.js";
 
+import { alanGozle, alanIzle, ilkTerminaller } from "../cekirdek/alan-klasoru.js";
+import { gitKoku } from "../ortak/git.js";
+import { dosyaYolu } from "../ortak/pano.js";
 import { sonSecim } from "../cekirdek/hiz.js";
 
 export const surenler = ["istek", "suruyor", "aciliyor"];
@@ -53,7 +56,12 @@ function uzakMakineyiHatirla(etkin) {
 }
 
 export default class Nobet {
+  alanIzlem = new Map();
+  kokler = new Map();
+  panoYoklamalari = new Map();
+
   basla(cx) {
+    if (checking()) return;
     // Önceki çalışmadan "sürüyor" kalan iş bir daha ilerlemez.
     const is = shared("agent-paddock.indirme");
     if (surenler.includes(is?.durum)) this.yaz({ durum: "hata", hata: m("İşlem yarıda kaldı. Klasörü denetleyip yeniden dene.") });
@@ -67,6 +75,8 @@ export default class Nobet {
   yaz(alanlar) { setShared("agent-paddock.indirme", { ...shared("agent-paddock.indirme"), ...alanlar }); }
 
   tik(cx) {
+    if (checking()) return;
+    this.klasorleriIzle();
     if (this.geriYuklenecek && duzendekiEkran()) {
       uzakMakineyiHatirla(spaces().find((s) => s.active));
       const kayit = this.geriYuklenecek;
@@ -76,8 +86,11 @@ export default class Nobet {
         kayit.ekranYuklendi = true;
         if (shared("agent-paddock.ekran") === kayit.ekran && duzendekiEkran() !== son.ekran) ekranaGit(son.ekran);
       }
-      if (durum === "loading" && shared("agent-paddock.kimlik") === kayit.kimlik) return;
+      const etkin = spaces().find((s) => s.active && !s.machine);
+      const ilkKokBekleniyor = kayit.yol && !son.yol && etkin && this.kokler.get(this.alanIzlem.get(etkin.id)?.anahtar)?.bekliyor;
+      if ((durum === "loading" || ilkKokBekleniyor) && shared("agent-paddock.kimlik") === kayit.kimlik) return;
       this.geriYuklenecek = null;
+      this.karsilastir();
       if (shared("agent-paddock.kimlik") === kayit.kimlik && (durum === "ready" || son.yol)) projeSec(son.yol);
       return;
     }
@@ -90,6 +103,66 @@ export default class Nobet {
     this.uygula();
     this.esitle();
     this.baslat(cx);
+  }
+
+  klasorleriIzle() {
+    const simdi = Date.now();
+    const kayitli = shared("agent-paddock.projeler") ?? [];
+    const ev = home();
+    const sistem = platform();
+    const is = shared("agent-paddock.indirme");
+    // Kullanıcının açmakta olduğu proje, bir deponun alt klasörü olabilir.
+    const adaylar = is?.durum === "aciliyor" ? [...kayitli, is.hedef] : kayitli;
+    const ilk = ilkTerminaller(panes());
+    const izlem = new Map();
+    const kullanilan = new Set();
+    for (const s of spaces()) {
+      if (s.machine) continue;
+      const gozlem = alanGozle(s, ilk.get(s.tabs[0]?.id));
+      const k = gozlem.cwd && anahtarYol(gozlem.cwd);
+      if (k) {
+        kullanilan.add(k);
+        this.kokYokla(k, gozlem.cwd, sistem, simdi);
+      }
+      const durum = alanIzle(this.alanIzlem.get(s.id), gozlem, simdi, {
+        kok: this.kokler.get(k)?.kok, kayitli: adaylar, ev, platform: sistem,
+      });
+      izlem.set(s.id, durum);
+      if (durum.folder) this.panoYokla(durum.folder, kayitli, ev, simdi);
+    }
+    this.alanIzlem = izlem;
+    const sonuc = Object.fromEntries([...izlem].map(([id, { folder, branch }]) => [id, { folder, branch }]));
+    const onceki = shared(ALAN_KLASORLERI) ?? {};
+    const degisti = Object.keys(onceki).length !== izlem.size || Object.entries(sonuc).some(([id, alan]) =>
+      onceki[id]?.folder !== alan.folder || onceki[id]?.branch !== alan.branch);
+    if (degisti) setShared(ALAN_KLASORLERI, sonuc);
+    for (const [k, kayit] of this.kokler) {
+      if (!kullanilan.has(k) && !kayit.bekliyor && simdi >= kayit.sonraki) this.kokler.delete(k);
+    }
+    for (const [k, sonraki] of this.panoYoklamalari) {
+      if (simdi >= sonraki) this.panoYoklamalari.delete(k);
+    }
+  }
+
+  kokYokla(k, cwd, sistem, simdi) {
+    const kayit = this.kokler.get(k) ?? {};
+    if (kayit.bekliyor || simdi < kayit.sonraki) return;
+    kayit.bekliyor = true;
+    this.kokler.set(k, kayit);
+    gitKoku(cwd, sistem).then((kok) => {
+      Object.assign(kayit, { kok, bekliyor: false, sonraki: Date.now() + (kok ? 60000 : 5000) });
+    });
+  }
+
+  panoYokla(yol, kayitli, ev, simdi) {
+    const k = anahtarYol(yol);
+    if (k === anahtarYol(ev) || kayitli.some((y) => anahtarYol(y) === k)) return;
+    if (simdi < this.panoYoklamalari.get(k)) return;
+    this.panoYoklamalari.set(k, simdi + 5000);
+    const kimlik = shared("agent-paddock.kimlik") ?? 0;
+    readTextFile(dosyaYolu(yol)).then((metin) => {
+      if (metin !== null && !kapatildiMi(yol, kimlik)) projeKaydet(yol);
+    }, () => {});
   }
 
   // "ust" render'ı: terminal gövdesi hemen eşleşir, paylaşılan değer yazan işler sonraya kalır.
@@ -111,10 +184,10 @@ export default class Nobet {
     if (!this.calisiyor && shared("agent-paddock.indirme")?.durum === "istek") this.yurut(cx);
   }
 
-  // Yalnızca karşılaştırır: etkin space değiştiyse not eder.
+  // Yalnızca karşılaştırır: etkin alan veya projesi değiştiyse not eder.
   // sonSpace: undefined = henüz bakılmadı, null = hiç space yok.
   karsilastir() {
-    const liste = spaces();
+    const liste = guncelSpaceler();
     if (!liste.length) {
       if (listeDurumu() === "ready") this.sonSpace = null;
       return false;
@@ -122,8 +195,10 @@ export default class Nobet {
     const etkin = liste.find((s) => s.active);
     if (!etkin) return false;
     const onceki = this.sonSpace;
-    if (onceki === etkin.id) return false;
+    const klasor = !etkin.machine && etkin.folder ? anahtarYol(etkin.folder) : null;
+    if (onceki === etkin.id && this.sonKlasor === klasor) return false;
     this.sonSpace = etkin.id;
+    this.sonKlasor = klasor;
     if (onceki === undefined) return false;
     this.degisim = { onceki, etkin, kimlik: shared("agent-paddock.kimlik") };
     return true;
@@ -132,14 +207,14 @@ export default class Nobet {
   // Dışarıdan değişim: seçili proje varsa yeni space'in projesine geçer;
   // "Tüm projeler" olduğu gibi kalır.
   uygula() {
-    const etkinAlan = spaces().find((s) => s.active);
+    const etkinAlan = guncelSpaceler().find((s) => s.active);
     uzakMakineyiHatirla(etkinAlan);
     const degisim = this.degisim;
     if (!degisim) return;
     this.degisim = null;
     const { onceki, etkin, kimlik } = degisim;
     // Ertelenirken yeni bir seçim yapıldıysa ya da etkin space yine değiştiyse geçersiz.
-    if (shared("agent-paddock.kimlik") !== kimlik || etkinAlan?.id !== etkin.id) return;
+    if (shared("agent-paddock.kimlik") !== kimlik || etkinAlan?.id !== etkin.id || etkinAlan.folder !== etkin.folder) return;
     // Önceki space kapandıysa seçim korunur.
     if (onceki !== null && !spaces().some((s) => s.id === onceki)) return;
     const secili = shared("agent-paddock.proje");
@@ -161,9 +236,6 @@ export default class Nobet {
   }
 
   esitle() {
-    const secili = seciliProje();
-    // Açık terminali olan seçili proje, terminalleri kapanınca da listede kalsın.
-    if (secili?.spaceler.length) projeKaydet(secili.yol);
     const is = this.gereken();
     if (is?.space) spaceSec(is.space);
     else if (is) govdeSec(is.govde);

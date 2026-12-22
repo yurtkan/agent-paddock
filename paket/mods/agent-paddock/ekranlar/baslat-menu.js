@@ -3,17 +3,17 @@
 import { m } from "../cekirdek/dil.js";
 import { div, svg, image } from "gpui-kit";
 import { v_flex, Button } from "gpui-base";
-import { knownAgents, spaces, run, props, closeOverlay, checking } from "herdr";
+import { knownAgents, run, props, closeOverlay, checking } from "herdr";
 import { ajanArgv } from "../cekirdek/ayarlar.js";
 import { programAraci } from "../cekirdek/ozet.js";
 import { ayarDosyasi, ayarOku, onayGerekli, talimatOnayla } from "../ortak/ayarlar.js";
 import { renk } from "../ortak/tema.js";
 import { ikon, dugme, talimatKutusu, camSatir, camPencere, kose } from "../ortak/parcalar.js";
-import { seciliProje, projeAdi, projeMenuAc } from "../ortak/proje.js";
+import { seciliProje, projeAdi, projeMenuAc, yerelSpaceler } from "../ortak/proje.js";
 
 // Seçili proje; "Tüm projeler"de etkin space. null: açılacak yer yok.
 function hedef() {
-  const yerel = spaces().filter((s) => !s.machine);
+  const yerel = yerelSpaceler();
   const secili = seciliProje();
   if (secili) {
     const uyan = yerel.filter((s) => secili.spaceler.includes(s.id));

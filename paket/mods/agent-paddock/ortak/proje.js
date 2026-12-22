@@ -1,6 +1,7 @@
 // Proje = klasör. Liste: açık space klasörleri ile elle eklenenlerin birleşimi.
 import { m } from "../cekirdek/dil.js";
-import { spaces, panes, agents, machines, layout, run, shared, setShared, window, openOverlay, terminals, settings, appHome, readTextFile, writeTextFile } from "herdr";
+import { spaces, panes, agents, machines, layout, run, shared, setShared, window, openOverlay, terminals, settings, home, appHome, readTextFile, writeTextFile } from "herdr";
+import { alanGozle, alanKlasoru, ilkTerminaller } from "../cekirdek/alan-klasoru.js";
 import { yolAnahtari } from "../cekirdek/yol.js";
 import { altTerminaller } from "../cekirdek/alt.js";
 import { OLCU, TEMA } from "./tema.js";
@@ -21,8 +22,23 @@ export const projeAdi = (yol) => shared("agent-paddock.adlar")?.[anahtarYol(yol)
 export const platform = () => window()?.platform ?? "macos";
 export const anahtarYol = (yol) => yolAnahtari(yol, platform());
 
-/** Bu bilgisayardaki space'ler (ilk sürümün kapsamı). */
-export const yerelSpaceler = () => spaces().filter((s) => !s.machine);
+export const ALAN_KLASORLERI = "agent-paddock.alanKlasorleri";
+
+/** Uzak alanları olduğu gibi, yerel alanları güncel proje klasörüyle döndürür. */
+export function guncelSpaceler(alanlar = spaces()) {
+  const kayit = shared(ALAN_KLASORLERI) ?? {};
+  const ilk = ilkTerminaller(panes());
+  const ortam = { kayitli: kayitli(), ev: home(), platform: platform() };
+  return alanlar.map((s) => {
+    if (s.machine) return s;
+    const bulunan = Object.hasOwn(kayit, s.id) ? kayit[s.id] : null;
+    if (bulunan) return { ...s, ...bulunan };
+    const gozlem = alanGozle(s, ilk.get(s.tabs[0]?.id));
+    return { ...s, folder: alanKlasoru({ ...gozlem, ...ortam }), branch: gozlem.branch };
+  });
+}
+
+export const yerelSpaceler = () => guncelSpaceler(spaces().filter((s) => !s.machine));
 
 export function projeler() {
   const liste = new Map();

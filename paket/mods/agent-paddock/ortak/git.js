@@ -1,7 +1,25 @@
 import { m } from "../cekirdek/dil.js";
-import { closeOverlay, openOverlay, panes, run, setShared } from "herdr";
+import { checking, closeOverlay, exec, openOverlay, panes, run, setShared } from "herdr";
 import { ekranaGit, projeBul, projeSec } from "./proje.js";
 import { yerelTumAjanlar } from "./yanit.js";
+
+import { gitKomutu } from "../cekirdek/ozet.js";
+import { mutlakMi } from "../cekirdek/yol.js";
+
+export async function gitKoku(cwd, platform) {
+  if (checking()) return null;
+  const args = ["-C", cwd, "rev-parse", "--show-toplevel"];
+  const secenek = { timeout: 3000 };
+  try {
+    let sonuc = await exec(...gitKomutu(platform, args), secenek);
+    // Finder'dan açıldığında PATH, sistem Git'ini içermeyebilir.
+    if (platform === "macos" && sonuc.code === 127) sonuc = await exec("/usr/bin/git", args, secenek);
+    const kok = sonuc.stdout.replace(/\r?\n$/, "");
+    return sonuc.code === 0 && mutlakMi(kok, platform) ? kok : null;
+  } catch {
+    return null;
+  }
+}
 
 const ARA_PENCERESI = "agent-paddock.araPenceresi";
 

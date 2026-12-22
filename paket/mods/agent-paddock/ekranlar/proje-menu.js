@@ -27,8 +27,8 @@ export default class ProjeMenu {
     cx.timer.every(500, (cx) => this.erisim.esitle(cx));
     const secili = seciliProje()?.yol;
     this.ilk = secili ? anahtarYol(secili) : "hepsi";
-    // Herdr'ın dalını bilmediği projelerde git'ten oku.
-    const eksik = projeler().filter((p) => !p.dal);
+    // Açık alanı olmayan projelerde dalı git'ten oku.
+    const eksik = projeler().filter((p) => !p.spaceler.length);
     cx.spawn(async (cx) => {
       await Promise.all(eksik.map(async (p) => {
         try {
@@ -254,7 +254,7 @@ export default class ProjeMenu {
       ...liste.map((p, i) => {
         if (this.onay?.k === anahtarYol(p.yol)) return this.onaySatiri(cx, p);
         const ajanSayisi = hepsi.filter((a) => p.spaceler.includes(a.space)).length;
-        const dal = p.dal || this.dallar[p.yol];
+        const dal = p.spaceler.length ? p.dal : this.dallar[p.yol];
         return this.projeSatiri(cx, p, this.satir(cx, anahtarYol(p.yol), anahtarYol(p.yol) === secili, p.ad,
           `${dal ? `${dal}, ` : ""}${m("{n} açık ajan", { n: ajanSayisi })}`, sayi(p), i + 2, () => this.sec(p.yol)));
       }),

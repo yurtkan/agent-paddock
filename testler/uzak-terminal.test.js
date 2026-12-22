@@ -7,10 +7,12 @@ const modul = (icerik) => "data:text/javascript," + encodeURIComponent(icerik);
 const yonlendir = (adlar, ek = "") => modul(adlar.map((ad) =>
   `export const ${ad} = (...a) => globalThis.uzakTerminalTaklit.${ad}(...a);`).join("\n") + ek);
 const proje = yonlendir(["ekranaGit", "projeSec", "projeAc", "projeBul", "projeKaydet", "seciliProje", "listeDurumu",
-  "anahtarYol", "duzendekiEkran", "yeniKimlik", "govdeSec", "spaceSec", "kapatildiMi", "yerelSpaceler", "ajanMenusuAc"], "\nexport const EKRANLAR = [];");
+  "anahtarYol", "platform", "duzendekiEkran", "yeniKimlik", "govdeSec", "spaceSec", "kapatildiMi", "yerelSpaceler", "guncelSpaceler", "ajanMenusuAc"], "\nexport const EKRANLAR = [], ALAN_KLASORLERI = 'alanlar';");
 const moduller = {
-  herdr: yonlendir(["exec", "machines", "spaces", "run", "shared", "setShared", "notify", "window", "panes"]),
+  herdr: yonlendir(["exec", "machines", "spaces", "run", "shared", "setShared", "notify", "window", "panes", "checking", "home", "readTextFile"]),
   "../ortak/proje.js": proje,
+  "../ortak/git.js": modul("export const gitKoku = null;"),
+  "../ortak/pano.js": modul("export const dosyaYolu = null;"),
   "gpui-kit": modul("export const div = null;"),
   "gpui-base": modul("export const Button = null, h_flex = null, ScrollHandle = null;"),
   "../ortak/tema.js": modul("export const renk = null, OLCU = {};"),
@@ -90,7 +92,7 @@ test("nöbet etkin uzak alanı kaybederse makineyi hatırlar, yerel seçime dön
   let durum = makineler;
   const govdeler = [];
   Object.assign(taklit, {
-    spaces: () => anlik, machines: () => durum, seciliProje: () => null, listeDurumu: () => "ready",
+    spaces: () => anlik, guncelSpaceler: () => anlik, machines: () => durum, seciliProje: () => null, listeDurumu: () => "ready",
     govdeSec: (govde) => govdeler.push(govde),
   });
   const nobet = new Nobet();

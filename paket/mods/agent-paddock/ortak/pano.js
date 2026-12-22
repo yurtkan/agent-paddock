@@ -7,7 +7,7 @@ import { nodeCalistir } from "./kota.js";
 
 const YOKLAMA = 3000;
 const klasorYolu = (yol) => `${yol.replace(/[\\/]+$/, "")}/.herdr`;
-const dosyaYolu = (yol) => `${klasorYolu(yol)}/pano.json`;
+export const dosyaYolu = (yol) => `${klasorYolu(yol)}/pano.json`;
 
 /** Dosyanın şu anki hali; yoksa null. İzlenmeyen ya da izlemesi geride kalabilecek okumalar için. */
 export async function panoOku(yol) {
