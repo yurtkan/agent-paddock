@@ -104,4 +104,4 @@ No dependencies. The app and installer need Node.js 20 or later; **the tests nee
 
 ## License
 
-No license has been chosen yet, so no permission to reuse the code is granted. Third-party material is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+[PolyForm Noncommercial 1.0.0](LICENSE). Third-party material keeps its own license and is listed in [THIRD_PARTY.md](THIRD_PARTY.md).

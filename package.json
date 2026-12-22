@@ -4,6 +4,11 @@
   "description": "Unofficial project board, agent flow, usage, terminal and office views for Herdr.",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test" }
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0"
 }

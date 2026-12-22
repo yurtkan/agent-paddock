@@ -18,3 +18,7 @@ Gerekenler: Herdr 0.1.21+, Node.js 20+, Git. macOS'ta geliştirildi; **Windows v
 Geliştirme: testler (`npm test`) Node.js 22.15+ ister; uygulama için 20+ yeterlidir.
 
 Arayüz varsayılan olarak İngilizcedir; Türkçe: Paddock settings → General → Language / Dil.
+
+## Lisans
+
+[PolyForm Noncommercial 1.0.0](LICENSE). Üçüncü taraf malzemeler [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında.
