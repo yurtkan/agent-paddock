@@ -48,6 +48,30 @@ test("JSON şeması doğrulanır ve tanınmayan alanlar korunur", () => {
   assert.throws(() => ekle(pano, { ad: "a".repeat(121) }, 2), /120 karakter/);
 });
 
+test("bitiş zamanı düzenleme ve geri alma boyunca korunur, yeniden bitince güncellenir", () => {
+  const plan = ekle(bosPano(), { ad: "Görev" }, 1);
+  const bitti = tasi(plan, 1, "bitti", 2);
+  const duzenlendi = duzenle(bitti, 1, { ad: "Yeni görev adı" }, 3);
+  assert.equal(coz(yaz(duzenlendi)).gorevler[0].bitis, 2);
+  assert.equal(duzenlendi.gorevler[0].degisme, 3);
+
+  const acildi = tasi(duzenlendi, 1, "plan", 4);
+  assert.equal(acildi.gorevler[0].bitis, undefined);
+  assert.equal(geriAl(it(gecmis(), duzenlendi)).pano.gorevler[0].bitis, 2);
+  const yenidenBitti = tasi(acildi, 1, "bitti", 5);
+  assert.equal(yenidenBitti.gorevler[0].bitis, 5);
+  assert.equal(tasi(yenidenBitti, 1, "bitti", 6).gorevler[0].bitis, 5);
+});
+
+test("eski tamamlanmış kayıt değişiklik zamanıyla okunur ve ilk düzenlemede bitiş zamanı korunur", () => {
+  const pano = tasi(ekle(bosPano(), { ad: "Eski kayıt" }, 1), 1, "bitti", 2);
+  delete pano.gorevler[0].bitis;
+  const eski = coz(yaz(pano));
+  assert.equal(eski.gorevler[0].bitis, undefined);
+  assert.equal(duzenle(eski, 1, { ad: "Düzenlendi" }, 3).gorevler[0].bitis, 2);
+  assert.throws(() => coz(yaz({ ...pano, gorevler: [{ ...pano.gorevler[0], bitis: -1 }] })), /Görev zamanı geçersiz/);
+});
+
 test("bağımlılıklar ilerlemeyi, düzenlemeyi ve silmeyi sınırlar", () => {
   let pano = ekle(bosPano(), { ad: "Önkoşul" }, 1);
   pano = ekle(pano, { ad: "Devam işi", bagimli: [1] }, 2);
@@ -320,4 +344,33 @@ test("komutlar görev ekler, aşama değiştirir, soru sorar, yanıtlar ve siler
   assert.match((await komut(proje, "liste")).stdout, /T-2 \[Denetim\] Devam/);
   await komut(proje, "sil", "2");
   assert.equal(coz((await komut(proje, "liste", "--json")).stdout).gorevler.length, 1);
+});
+
+test("devret, görülen kart değiştiyse kilit altında reddeder", async (t) => {
+  const { proje } = await projeHazirla(t);
+  await komut(proje, "ekle", "İş");
+  const devret = (gorulen) => komut(proje, "islem", JSON.stringify({ ad: "devret", args: [1, null, "t5"], gorulen }));
+  const gorulen = { yazanAjan: null, denetleyenAjan: null, asama: "plan" };
+  for (const degisen of [{ yazanAjan: "t1" }, { denetleyenAjan: "t2" }, { asama: "denetim" }]) {
+    await assert.rejects(devret({ ...gorulen, ...degisen }), { stderr: "Kart değişti, yeniden dene\n" });
+  }
+  await devret(gorulen);
+  assert.equal(coz((await komut(proje, "liste", "--json")).stdout).gorevler[0].yazanAjan, "t5");
+});
+
+test("bırakma ile yazım arasında kart değişirse eski görülen bağ reddedilir", async (t) => {
+  const { proje } = await projeHazirla(t);
+  await komut(proje, "ekle", "İş");
+  const gorulen = { yazanAjan: null, denetleyenAjan: null, asama: "plan" };
+  await komut(proje, "tasi", "1", "yapiliyor");
+  await assert.rejects(komut(proje, "islem", JSON.stringify({ ad: "devret", args: [1, null, "t5"], gorulen })),
+    { stderr: "Kart değişti, yeniden dene\n" });
+  assert.equal(coz((await komut(proje, "liste", "--json")).stdout).gorevler[0].yazanAjan, null);
+});
+
+test("sorunun açıklaması isteğe bağlıdır, boş olamaz, eski kayıt geçerlidir", () => {
+  const pano = ekle(bosPano(), { ad: "İş" }, 1);
+  assert.equal(coz(yaz(sor(pano, 1, "Devam mı?", [], 2, "t1", "Testler geçti."))).gorevler[0].soru.aciklama, "Testler geçti.");
+  assert.equal("aciklama" in coz(yaz(sor(pano, 1, "Devam mı?", [], 2))).gorevler[0].soru, false);
+  assert.throws(() => sor(pano, 1, "Devam mı?", [], 2, "t1", " "), { message: "Soru geçersiz" });
 });

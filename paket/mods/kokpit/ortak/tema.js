@@ -8,6 +8,12 @@ export function renk() {
     // theme().background alfa 0 (cam için); opak zemin gereken yerde bu kullanılır.
     zemin: "#091214",
     blockbg: "#3a2a24",
+    blockCizgi: "#ffb08a4d",
+    sutunSira: "#ffb08a59",
+    // Turuncu rozet ve etiketlerin üstündeki yazı.
+    rozet: "#2b1206",
+    accentUstu: "#a9e8da",
+    cipUstu: "#33494b",
     track: "#eaf3f124",
     camDugme: "#ffffff12",
     camSecili: "#ffffff24",

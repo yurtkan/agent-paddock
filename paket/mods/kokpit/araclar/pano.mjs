@@ -24,7 +24,7 @@ const yardim = `Kullanım: node pano.mjs [--proje klasör] <komut>
   bagla 3 yazan [adres]
   oturum 3 yazan <oturum-kimliği>
   ayar-yaz '{"ayarlar":{},"onceki":null}'
-  sor 3 "soru" [--secenek "Evet"] [--secenek "Hayır"]
+  sor 3 "soru" [--secenek "Evet"] [--secenek "Hayır"] [--aciklama "neden soruluyor"]
   yanitla 3
   sil 3
   islem '{"ad":"tasi","args":[3,"denetim"]}'
@@ -250,6 +250,13 @@ async function islemUygula(klasor, yol, json) {
   }
   if (!Object.hasOwn(ISLEMLER, istek?.ad) || !Array.isArray(istek.args)) throw new Error("Bu işleme izin yok");
   const uygula = (pano, simdi) => {
+    // Kullanıcının gördüğü kart (yazan, denetleyen, aşama) kilit altında doğrulanır.
+    if (istek.ad === "devret" && istek.gorulen) {
+      const gorev = pano.gorevler.find((g) => g.no === istek.args[0]);
+      if (["yazanAjan", "denetleyenAjan", "asama"].some((alan) => gorev?.[alan] !== istek.gorulen[alan])) {
+        throw new Error("Kart değişti, yeniden dene");
+      }
+    }
     // sil zaman almaz.
     return istek.ad === "sil" ? sil(pano, ...istek.args) : ISLEMLER[istek.ad](pano, ...istek.args, simdi);
   };
@@ -330,7 +337,7 @@ function ayristir(argumanlar) {
       secimler.set(arguman, true);
       continue;
     }
-    if (!["--proje", "--yazan", "--denetleyen", "--bagimli", "--secenek"].includes(arguman)) {
+    if (!["--proje", "--yazan", "--denetleyen", "--bagimli", "--secenek", "--aciklama"].includes(arguman)) {
       throw new Error(`Bilinmeyen seçenek: ${arguman}`);
     }
     const deger = argumanlar[++i];
@@ -410,7 +417,7 @@ async function calistir(argumanlar) {
     ["ekle", [1, 1, "--yazan", "--denetleyen", "--bagimli", "--json"]],
     ["tasi", [2, 2]],
     ["bagla", [2, 3]],
-    ["sor", [2, 2, "--secenek"]],
+    ["sor", [2, 2, "--secenek", "--aciklama"]],
     ["yanitla", [1, 1]],
     ["sil", [1, 1]],
   ]);
@@ -477,7 +484,8 @@ async function calistir(argumanlar) {
     tasi: (pano, simdi) => tasi(pano, no, ikinci, simdi),
     bagla: (pano, simdi) => bagla(pano, no, ikinci, ucuncu ?? process.env.HC_TERMINAL_ID, simdi),
     oturum: (pano, simdi) => oturumKaydet(pano, no, ikinci, ucuncu, simdi),
-    sor: (pano, simdi) => sor(pano, no, ikinci, secimler.get("--secenek") ?? [], simdi, process.env.HC_TERMINAL_ID || null),
+    sor: (pano, simdi) => sor(pano, no, ikinci, secimler.get("--secenek") ?? [], simdi, process.env.HC_TERMINAL_ID || null,
+      secimler.get("--aciklama")),
     yanitla: (pano, simdi) => yanitla(pano, no, simdi),
     sil: (pano) => sil(pano, no),
   };

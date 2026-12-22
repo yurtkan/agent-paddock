@@ -1,3 +1,5 @@
+import { tahmin } from "./kota.js";
+
 const DAKIKA = 60_000;
 
 export function sure(ms) {
@@ -44,6 +46,13 @@ export function tahminSozu(pencere, tahmin, simdi) {
   return "Bu hızla yetiyor.";
 }
 
-export function durumSuresi(ad, baslangic, simdi) {
-  return Number.isFinite(baslangic) ? `${ad} · ${sure(simdi - baslangic)}` : ad;
+/** Kota uyarısının tek kaynağı: hız, ölçüm anındaki geçen süreye göre hesaplanır. */
+export function kotaDurumu(pencere, olcum, simdi) {
+  const gecti = yenilenmeGecti(pencere.yenilenme, simdi);
+  const dolu = sinirDolu(pencere.yuzde);
+  const ongoru = gecti || dolu ? null : tahmin(pencere, olcum);
+  const haber = gecti ? yenilenmeSozu(pencere.yenilenme, simdi)
+    : dolu || ongoru?.asiyor ? tahminSozu(pencere, ongoru, simdi)
+    : pencere.yuzde > 80 ? "Kullanım %80’i geçti." : null;
+  return { gecti, dolu, haber, uyari: Boolean(haber) && !gecti };
 }

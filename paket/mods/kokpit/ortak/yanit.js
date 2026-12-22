@@ -10,6 +10,9 @@ import { projeBul, yerelSpaceler } from "./proje.js";
 // Gönderilmiş ama panoya işlenememiş yanıtlar. İki ekran ortak görür.
 const GONDERILEN = "kokpit.gonderilen";
 
+// "hc send" izin bekleyen ajana yazmayı reddeder; zorlanmaz.
+export const IZINDE = "Ajan izin penceresinde bekliyor. Terminalde yanıtla.";
+
 // Süren gönderimler: { anahtar: { sahip, zaman } }. Yalnızca sahibi bırakır. Kayıt kalıcı olduğundan,
 // uygulama gönderim sürerken kapanırsa kilit süresi dolunca geçersiz sayılır.
 const KILIT = "kokpit.yanitKilidi";
@@ -47,9 +50,9 @@ export function ajanBul(adres) {
 export const projeAjanTerminalleri = (yol) =>
   yerelTumAjanlar().filter((a) => projede(a, projeBul(yol)?.spaceler) && ajanBul(a.address));
 
-/** Bu adresteki canlı ajan, yalnızca bu projedeyse; yoksa null. */
+/** Bu adresteki canlı ajan, yalnızca bu projedeyse; yoksa null. Kayıtta açılacak terminal ("ac") vardır. */
 export const projeAjani = (yol, adres) =>
-  (adres && projeAjanTerminalleri(yol).some((a) => a.address === adres) ? ajanBul(adres) : null);
+  (adres && projeAjanTerminalleri(yol).find((a) => a.address === adres)) || null;
 
 export function bagliAjanDurumu(yol, adres) {
   if (!ajanBul(adres)) return null;
@@ -96,12 +99,15 @@ async function gonder(cx, erisim, yol, gorev, metin, anahtar, beklenen) {
       throw new Error("Yanıt gitmiş olabilir. Yine de göndermek için yeniden tıkla.");
     }
     if (!hedefUygun(adres, yol, guncel)) throw new Error("Ajan artık açık değil. Yanıt gönderilmedi.");
+    if (projeAjani(yol, adres).status === "blocked") throw new Error(IZINDE);
     // "--": "-" ile başlayan yanıt seçenek sanılmasın.
     const sonuc = await Promise.race([hc(["send", "--", adres, metin]), cx.sleep(GONDERIM_SINIRI).then(() => null)]);
     if (!sonuc) {
       belirsizYaz(anahtar, "uyar");
       throw new Error("Yanıt gitmiş olabilir, terminali kontrol et.");
     }
+    // 9: hc ajanı izin penceresinde buldu (durum gönderim sırasında değişmiş olabilir).
+    if (sonuc.code === 9) throw new Error(IZINDE);
     if (sonuc.code !== 0) {
       throw new Error(`Yanıt gönderilemedi (${sonuc.stderr.trim() || `hc ${sonuc.code}`}). Ajanı kontrol edip yeniden dene.`);
     }

@@ -10,6 +10,8 @@ export const KORIDOR_Y = 134;
 /** Çok az projede de ortak alanların sığacağı en az oda sayısı. */
 export const EN_AZ_ODA = 3;
 
+export const ORTAK_YER_ARALIGI = { denetim: 27, karsilama: 26, mola: 22 };
+
 export const odaBolgesi = (yol) => `oda:${yol}`;
 
 /** ajanlar: ortak listedeki ajanlar; kayitlar: [{ yol, gorev }]; projeler: [{ yol, spaceler }].
@@ -85,9 +87,9 @@ export const masaKonumu = (oda, yer, projeSayisi) => ({ x: odaX(oda, projeSayisi
 
 /** Karakterin ayak ortası. odalar: gösterilen proje yolları, sırayla. */
 export function konum({ bolge, yer }, odalar) {
-  if (bolge === "denetim") return { x: 24 + yer * 27, y: 184 };
-  if (bolge === "karsilama") return { x: ODA_EN + 26 + yer * 26, y: 210 };
-  if (bolge === "mola") return { x: 2 * ODA_EN + 32 + yer * 22, y: 192 };
+  if (bolge === "denetim") return { x: 24 + yer * ORTAK_YER_ARALIGI.denetim, y: 184 };
+  if (bolge === "karsilama") return { x: ODA_EN + 26 + yer * ORTAK_YER_ARALIGI.karsilama, y: 210 };
+  if (bolge === "mola") return { x: 2 * ODA_EN + 32 + yer * ORTAK_YER_ARALIGI.mola, y: 192 };
   const oda = Math.max(0, odalar.indexOf(bolge.slice("oda:".length)));
   return { x: odaX(oda, odalar.length) + (yer % 2 ? 92 : 36), y: yer < 2 ? 70 : 113 };
 }

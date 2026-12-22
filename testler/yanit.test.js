@@ -11,7 +11,7 @@ const taklitler = {
     "watchFolder", "window", "checking", "exec", "appHome", "openOverlay", "closeOverlay", "run", "focused", "settings"]),
   "./proje.js": modul(["projeBul", "yerelSpaceler", "ekranaGit", "projeSec", "etkinEkran", "listeDurumu", "projeler", "seciliProje"]),
   "../ekranlar/bildirim.js": "data:text/javascript," + encodeURIComponent(
-    ["GONDERIM", "KAPALI", "OLCU"].map((ad) => `export const BILDIRIM_${ad} = "${ad}";`).join("\n")),
+    ["GONDERIM", "KAPALI", "OLCU", "TASLAK"].map((ad) => `export const BILDIRIM_${ad} = "${ad}";`).join("\n")),
 };
 registerHooks({
   resolve: (ad, baglam, sonraki) => (Object.hasOwn(taklitler, ad)
@@ -112,6 +112,40 @@ test("zaman aşımından sonra ilk tıklama yalnızca uyarır, ikincisi gönderi
   await yanitla(cx);
   assert.equal(gonderim, 3);
   assert.deepEqual(depo.get("kokpit.yanitBelirsiz"), {});
+});
+
+test("izin penceresinde bekleyen ajana gönderilmez, soru açık kalır", async (t) => {
+  const { hc, panes, terminals } = h;
+  t.after(() => { Object.assign(h, { hc, panes, terminals }); depo.clear(); });
+  depo.clear();
+  h.panes = () => [{ terminal: "t1", tab: "a" }];
+  h.terminals = () => [{ ...ajan("t1"), status: "blocked" }];
+  let gonderim = 0;
+  let yazim = 0;
+  h.hc = async () => { gonderim++; return { code: 0, stderr: "" }; };
+  const erisim = { degistir: async () => { yazim++; return {}; } };
+  await assert.rejects(soruYanitla(cx, erisim, "/p", gorev, "Evet"), /izin penceresinde/);
+  assert.deepEqual([gonderim, yazim], [0, 0]);
+  assert.deepEqual(depo.get("kokpit.yanitKilidi"), {});
+});
+
+test("hc çıkış kodu 9 izin durumudur", async (t) => {
+  const { hc } = h;
+  t.after(() => { h.hc = hc; depo.clear(); });
+  depo.clear();
+  h.hc = async () => ({ code: 9, stderr: "blocked" });
+  let yazim = 0;
+  await assert.rejects(soruYanitla(cx, { degistir: async () => { yazim++; } }, "/p", gorev, "Evet"), /izin penceresinde/);
+  assert.equal(yazim, 0);
+});
+
+test("proje ajanının kaydında açılacak terminal vardır", async (t) => {
+  const { panes, terminals } = h;
+  t.after(() => { Object.assign(h, { panes, terminals }); });
+  const { projeAjani } = await import("../paket/mods/kokpit/ortak/yanit.js");
+  h.panes = () => [{ terminal: "t1", tab: "a" }];
+  h.terminals = () => [ajan("t1"), ajan("t3", "t1")];
+  assert.equal(projeAjani("/p", "t3").ac, "t1");
 });
 
 test("beklenen ajan verilmişse, güncel hedef farklıyken gönderilmez", async (t) => {
@@ -222,11 +256,11 @@ test("arama yeni bildirimleri bekletir ve kart ölçüden sonra köşeye yerleş
   oturum.clear();
   bildirimler.tik(cx);
   assert.equal(acilan[0].props.icerikBoyu, null);
-  assert.equal(acilan[0].width, 360);
+  assert.equal(acilan[0].width, 400);
   assert.equal(acilan[0].height, undefined);
   depo.set("OLCU", { ornek: acilan[0].props.ornek, boy: 140, hata: null });
   bildirimler.tik(cx);
-  assert.deepEqual(acilan[1].at, { x: 716, y: 536 });
+  assert.deepEqual(acilan[1].at, { x: 668, y: 528 });
   assert.equal(acilan[1].kind, "window");
   assert.deepEqual(kapanan, ["bildirim-1"]);
   bildirimler.tik(cx);

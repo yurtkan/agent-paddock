@@ -1,13 +1,25 @@
 import { div } from "gpui-kit";
 import { v_flex, Button } from "gpui-base";
-import { window } from "herdr";
+import { checking, window } from "herdr";
 import { renk, OLCU } from "../ortak/tema.js";
 import { ikon, suruklemesiz } from "../ortak/parcalar.js";
-import { EKRANLAR, etkinEkran, ekranaGit, bekleyenler } from "../ortak/proje.js";
+import { EKRANLAR, etkinEkran, ekranaGit, listeDurumu, projeler, seciliProje } from "../ortak/proje.js";
+import { PanoErisim } from "../ortak/pano.js";
+import { bekleyenler } from "../ortak/bildirimler.js";
 
 export default class Menu {
   constructor(view) { this.view = view; }
-  init(cx) { this.odak = EKRANLAR.map(() => cx.focus_handle()); }
+  init(cx) {
+    this.odak = EKRANLAR.map(() => cx.focus_handle());
+    // Rozet pano sorularını da sayar.
+    this.erisim = new PanoErisim(() => listeDurumu() === "loading" ? null : projeler().map((p) => p.yol),
+      () => window()?.visible !== false);
+    if (checking()) return;
+    cx.timer.after(0, (cx) => this.erisim.esitle(cx));
+    cx.timer.every(500, (cx) => this.erisim.esitle(cx));
+  }
+
+  close() { this.erisim.kapat(); }
 
   odaklan() { this.odak[Math.max(0, EKRANLAR.findIndex(([k]) => k === etkinEkran()))].focus(); }
 
@@ -29,10 +41,10 @@ export default class Menu {
   render() {
     const t = renk();
     const etkin = etkinEkran();
-    const bekleyen = bekleyenler().length;
+    const bekleyen = bekleyenler(this.erisim.oku().gorevler, projeler(), seciliProje()).length;
     // macOS pencere düğmeleri menünün üstüne biner.
-    const ust = window()?.platform === "macos" ? 56 : 16;
-    return v_flex().id("menu").size_full().pt(ust).px(12).pb(12).gap(4)
+    const ust = window()?.platform === "macos" ? 60 : 20;
+    return v_flex().id("menu").size_full().pt(ust).px(12).pb(12).gap(4).text_size(14).line_height("20px")
       .on_key_down((e, cx) => this.tus(e, cx))
       .children(EKRANLAR.map(([kimlik, ad, simge], i) =>
         suruklemesiz(Button.new(`menu-${kimlik}`))
@@ -50,6 +62,6 @@ export default class Menu {
           .child(div().flex_1().child(ad))
           .when(kimlik === "genel" && bekleyen > 0, (el) => el.child(
             div().min_w(20).h(20).px(4).flex().items_center().justify_center().rounded(8)
-              .bg(t.blocked).text_color(t.blockbg).text_size(12).font_semibold().child(String(bekleyen))))));
+              .bg(t.blocked).text_color(t.rozet).text_size(12).font_semibold().child(String(bekleyen))))));
   }
 }

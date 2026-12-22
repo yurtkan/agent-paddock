@@ -16,7 +16,8 @@ function dogrula(kosul, ileti) {
 function soruDogrula(soru) {
   dogrula(nesne(soru) && doluMetin(soru.metin) && Array.isArray(soru.secenekler) &&
     Array.from(soru.secenekler).every(doluMetin) && dogal(soru.zaman) &&
-    // Eski kayıtlarda "ajan" yoktur.
+    // Eski kayıtlarda "ajan" ve "aciklama" yoktur.
+    (soru.aciklama === undefined || doluMetin(soru.aciklama)) &&
     (soru.ajan === undefined || soru.ajan === null || doluMetin(soru.ajan)), "Soru geçersiz");
 }
 
@@ -78,7 +79,8 @@ export function coz(metin) {
     dogrula(asamalar.includes(gorev.asama), "Görev aşaması geçersiz");
     dogrula([gorev.yazanAjan, gorev.denetleyenAjan].every((adres) =>
       adres === null || doluMetin(adres)), "Ajan adresi geçersiz");
-    dogrula(dogal(gorev.olusma) && dogal(gorev.degisme), "Görev zamanı geçersiz");
+    dogrula(dogal(gorev.olusma) && dogal(gorev.degisme) &&
+      (gorev.bitis === undefined || dogal(gorev.bitis)), "Görev zamanı geçersiz");
     if (gorev.soru === null) {
       dogrula(gorev.oncekiAsama === null ||
         (gorev.asama === "bekliyor" && asamalar.includes(gorev.oncekiAsama)),
@@ -107,9 +109,16 @@ function guncelle(pano, gorev, simdi) {
   dogrula(dogal(simdi), "Görev zamanı geçersiz");
   return {
     ...pano,
-    gorevler: pano.gorevler.map((eski) => eski.no === gorev.no
-      ? { ...gorev, degisme: simdi }
-      : eski),
+    gorevler: pano.gorevler.map((eski) => {
+      if (eski.no !== gorev.no) return eski;
+      const yeni = { ...gorev, degisme: simdi };
+      if (yeni.asama === "bitti") {
+        yeni.bitis = eski.asama === "bitti" ? eski.bitis ?? eski.degisme : simdi;
+      } else {
+        delete yeni.bitis;
+      }
+      return yeni;
+    }),
   };
 }
 
@@ -210,9 +219,9 @@ export function ayir(pano, no, rol, simdi) {
   return guncelle(pano, gorev, simdi);
 }
 
-export function sor(pano, no, metin, secenekler, simdi, ajan) {
+export function sor(pano, no, metin, secenekler, simdi, ajan, aciklama) {
   const gorev = bul(pano, no);
-  const soru = { metin, secenekler, zaman: simdi, ...(ajan !== undefined && { ajan }) };
+  const soru = { metin, secenekler, zaman: simdi, ...(ajan !== undefined && { ajan }), ...(aciklama !== undefined && { aciklama }) };
   soruDogrula(soru);
   asamayaIzinVer(pano, gorev, "bekliyor");
   return guncelle(pano, {

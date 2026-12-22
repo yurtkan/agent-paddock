@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gecenKotaYuzdesi, tahmin } from "../paket/mods/kokpit/cekirdek/kota.js";
-import { durumSuresi, olcumYasi, olcumZamani, sinirDolu, sure, sureOnce, tahminSozu, yenilenmeSozu } from "../paket/mods/kokpit/cekirdek/sure.js";
+import { olcumYasi, olcumZamani, kotaDurumu, sinirDolu, sure, sureOnce, tahminSozu, yenilenmeSozu } from "../paket/mods/kokpit/cekirdek/sure.js";
 
 const dk = 60_000;
 const simdi = Date.UTC(2026, 11, 22);
@@ -16,14 +16,12 @@ test("süre dakika, saat ve gün sınırlarında yuvarlanır", () => {
   assert.equal(sure(null), null);
 });
 
-test("yenilenme, okuma ve ajan süresi bilinmeyen zamanları ayırır", () => {
+test("yenilenme ve okuma bilinmeyen zamanları ayırır", () => {
   assert.equal(yenilenmeSozu(simdi + 130 * dk, simdi), "2 sa 10 dk sonra yenilenir.");
   assert.equal(yenilenmeSozu(simdi, simdi), "Yenilenme zamanı geçti.");
   assert.equal(yenilenmeSozu(null, simdi), "Yenilenme zamanı bilinmiyor.");
   assert.equal(sureOnce(simdi - 3 * dk, simdi), "3 dk önce");
   assert.equal(sureOnce(null, simdi), null);
-  assert.equal(durumSuresi("Seni bekliyor", simdi - 3 * dk, simdi), "Seni bekliyor · 3 dk");
-  assert.equal(durumSuresi("Çalışıyor", null, simdi), "Çalışıyor");
 });
 
 test("kota tahmini aşımı, yeterli kotayı, dolu sınırı ve eksik veriyi söyler", () => {
@@ -68,4 +66,13 @@ test("ölçüm yaşı yalnızca veri zamanı beş dakikayı aşınca gösterilir
   assert.equal(olcumYasi(simdi - 12 * dk, simdi), "12 dk önce ölçüldü");
   assert.equal(olcumYasi(simdi - 5 * dk, simdi), null);
   assert.equal(olcumYasi(null, simdi), null);
+});
+
+test("kota uyarısı hızı ölçüm anına göre verir, ekrana bakılan ana göre değil", () => {
+  // 100 dakikalık pencerenin 40. dakikasında %50 ölçüldü; bakılırken 80. dakika.
+  const pencere = { yuzde: 50, pencereDk: 100, yenilenme: simdi + 20 * dk };
+  const durum = kotaDurumu(pencere, simdi - 40 * dk, simdi);
+  assert.equal(durum.uyari, true);
+  assert.match(durum.haber, /^Bu hızla .* biter\.$|dolmuş olabilir/);
+  assert.equal(kotaDurumu(pencere, simdi, simdi).uyari, false);
 });

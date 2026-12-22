@@ -1,14 +1,136 @@
-// Terminal ekranında gösterilecek terminal yokken: dört hal.
+// Terminalin boş görünümü ve etkin ajanın soru şeridi.
 import { div } from "gpui-kit";
-import { h_flex } from "gpui-base";
-import { notify } from "herdr";
-import { OLCU } from "../ortak/tema.js";
+import { h_flex, v_flex, Input, InputState } from "gpui-base";
+import { checking, focused, notify, panes, run, settings, window } from "herdr";
+import { terminalSorusu } from "../cekirdek/terminal-soru.js";
+import { renk } from "../ortak/tema.js";
 import { dugme, mesaj, iskelet } from "../ortak/parcalar.js";
 import {
-  projeler, seciliProje, yerelSpaceler, listeDurumu, projeAc, yeniKimlik, projeMenuAc, yeniProjeAc, ajanMenusuAc,
+  etkinEkran, yiginda, projeler, seciliProje, yerelSpaceler, listeDurumu, projeAc, yeniKimlik, projeMenuAc, yeniProjeAc, ajanMenusuAc,
 } from "../ortak/proje.js";
+import { PanoErisim } from "../ortak/pano.js";
+import { soruYanitla } from "../ortak/yanit.js";
+
+const SERIT = "terminal-soru";
+const gorunur = () => window()?.visible !== false && etkinEkran() === "terminal";
+
+class TerminalSoru {
+  init() {
+    this.erisim = new PanoErisim(() => {
+      const space = yerelSpaceler().find((s) => s.active);
+      const secili = seciliProje();
+      if (!space || (secili && !secili.spaceler.includes(space.id))) return [];
+      const proje = secili ?? projeler().find((p) => p.spaceler.includes(space.id));
+      return proje ? [proje.yol] : [];
+    }, gorunur);
+    this.yanit = InputState.new({ placeholder: "Başka bir yanıt yaz" });
+    this.yanit.on("submit", (_e, cx) => this.gonder(cx, this.kayit, this.yanit.value()));
+    this.mesgul = new Set();
+  }
+
+  close() { this.erisim.kapat(); }
+
+  soru() {
+    const tab = yerelSpaceler().find((s) => s.active)?.tabs.find((ta) => ta.active);
+    if (!tab || yiginda("terminal-govde") !== "main") return null;
+    const { bolme, kayit } = terminalSorusu({
+      bolmeler: panes(), sekme: tab.id, odak: focused(), sonBolme: this.sonBolme,
+      gorevler: this.erisim.oku().gorevler,
+    });
+    this.sonBolme = bolme;
+    return kayit;
+  }
+
+  kimlik(kayit) {
+    if (!kayit) return null;
+    const { yol, gorev } = kayit;
+    return JSON.stringify([yol, gorev.no, gorev.soru.zaman, gorev.soru.metin, gorev.soru.ajan ?? gorev.yazanAjan]);
+  }
+
+  yukseklik(boy) {
+    if (boy === this.boy || checking() || !gorunur()) return;
+    run("layout.resize", { id: SERIT, px: boy });
+    this.boy = boy;
+  }
+
+  gonder(cx, kayit, metin) {
+    metin = metin.trim();
+    const id = this.kimlik(kayit);
+    if (!metin || !id || this.taslak !== id || !gorunur() || id !== this.kimlik(this.soru()) || this.mesgul.has(id)) return;
+    const { yol, gorev } = kayit;
+    const beklenen = gorev.soru.ajan ?? gorev.yazanAjan;
+    this.mesgul.add(id);
+    this.hata = null;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        await soruYanitla(cx, this.erisim, yol, gorev, metin, beklenen);
+        if (this.kimlik(this.kayit) === id) this.yanit.set_value("");
+      } catch (e) {
+        this.hata = { id, metin: String(e?.message ?? e) };
+      } finally {
+        this.mesgul.delete(id);
+        cx.notify();
+      }
+    });
+  }
+
+  render(cx) {
+    this.erisim.esitle(cx);
+    const kayit = this.soru();
+    const id = this.kimlik(kayit);
+    const onceki = this.kimlik(this.kayit);
+    if (id !== onceki || this.taslak === undefined) {
+      this.kayit = kayit;
+      cx.spawn(async (cx) => {
+        await cx.sleep(0);
+        if (id !== this.kimlik(this.kayit)) return;
+        this.yanit.set_value("");
+        this.taslak = id;
+        cx.notify();
+      });
+    }
+    if (!kayit && this.boy !== 1 && !checking() && gorunur()) {
+      cx.spawn(async (cx) => {
+        await cx.sleep(0);
+        if (!this.kayit) this.yukseklik(1);
+      });
+    }
+    if (!kayit || this.taslak !== id) return div().size_full().bg("#0a1416");
+    const t = renk();
+    const { soru } = kayit.gorev;
+    const kapali = this.mesgul.has(id);
+    return v_flex().id(SERIT).size_full().min_h(0).bg(t.blockbg).overflow_y_scrollbar()
+      .child(v_flex().flex_none().gap(8).px(20).py(16).border_t_1().border_color("#ffb08a4d")
+        .on_size_change(({ height }, cx) => {
+          const boy = Math.min(200, Math.ceil(height / settings().zoom));
+          cx.spawn(async (cx) => {
+            await cx.sleep(0);
+            if (id === this.kimlik(this.kayit)) this.yukseklik(boy);
+          });
+        })
+        .child(div().text_size(14).font_semibold().text_color(t.foreground).child(soru.metin))
+        .child(h_flex().flex_wrap().gap(8)
+          .children(soru.secenekler.map((s, i) => dugme(`terminal-yanit-${i}`, div().min_w_0().child(s),
+            (cx) => this.gonder(cx, kayit, s), { birincil: i === 0, kapali })
+            .h_auto().min_h(36).max_w_full().py(8).accessibility_label(s)))
+          .child(h_flex().flex_1().min_w(216).items_center().gap(8)
+            .child(h_flex().flex_1().min_w_0().h(36).px(12).items_center().rounded(8)
+              .border_1().border_color(t.border).bg(t.raised)
+              .child(Input.new(this.yanit).flex_1().min_w_0().accessibility_label("Ajan için yanıt")))
+            .child(dugme("terminal-yanit-gonder", "Gönder", (cx) => this.gonder(cx, kayit, this.yanit.value()), { kapali }))))
+        .when(this.hata?.id === id, (el) => el.child(div().text_size(13).text_color(t.blocked).child(this.hata.metin))));
+  }
+}
 
 export default class TerminalBos {
+  constructor(_view, props) {
+    this.serit = props.soru ? new TerminalSoru() : null;
+  }
+
+  init() { this.serit?.init(); }
+  close() { this.serit?.close(); }
+
   terminalAc(cx, yol) {
     if (this.aciyor) return;
     this.aciyor = true;
@@ -44,7 +166,7 @@ export default class TerminalBos {
     });
   }
 
-  render() {
-    return div().size_full().p(OLCU.bosluk).child(this.icerik());
+  render(cx) {
+    return this.serit ? this.serit.render(cx) : div().size_full().p(20).bg("#0a1416").child(this.icerik());
   }
 }

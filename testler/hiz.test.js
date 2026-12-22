@@ -37,10 +37,10 @@ test("ilgili ekran bildirimi gizler, farklı proje ile terminaldeki başka ajan 
 
 test("bildirim genişliğini sınırlar ve içeriği sağ alt kenardan 24 px içeri alır", () => {
   assert.deepEqual(bildirimYerlesimi({ width: 1100, height: 700 }, 1, 140),
-    { width: 360, azamiBoy: 652, at: { x: 716, y: 536 } });
+    { width: 400, azamiBoy: 636, at: { x: 668, y: 528 } });
   assert.deepEqual(bildirimYerlesimi({ width: 360, height: 320 }, 1, 510),
-    { width: 312, azamiBoy: 272, at: { x: 24, y: 24 } });
-  assert.deepEqual(bildirimYerlesimi({ width: 1200, height: 900 }, 1.5, 200).at, { x: 624, y: 564 });
+    { width: 296, azamiBoy: 256, at: { x: 32, y: 32 } });
+  assert.deepEqual(bildirimYerlesimi({ width: 1200, height: 900 }, 1.5, 200).at, { x: 552, y: 552 });
   assert.equal(bildirimYerlesimi({ width: 40, height: 120 }, 1, 20), null);
 });
 

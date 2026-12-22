@@ -1,30 +1,29 @@
-// Genel bakış: seni bekleyenler, ajanlar, projeler ve kota özeti.
-import { div } from "gpui-kit";
-import { h_flex, v_flex, Button } from "gpui-base";
-import { agents, checking, exec, notify, panes, readTextFile, run, settings, spaces, terminals, window } from "herdr";
+// Genel bakış: seni bekleyenler, ajanlar, projeler; sağda kullanım ve yazan dağılımı.
+import { div, PathBuilder } from "gpui-kit";
+import { h_flex, v_flex, Button, InputState, Input } from "gpui-base";
+import { checking, exec, notify, panes, readTextFile, run, settings, window } from "herdr";
 import {
-  acikGorevler, ajanTablosu, baglisizAjanlar, bekleme, bekleyenListesi, commitYok, depoVar, DURUMLAR, GIT_DURUM, GIT_LOG,
-  gitCoz, gitHatasi, gitKomutu, gitTemizle, programAraci, semaSatirlari, yazanDagilimi,
+  ARACLAR, bekleme, commitYok, depoVar, DURUMLAR, GIT_DURUM, GIT_LOG,
+  gitCoz, gitHatasi, gitKomutu, gitTemizle, programAraci, semaSatirlari,
 } from "../cekirdek/ozet.js";
 import { sureOnce } from "../cekirdek/sure.js";
 import { PanoErisim } from "../ortak/pano.js";
-import { soruYanitla, yerelTumAjanlar } from "../ortak/yanit.js";
-import { kotaIzle, kotaVerisi } from "../ortak/kota-veri.js";
-import { kotaNotu } from "../ortak/kota-gorunum.js";
-import {
-  ekranaGit, etkinEkran, listeDurumu, platform, projeAdi, projeler, projeSec, seciliProje, yeniProjeAc,
-} from "../ortak/proje.js";
-import { anahtar, aracKaresi, baslik, dugme, durumNoktasi, iskelet, mesaj } from "../ortak/parcalar.js";
+import { soruYanitla, yerelTumAjanlar, projeAjani } from "../ortak/yanit.js";
+import { kotaIzle } from "../ortak/kota-veri.js";
+import { kotaBasligi, kotaIcerigi, kotaNotu } from "../ortak/kota-gorunum.js";
+import { ekranaGit, etkinEkran, listeDurumu, platform, projeAdi, projeler, projeSec, seciliProje, yeniProjeAc } from "../ortak/proje.js";
+import { bekleyenler } from "../ortak/bildirimler.js";
+import { bosaltilir, Taslaklar } from "../cekirdek/etkilesim.js";
+import { soruKimligi } from "../cekirdek/hiz.js";
+import { ajanAdi, ajanCipi, anahtar, aracAdi, aracKaresi, baglanti, baslik, dugme, durumNoktasi, iskelet, mesaj } from "../ortak/parcalar.js";
 import { ARAC_AD, DURUM_AD, OLCU, renk } from "../ortak/tema.js";
 
 const GORUNUM = "kokpit.genel.gorunum";
 const GIT_ARALIGI = 30_000;
-const GENIS = 880;
-const ASAMALAR = [["plan", "Plan"], ["yapiliyor", "Yapılıyor"], ["denetim", "Denetim"], ["bekliyor", "Seni bekliyor"], ["bitti", "Bitti"]];
-
-const aracAdi = (a) => (a ? `${ARAC_AD[a.arac]}${a.model === "varsayılan" ? "" : ` ${a.model}`}` : "Seçilmedi");
-const ajanAdi = (a) => a.pane_name || (a.tab_name ? `${a.space_name} / ${a.tab_name}` : a.address);
-const programAdi = (a) => ARAC_AD[programAraci(a.program)] ?? a.program?.name ?? "Ajan";
+const GENIS = 760;
+const SAG = 288;
+// Ajan şemasında satır yüksekliği; çizgiler düğümlerin ortasına bağlanır.
+const SATIR = 72;
 
 function terminaleGit(ajan) {
   try {
@@ -37,54 +36,30 @@ function terminaleGit(ajan) {
   }
 }
 
-// Tıklanabilir, odaklanabilir kutu.
-const kutu = (id, tikla) => {
-  const t = renk();
-  return Button.new(id).flex().cursor_pointer().border_1().border_color(t.border).rounded(OLCU.kose)
-    .text_color(t.foreground).line_height(1.5)
-    .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.accent))
-    .on_click((_e, cx) => tikla(cx));
-};
-
-const bolum = (id, ad, sag = null) => v_flex().id(id).flex_none().gap(12).min_w_0()
-  .child(h_flex().items_center().justify_between().gap(12).flex_wrap()
+const bolum = (id, ad, sag = null) => v_flex().id(id).flex_none().min_w_0()
+  .child(h_flex().items_center().justify_between().gap(12).pb(12)
     .child(baslik(ad))
     .when(Boolean(sag), (el) => el.child(sag)));
 
-function ajanEtiketi(id, ajan, etiket = ajanAdi(ajan)) {
-  const t = renk();
-  return kutu(id, () => terminaleGit(ajan)).w_full().min_w_0().items_center().gap(8).min_h(28).px(8).rounded(4)
-    .bg(t.selected).text_size(13)
-    .accessibility_label(`${programAdi(ajan)}, ${ajanAdi(ajan)}, ${DURUM_AD[ajan.status] ?? "Açık"}`)
-    .child(aracKaresi(programAraci(ajan.program)))
-    .child(div().flex_1().min_w_0().truncate().child(etiket))
-    .child(durumNoktasi(ajan.status));
-}
-
 const gorunur = () => window()?.visible === true && etkinEkran() === "genel";
 
-// Şemadaki düğüm: ajan açıksa terminaline gider, değilse kesik çizgili boş kutu.
-function dugum(id, ajan, ust, alt) {
+// Şema düğümü: ajan açıksa terminaline gider, değilse kesik çizgili boş kutu.
+function dugum(id, ajan, arac, ust, alt, bekliyor = false) {
   const t = renk();
-  const icerik = v_flex().w_full().min_w_0()
-    .child(h_flex().items_center().gap(8).min_w_0()
-      .when(Boolean(ajan), (el) => el.child(durumNoktasi(ajan.status)))
-      .child(div().min_w_0().truncate().font_medium().child(ust)))
-    .child(div().truncate().text_color(t.muted).child(alt));
-  if (!ajan) return v_flex().flex_1().min_w_0().px(12).py(8).rounded(OLCU.kose).border_1().border_dashed()
+  const satir = () => div().w_full().min_w_0().truncate();
+  const icerik = v_flex().w_full().min_w_0().items_start().line_height("20px")
+    .child(h_flex().w_full().items_center().gap(8).min_w_0()
+      .when(Boolean(ajan), (el) => el.child(aracKaresi(arac)))
+      .child(div().min_w_0().truncate().when(Boolean(ajan), (el) => el.font_medium()).child(ust)))
+    .child(satir().text_color(t.muted).child(alt));
+  if (!ajan) return v_flex().w_full().px(12).py(8).rounded(OLCU.kose).border_1().border_dashed()
     .border_color(t.border).text_size(13).text_color(t.muted).child(icerik);
-  return kutu(id, () => terminaleGit(ajan)).flex_1().min_w_0().px(12).py(8).bg(t.raised).text_size(13)
-    .when(ajan.status === "blocked", (el) => el.border_color(t.blocked))
-    .accessibility_label(`${ust}, ${alt}, ${DURUM_AD[ajan.status] ?? "Açık"}`)
+  return Button.new(id).flex().flex_col().w_full().px(12).py(8).rounded(OLCU.kose).cursor_pointer()
+    .bg(t.raised).border_1().border_color(bekliyor ? t.blocked : t.border).text_size(13).text_color(t.foreground)
+    .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.accent))
+    .accessibility_label(`${ust}, ${alt}, ${bekliyor ? DURUM_AD.blocked : DURUM_AD[ajan.status] ?? "Açık"}`)
+    .on_click(() => terminaleGit(ajan))
     .child(icerik);
-}
-
-// Bağlantı çizgisi, ucundaki ajanın durumunu gösterir; çalışırken yanıp söner.
-function cizgi(id, ajan) {
-  const t = renk();
-  const c = ajan?.status === "blocked" ? t.blocked : ajan?.status === "working" ? t.working : t.track;
-  const el = div().w(24).h(2).flex_none().bg(c);
-  return ajan?.status === "working" ? el.id(id).loop("opacity", { from: 0.2, to: 1, period: 1200 }) : el;
 }
 
 export default class Genel {
@@ -94,6 +69,9 @@ export default class Genel {
     this.git = new Map();
     this.mesgul = new Set();
     this.yanitHata = new Map();
+    // Soru kartlarının yanıt alanları ve çizildikleri andaki hedefleri.
+    this.taslaklar = new Taslaklar();
+    this.cizilen = new Map();
     this.erisim = new PanoErisim(() => {
       const secili = seciliProje();
       if (secili) return [secili.yol];
@@ -124,6 +102,21 @@ export default class Genel {
     }
     this.erisim.esitle(cx);
     this.gitYokla(cx);
+    this.girdiKur(cx);
+  }
+
+  // Taslaklar silinmez: proje süzgeci değişip dönülünce metin yerinde durur.
+  girdiKur(cx) {
+    let degisti = false;
+    for (const { yol, gorev } of this.erisim.oku().gorevler) {
+      degisti = this.taslaklar.kur(yol, gorev, (anahtar) => {
+        const girdi = InputState.new({ placeholder: "Başka bir yanıt yaz" });
+        girdi.on("submit", (_e, cx) => this.serbestYanit(cx, anahtar));
+        return girdi;
+      }) || degisti;
+    }
+    this.taslaklar.birak(this.erisim.oku(), this.erisim.yollar());
+    if (degisti) cx.notify();
   }
 
   gitYokla(cx) {
@@ -174,13 +167,15 @@ export default class Genel {
   }
 
   yanitGonder(cx, k, metin, beklenen) {
-    const id = `${k.yol}#${k.gorev.no}`;
+    const id = soruKimligi(k.yol, k.gorev);
     if (this.mesgul.has(id)) return;
     this.mesgul.add(id);
     this.yanitHata.delete(id);
     cx.spawn(async (cx) => {
       try {
-        await soruYanitla(cx, this.erisim, k.yol, k.gorev, metin, beklenen);
+        await soruYanitla(cx, this.erisim, k.yol, k.gorev, metin.trim(), beklenen);
+        const girdi = this.taslaklar.al(k.yol, k.gorev);
+        if (bosaltilir(girdi?.value(), metin)) girdi.set_value("");
       } catch (e) {
         this.yanitHata.set(id, String(e?.message ?? e));
       }
@@ -190,126 +185,169 @@ export default class Genel {
     cx.notify();
   }
 
+  serbestYanit(cx, id) {
+    const kart = this.cizilen.get(id);
+    const metin = kart && this.taslaklar.al(kart.k.yol, kart.k.gorev)?.value();
+    if (metin?.trim()) this.yanitGonder(cx, kart.k, metin, kart.adres);
+  }
+
   panoHatalari(veri) {
     return mesaj("Bir pano açılamadı", veri.hatalar.map((h) => h.mesaj).join(" "), { hata: true });
+  }
+
+  // Seni bekleyen kartının iskeleti. sakin: biten işin onayı, turuncu değil.
+  bekleyenKart(sakin) {
+    const t = renk();
+    return v_flex().flex_none().w_full().p(16).rounded(12).border_1()
+      .bg(sakin ? t.raised : t.blockbg).border_color(sakin ? t.border : t.blockCizgi);
+  }
+
+  kartUstu(arac, ad, proje, sagda) {
+    const t = renk();
+    return h_flex().w_full().justify_between().gap(12).text_size(13).text_color(t.muted)
+      .child(h_flex().items_center().gap(8).min_w_0()
+        .child(aracKaresi(arac))
+        .child(div().min_w_0().truncate().child(`${ad}, ${proje}`)))
+      .when(Boolean(sagda), (el) => el.child(div().flex_none().child(sagda)));
   }
 
   soruKarti(k, simdi) {
     const t = renk();
     const { yol, gorev } = k;
-    const id = `${yol}#${gorev.no}`;
+    const id = soruKimligi(yol, gorev);
     const kapali = this.mesgul.has(id);
     const adres = gorev.soru.ajan ?? gorev.yazanAjan;
-    return v_flex().flex_none().gap(8).p(16).rounded(12).bg(t.blockbg).border_1().border_color(t.blocked).w_full()
-      .child(h_flex().justify_between().gap(12)
-        .child(kotaNotu(`T-${gorev.no} ${gorev.ad} · ${projeAdi(yol)}`).min_w_0().truncate())
-        .child(kotaNotu(bekleme(simdi - gorev.soru.zaman)).flex_none()))
-      .child(kotaNotu(adres ? `Ajan ${adres}` : "Ajan bağlı değil"))
-      .child(div().w_full().text_size(16).font_medium().child(gorev.soru.metin))
-      .child(h_flex().flex_wrap().gap(8).children(gorev.soru.secenekler.length
+    // Yalnızca sorunun projesindeki ajan: adres başka projede yeniden kullanılmış olabilir.
+    const ajan = projeAjani(yol, adres);
+    const girdi = this.taslaklar.al(yol, gorev);
+    this.cizilen.set(id, { k, adres });
+    const aciklama = gorev.soru.aciklama;
+    return this.bekleyenKart(gorev.oncekiAsama === "denetim")
+      .child(this.kartUstu(programAraci(ajan?.program) ?? gorev.yazan?.arac,
+        ajan ? ajanAdi(ajan) : adres ?? "Ajan bağlı değil", projeAdi(yol), bekleme(simdi - gorev.soru.zaman)))
+      .child(div().w_full().py(4).text_size(16).line_height("24px").font_medium().child(gorev.soru.metin))
+      .when(Boolean(aciklama || ajan), (el) => el.child(h_flex().w_full().items_start().justify_between().gap(12)
+        .child(kotaNotu(aciklama ?? "").flex_1().min_w_0())
+        .when(Boolean(ajan), (el) => el.child(baglanti(`genel-terminal-${id}`, "Terminali aç", () => terminaleGit(ajan))))))
+      .child(h_flex().flex_wrap().gap(8).pt(12)
         // Uzun seçenek kartı taşırmasın, satıra bölünsün.
-        ? gorev.soru.secenekler.map((s, i) => dugme(`genel-yanit-${id}-${i}`, div().min_w_0().child(s),
+        .children(gorev.soru.secenekler.map((s, i) => dugme(`genel-yanit-${id}-${i}`, div().min_w_0().child(s),
           (cx) => this.yanitGonder(cx, k, s, adres), { birincil: i === 0, kapali })
-          .h_auto().min_h(OLCU.dugme).py(8).max_w_full().accessibility_label(s))
-        : [dugme(`genel-yanitla-${id}`, "Görevlerde yanıtla", () => ekranaGit("gorevler"), { birincil: true })]))
-      .when(this.yanitHata.has(id), (el) => el.child(kotaNotu(this.yanitHata.get(id), true)));
+          .h_auto().min_h(OLCU.dugme).py(4).max_w_full().accessibility_label(s)))
+        .when(Boolean(girdi), (el) => el.child(h_flex().flex_1().flex_basis(180).min_w(180).gap(8)
+          .child(h_flex().flex_1().min_w_0().h(OLCU.dugme).px(12).items_center().rounded(OLCU.kose)
+            .border_1().border_color(t.border).bg(t.raised)
+            .child(Input.new(girdi).flex_1().text_color(t.foreground)))
+          .child(dugme(`genel-gonder-${id}`, "Gönder", (cx) => this.serbestYanit(cx, id), { kapali })))))
+      .when(this.yanitHata.has(id), (el) => el.child(kotaNotu(this.yanitHata.get(id), true).pt(8)));
   }
 
   ajanKarti(ajan, simdi) {
-    const t = renk();
     const proje = this.gosterilen().find((p) => p.spaceler.includes(ajan.space));
-    return h_flex().flex_none().items_center().justify_between().gap(12).p(16).rounded(12).bg(t.blockbg)
-      .border_1().border_color(t.blocked)
-      .child(v_flex().flex_1().min_w_0().gap(4)
-        .child(h_flex().items_center().gap(8).min_w_0()
-          .child(aracKaresi(programAraci(ajan.program)))
-          .child(div().min_w_0().truncate().font_medium().child(`${programAdi(ajan)} · ${ajanAdi(ajan)}`)))
-        .child(kotaNotu([proje?.ad ?? ajan.space_name, Number.isFinite(ajan.since) ? bekleme(simdi - ajan.since) : null]
-          .filter(Boolean).join(" · ")).truncate()))
-      .child(dugme(`genel-terminal-${ajan.address}`, ajan.ac === ajan.address ? "Terminalde aç" : "Başlatan terminali aç",
-        () => terminaleGit(ajan), { birincil: true }));
+    return this.bekleyenKart(false)
+      .child(this.kartUstu(programAraci(ajan.program), ajanAdi(ajan), proje?.ad ?? ajan.space_name,
+        Number.isFinite(ajan.since) ? bekleme(simdi - ajan.since) : null))
+      .child(div().py(4).text_size(16).line_height("24px").font_medium().child("Ajan seni bekliyor."))
+      .child(h_flex().pt(12).child(dugme(`genel-bekleyen-${ajan.address}`,
+        ajan.ac === ajan.address ? "Terminali aç" : "Başlatan terminali aç", () => terminaleGit(ajan), { birincil: true })));
   }
 
-  bekleyenler(veri, ajanlar, simdi) {
+  bekleyenBolumu(veri, liste, simdi) {
     const el = bolum("genel-bekleyen", "Seni bekleyenler");
     const durum = listeDurumu();
     if (durum === "loading" || veri.durum === "yukleniyor") return el.child(iskelet());
     if (durum === "unavailable") el.child(mesaj("Ajanlara ulaşılamadı", "Herdr çalışıyor mu, kontrol et.", { hata: true }));
     if (veri.hatalar.length) el.child(this.panoHatalari(veri));
-    const liste = bekleyenListesi(veri.gorevler, ajanlar, this.projeSpaceleri());
     if (!liste.length) {
-      return durum === "unavailable" || veri.hatalar.length ? el : el.child(div().text_color(renk().muted).child("Seni bekleyen yok"));
+      return durum === "unavailable" || veri.hatalar.length ? el
+        : el.child(mesaj("Seni bekleyen yok", "Bir ajan soru sorunca veya işi bitirince burada görünür."));
     }
-    return el.child(v_flex().gap(8).children(liste.map((b) => (b.tur === "soru" ? this.soruKarti(b, simdi) : this.ajanKarti(b.ajan, simdi)))));
+    // Biten işin onayı, işi durduran soruların altına iner.
+    const onay = (b) => Number(b.tur === "soru" && b.gorev.oncekiAsama === "denetim");
+    return el.child(v_flex().gap(8).children([...liste].sort((a, b) => onay(a) - onay(b)).map((b) => (b.tur === "soru" ? this.soruKarti(b, simdi) : this.ajanKarti(b.ajan, simdi)))));
   }
 
-  sema(veri, ajanlar) {
+  // Panoda sorusu bekleyen ajan, bildirdiği durum ne olursa olsun "seni bekliyor" sayılır.
+  durumu(ajan) { return this.soranlar.has(ajan.address) ? "blocked" : ajan.status; }
+
+  sema(veri, en) {
     const t = renk();
-    const tumu = yerelTumAjanlar();
-    const satirlar = semaSatirlari(veri.gorevler, tumu, this.projeSpaceleri());
-    const yoneticili = satirlar.some((s) => s.yonetici);
-    const govde = v_flex().gap(8);
-    if (satirlar.length) govde.child(h_flex().gap(24).text_size(13).text_color(t.muted)
-      .children((yoneticili ? ["Yönetici", "Yazan", "Denetleyen"] : ["Yazan", "Denetleyen"])
-        .map((ad) => div().flex_1().min_w_0().truncate().child(ad))));
-    else if (!veri.hatalar.length) govde.child(div().text_color(t.muted).child("Açık görev yok"));
-    for (const { yol, gorev, yazan, denetleyen, yonetici } of satirlar) {
-      const id = `${yol}#${gorev.no}`;
-      const gorevAdi = `T-${gorev.no} ${gorev.ad}`;
-      // Başka projenin terminali "bağlı değil", hiç bulunmayan "açık değil".
-      const bos = (adres) => (adres && !tumu.some((a) => a.address === adres) ? "Ajan açık değil" : "Ajan bağlı değil");
-      const satir = h_flex().id(`sema-${id}`).flex_none().items_center();
-      if (yonetici) {
-        satir.child(dugum(`yonetici-${id}`, yonetici, programAdi(yonetici), ajanAdi(yonetici)))
-          .child(cizgi("cizgi-yazan", yazan));
-      } else if (yoneticili) {
-        // Sütunlar kaymasın diye boş yer.
-        satir.child(div().flex_1().min_w_0().px(12).border_1().border_color("#00000000"))
-          .child(div().w(24).flex_none());
+    // Yalnızca ajanı çalışan görevler çizilir.
+    const satirlar = semaSatirlari(veri.gorevler, this.tumu, this.projeSpaceleri())
+      .filter((s) => s.yazan || (s.gorev.asama === "denetim" && s.denetleyen));
+    if (!satirlar.length) return mesaj("Çalışan ajan yok", "Bir görev başlayınca yönetici ve ajanlar burada görünür.");
+    // Yönetici: satırlardaki ajanların çoğunu başlatan ajan (başka projede olabilir).
+    const usta = (s) => (s.yazan ?? s.denetleyen)?.parent;
+    const sayilar = new Map();
+    for (const s of satirlar) if (usta(s)) sayilar.set(usta(s), (sayilar.get(usta(s)) ?? 0) + 1);
+    const [yoneticiAdresi, yonetilen] = [...sayilar].sort((a, b) => b[1] - a[1])[0] ?? [];
+    const yonetici = this.tumu.find((a) => a.address === yoneticiAdresi) ?? null;
+
+    const bosluk = Math.round(en * 0.11);
+    const sutun = Math.floor((en - (yonetici ? 2 : 1) * bosluk) / (yonetici ? 3 : 2));
+    const yazanX = yonetici ? sutun + bosluk : 0;
+    const denetleyenX = yazanX + sutun + bosluk;
+    const yuzde = (deger, tam) => `${(deger / tam) * 100}%`;
+    const boy = satirlar.length * SATIR;
+    const cizgiler = div().absolute().top(0).left(0).size_full();
+    const ciz = (x1, y1, x2, y2, c, kesik) => {
+      const orta = yuzde((x1 + x2) / 2, en);
+      let yol = PathBuilder.stroke(2).move_to(yuzde(x1, en), yuzde(y1, boy))
+        .cubic_bezier_to(yuzde(x2, en), yuzde(y2, boy), orta, yuzde(y1, boy), orta, yuzde(y2, boy));
+      if (kesik) yol = yol.dash_array([6, 6]);
+      cizgiler.child(globalThis.window.paint_path(yol.build(), c).absolute().top(0).left(0).size_full());
+    };
+    satirlar.forEach((s, i) => {
+      const y = i * SATIR + SATIR / 2;
+      const bekliyor = s.yazan && this.durumu(s.yazan) === "blocked";
+      if (yonetici && usta(s) === yoneticiAdresi) {
+        ciz(sutun, boy / 2, yazanX, y, !s.yazan ? t.track : bekliyor ? t.blocked : t[programAraci(s.yazan.program)] ?? t.muted,
+          Boolean(s.yazan) && !bekliyor);
       }
-      govde.child(satir
-        .child(dugum(`yazan-${id}`, yazan, aracAdi(gorev.yazan), yazan ? gorevAdi : `${gorevAdi} · ${bos(gorev.yazanAjan)}`))
-        .child(cizgi("cizgi-denetleyen", denetleyen))
-        .child(dugum(`denetleyen-${id}`, denetleyen, aracAdi(gorev.denetleyen), denetleyen ? gorevAdi : bos(gorev.denetleyenAjan))));
+      const denetim = s.gorev.asama === "denetim" && s.denetleyen;
+      ciz(yazanX + sutun, y, denetleyenX, y, denetim ? t[programAraci(s.denetleyen.program)] ?? t.muted : t.track, Boolean(denetim));
+    });
+
+    const yerlestir = (x, y, h, icerik) => div().absolute().top(y).left(x).w(sutun).h(h).flex().items_center().child(icerik);
+    const alan = div().relative().w(en).h(boy).child(cizgiler);
+    if (yonetici) {
+      alan.child(yerlestir(0, 0, boy, dugum("yonetici", yonetici, programAraci(yonetici.program),
+        ARAC_AD[programAraci(yonetici.program)] ?? ajanAdi(yonetici), `${yonetilen} görevi yönetiyor`, this.durumu(yonetici) === "blocked")));
     }
-    const bosta = baglisizAjanlar(satirlar, ajanlar);
-    if (bosta.length) govde.child(v_flex().gap(4).pt(8)
-      .child(kotaNotu("Göreve bağlı değil"))
-      .child(h_flex().flex_wrap().gap(8).children(bosta.map((a) => div().w(200).child(ajanEtiketi(`bosta-${a.address}`, a, `${programAdi(a)} · ${ajanAdi(a)}`))))));
-    return govde;
+    satirlar.forEach(({ yol, gorev, yazan, denetleyen }, i) => {
+      const id = `${yol}#${gorev.no}`;
+      const denetim = gorev.asama === "denetim";
+      alan.child(yerlestir(yazanX, i * SATIR, SATIR, dugum(`yazan-${id}`, yazan, programAraci(yazan?.program), aracAdi(gorev.yazan),
+        yazan ? gorev.ad : `Yazma bitti: ${gorev.ad}`, yazan ? this.durumu(yazan) === "blocked" : false)));
+      const dal = denetim ? denetleyen : null;
+      alan.child(yerlestir(denetleyenX, i * SATIR, SATIR, dugum(`denetleyen-${id}`, dal, programAraci(dal?.program),
+        dal ? aracAdi(gorev.denetleyen) : ARAC_AD[gorev.denetleyen?.arac] ?? "Seçilmedi",
+        dal ? gorev.ad : denetim ? "Ajan bağlı değil" : "Sırada", dal ? this.durumu(dal) === "blocked" : false)));
+    });
+
+    return v_flex()
+      .child(h_flex().gap(bosluk).pb(4).text_size(13).text_color(t.muted)
+        .children((yonetici ? ["Yönetici", "Yazan", "Denetleyen"] : ["Yazan", "Denetleyen"]).map((ad) => div().w(sutun).child(ad))))
+      .child(alan);
   }
 
+  // Satırlar proje, sütunlar durum; bekleyeni olan proje üstte.
   tablo(ajanlar) {
     const t = renk();
-    const hucre = () => v_flex().flex_1().min_w_0().gap(4);
-    const satir = () => h_flex().flex_none().items_start().gap(8).py(8).border_t_1().border_color(t.border);
+    const hucre = () => div().flex_1().flex_basis(0).min_w_0().px(8);
+    const satirlar = this.gosterilen().map((p) => ({ p, liste: ajanlar.filter((a) => p.spaceler.includes(a.space)) }))
+      .sort((a, b) => b.liste.filter((x) => this.durumu(x) === "blocked").length - a.liste.filter((x) => this.durumu(x) === "blocked").length);
     return v_flex()
-      .child(h_flex().gap(8).pb(4).text_size(13)
-        .child(div().w(96).flex_none().text_color(t.muted).child("Araç"))
-        .children(DURUMLAR.map((d) => div().flex_1().min_w_0().truncate().text_color(t[d]).child(DURUM_AD[d]))))
-      .children(ajanTablosu(ajanlar).map((s) => satir()
-        .child(h_flex().w(96).flex_none().items_center().gap(8).min_h(28)
-          .child(aracKaresi(s.arac)).child(div().truncate().child(ARAC_AD[s.arac] ?? "Diğer")))
-        .children(DURUMLAR.map((d) => hucre().children(s.hucreler[d].map((a) => ajanEtiketi(`tablo-${a.address}`, a)))))));
+      .child(h_flex().py(4).child(hucre().text_size(13).text_color(t.muted).child("Proje"))
+        .children(DURUMLAR.map((d) => hucre().child(durumNoktasi(d, { yazili: true })))))
+      .children(satirlar.map(({ p, liste }) => h_flex().items_start().py(8).border_t_1().border_color(t.border)
+        .child(hucre().font_medium().truncate().child(p.ad))
+        .children(DURUMLAR.map((d) => hucre().child(v_flex().gap(4).children(liste.filter((a) => this.durumu(a) === d)
+          .map((a) => ajanCipi(`tablo-${a.address}`, { arac: programAraci(a.program), ad: ajanAdi(a), durum: d })
+            .w_full().on_click(() => terminaleGit(a)))))))));
   }
 
-  dagilim(veri) {
-    const t = renk();
-    const el = v_flex().id("genel-dagilim").gap(8).pt(8).child(kotaNotu("Açık görevleri kim yazıyor"));
-    if (veri.durum === "yukleniyor") return el.child(iskelet());
-    const paylar = yazanDagilimi(veri.gorevler);
-    if (!paylar.length) {
-      return el.child(kotaNotu(veri.hatalar.length ? "Dağılım hesaplanamadı. Pano dosyasını düzelt." : "Yazanı seçilmiş açık görev yok.", veri.hatalar.length > 0));
-    }
-    return el
-      .child(h_flex().gap(4).h(8).children(paylar.map((p) =>
-        div().h(8).flex_grow(p.sayi).flex_basis(0).rounded(2).bg(t[p.arac]))))
-      .child(h_flex().flex_wrap().gap(16).text_size(13).children(paylar.map((p) =>
-        h_flex().items_center().gap(8).child(aracKaresi(p.arac))
-          .child(`${ARAC_AD[p.arac]} ${p.sayi} görev · %${Math.round(p.oran * 100)}`))));
-  }
-
-  ajanlar(veri, ajanlar) {
+  ajanBolumu(veri, ajanlar, en) {
     const secici = anahtar("genel-gorunum", [["sema", "Şema"], ["tablo", "Tablo"]], this.gorunum, (deger, cx) => {
       this.gorunum = deger;
       localStorage.setItem(GORUNUM, deger);
@@ -318,86 +356,84 @@ export default class Genel {
     const el = bolum("genel-ajanlar", "Ajanlar", secici);
     const durum = listeDurumu();
     if (durum === "loading" || veri.durum === "yukleniyor") return el.child(iskelet());
-    if (durum === "unavailable") el.child(mesaj("Ajanlar gösterilemedi", "Ajan listesi alınamadı. Herdr çalışıyor mu, kontrol et.", { hata: true }));
+    if (durum === "unavailable") return el.child(mesaj("Ajanlar gösterilemedi", "Ajan listesi alınamadı. Herdr çalışıyor mu, kontrol et.", { hata: true }));
     if (veri.hatalar.length) el.child(this.panoHatalari(veri));
-    if (durum !== "unavailable") {
-      if (!ajanlar.length && !acikGorevler(veri.gorevler).length) {
-        if (!veri.hatalar.length) el.child(mesaj("Çalışan ajan yok", "Bir görev başlayınca yönetici ve ajanlar burada görünür."));
-      } else el.child(this.gorunum === "sema" ? this.sema(veri, ajanlar)
-        : ajanlar.length ? this.tablo(ajanlar) : div().text_color(renk().muted).child("Açık ajan yok"));
-    }
-    return el.child(this.dagilim(veri));
+    if (this.gorunum === "sema") return el.child(this.sema(veri, en));
+    return el.child(ajanlar.length ? this.tablo(ajanlar)
+      : mesaj("Çalışan ajan yok", "Bir görev başlayınca yönetici ve ajanlar burada görünür."));
   }
 
-  projeKarti(p, veri, tumu, simdi) {
+  dagilim(veri) {
+    const t = renk();
+    const el = bolum("genel-dagilim", "Görevleri kim yazıyor");
+    if (veri.durum === "yukleniyor") return el.child(iskelet());
+    const paylar = ARACLAR.map((arac) => ({ arac, sayi: veri.gorevler.filter((k) => k.gorev.yazan?.arac === arac).length }))
+      .filter((p) => p.sayi);
+    if (!paylar.length) {
+      return el.child(kotaNotu(veri.hatalar.length ? "Dağılım hesaplanamadı. Pano dosyasını düzelt." : "Bu projede görev yok.", veri.hatalar.length > 0));
+    }
+    return el
+      .child(h_flex().gap(4).h(8).children(paylar.map((p) =>
+        div().h(8).flex_grow(p.sayi).flex_basis(0).rounded(2).bg(t[p.arac]))))
+      .child(h_flex().flex_wrap().gap(16).pt(8).text_size(13).text_color(t.muted).children(paylar.map((p) =>
+        h_flex().items_center().gap(8).child(aracKaresi(p.arac)).child(`${ARAC_AD[p.arac]} ${p.sayi}`))));
+  }
+
+  projeKutusu(p, veri, tumu, bekleyen, simdi) {
     const t = renk();
     const gorevler = veri.gorevler.filter((k) => k.yol === p.yol);
     const hata = veri.hatalar.find((h) => h.yol === p.yol);
-    const sayilar = ASAMALAR.map(([asama, ad]) => [asama, ad, gorevler.filter((k) => k.gorev.asama === asama).length]);
-    const ajanlar = tumu.filter((a) => p.spaceler.includes(a.space));
-    const bekleyen = ajanlar.filter((a) => a.status === "blocked").length;
+    const paylar = [["plan", "Plan", t.track], ["yapiliyor", "Yapılıyor", t.accent], ["denetim", "Denetim", t.accent],
+      ["bekliyor", "Seni bekliyor", t.blocked], ["bitti", "Bitti", t.done]]
+      .map(([asama, ad, c]) => ({ asama, ad, c, sayi: gorevler.filter((k) => k.gorev.asama === asama).length }))
+      .filter((s) => s.sayi);
+    const calisan = tumu.filter((a) => p.spaceler.includes(a.space) && this.durumu(a) === "working").length;
+    const sira = bekleyen.filter((b) => (b.tur === "soru" ? b.yol === p.yol : p.spaceler.includes(b.ajan.space))).length;
     const git = this.git.get(p.yol)?.veri;
-    const renkler = { plan: t.track, yapiliyor: t.accent, denetim: t.accent, bekliyor: t.blocked, bitti: t.done };
     const satir = (metin) => div().w_full().truncate().text_size(13).text_color(t.muted).child(metin);
     const dal = git?.dal ?? p.dal;
-    return kutu(`genel-proje-${p.yol}`, () => {
-      projeSec(p.yol);
-      ekranaGit("gorevler");
-    }).flex_col().items_start().justify_start().flex_1().min_w(236).gap(4).p(16).rounded(12).bg(t.raised)
+    const ne = git?.commit ? (simdi - git.commit.zaman < 60_000 ? git.commit.ileti : `${git.commit.ileti}, ${sureOnce(git.commit.zaman, simdi)}`) : "Henüz commit yok";
+    const bitti = gorevler.filter((k) => k.gorev.asama === "bitti").length;
+    return Button.new(`genel-proje-${p.yol}`).flex().flex_col().items_start().justify_start().flex_1().flex_basis(236).min_w(236)
+      .p(16).rounded(12).bg(t.raised).border_1().border_color(t.border).cursor_pointer().text_color(t.foreground)
+      .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.accent))
       .accessibility_label(`${p.ad} projesinin görevleri`)
+      .on_click(() => {
+        projeSec(p.yol);
+        ekranaGit("gorevler");
+      })
+      // Button satır yüksekliğini sıfırlıyor; içerik kendi sütununda.
+      .child(v_flex().w_full().items_start().line_height("20px")
       .child(div().w_full().truncate().text_size(15).font_semibold().child(p.ad))
-      .when(Boolean(dal), (el) => el.child(satir(dal)))
+      .when(Boolean(dal), (el) => el.child(div().w_full().truncate().text_size(12).font_family("JetBrains Mono").text_color(t.muted).child(dal)))
       .when(git === undefined, (el) => el.child(satir("Git okunuyor…")))
       .when(Boolean(git?.hata), (el) => el.child(satir("Git okunamadı").text_color(t.blocked)))
       .when(Boolean(git && !git.hata), (el) => el
-        .child(satir(git.commit ? `${git.commit.ileti} · ${sureOnce(git.commit.zaman, simdi)}` : "Henüz commit yok"))
+        .child(satir(ne))
         .child(satir(git.degisen ? `${git.degisen} dosya commit bekliyor` : "Commit bekleyen dosya yok")))
-      .when(gorevler.length > 0, (el) => el.child(h_flex().w_full().gap(4).h(4).my(8).children(sayilar.filter((s) => s[2]).map(([asama, , sayi]) =>
-        div().h(4).flex_grow(sayi).flex_basis(0).rounded(2).bg(renkler[asama]).when(asama === "denetim", (el) => el.opacity(0.5))))))
-      .child(hata ? div().text_size(13).text_color(t.blocked).child("Pano okunamadı")
-        : satir(gorevler.length ? sayilar.filter((s) => s[2]).map(([, ad, sayi]) => `${ad} ${sayi}`).join(" · ") : "Görev yok"))
-      .child(h_flex().gap(12).text_size(13)
-        .child(div().text_color(t.muted).child(`${ajanlar.length} açık ajan`))
-        .when(bekleyen > 0, (el) => el.child(div().text_color(t.blocked).child(`${bekleyen} bekliyor`))));
+      .child(h_flex().w_full().gap(4).h(8).my(12).children(paylar.map((s) =>
+        div().h(8).flex_grow(s.sayi).flex_basis(0).rounded(2).bg(s.c).when(s.asama === "denetim", (el) => el.opacity(0.5)))))
+      .child(hata ? satir("Pano okunamadı").text_color(t.blocked)
+        : satir(gorevler.length ? `${gorevler.length} görevden ${bitti} bitti` : "Görev yok"))
+      .child(h_flex().gap(16).pt(4)
+        .when(calisan > 0, (el) => el.child(durumNoktasi("working", { metin: `${calisan} çalışıyor` })))
+        .when(sira > 0, (el) => el.child(durumNoktasi("blocked", { metin: `${sira} bekliyor` })))));
   }
 
-  projeBolumu(veri, ajanlar, simdi) {
+  projeBolumu(veri, tumu, bekleyen, simdi) {
     const el = bolum("genel-projeler", "Projeler");
     const durum = listeDurumu();
     if (durum === "loading" || veri.durum === "yukleniyor") return el.child(iskelet());
     if (durum === "unavailable") el.child(mesaj("Açık projeler okunamadı", "herdr-core'a ulaşılamıyor. Herdr'ı yeniden başlat.", { hata: true }));
     const liste = this.gosterilen();
     if (!liste.length) return el.child(kotaNotu("Gösterilecek proje yok."));
-    return el.child(h_flex().flex_wrap().items_stretch().gap(12).children(liste.map((p) => this.projeKarti(p, veri, ajanlar, simdi))));
-  }
-
-  kota() {
-    const t = renk();
-    const veri = kotaVerisi();
-    const haftalik = (arac) => {
-      const kayit = arac.durum === "tamam" || arac.durum === "hata" || veri.hata ? arac.sonIyi : null;
-      const yuzde = kayit?.pencereler.find((p) => p.id === "hafta")?.yuzde;
-      if (!Number.isFinite(yuzde)) return "veri yok";
-      return `%${Math.round(yuzde)}${veri.hata || arac.durum === "hata" ? " (eski)" : ""}`;
-    };
-    const icerik = veri.araclar?.length
-      ? h_flex().w_full().flex_wrap().gap(12).children(veri.araclar.map((a) => h_flex().items_center().gap(8)
-        .child(aracKaresi(a.id)).child(`${a.ad ?? ARAC_AD[a.id]} ${haftalik(a)}`)))
-      : veri.hata ? null : kotaNotu(veri.araclar ? "Kullanım verisi yok." : "Kota okunuyor…");
-    const hatalar = veri.hata ? [`Kota okunamadı. ${veri.hata}`]
-      : (veri.araclar ?? []).filter((a) => a.durum === "hata").map((a) => `${a.ad ?? ARAC_AD[a.id]}: ${a.mesaj ?? "okunamadı"}`);
-    return bolum("genel-kota", "Haftalık kota")
-      .child(kutu("genel-kota-ac", () => ekranaGit("kullanim")).w_full().p(12).text_size(13)
-        .accessibility_label("Kullanım ekranını aç")
-        .child(v_flex().w_full().gap(8)
-          .when(Boolean(icerik), (el) => el.child(icerik))
-          .children(hatalar.map((h) => kotaNotu(h, true)))));
+    return el.child(h_flex().flex_wrap().items_stretch().gap(12).children(liste.map((p) => this.projeKutusu(p, veri, tumu, bekleyen, simdi))));
   }
 
   render() {
     const t = renk();
     const kok = v_flex().id("genel").size_full().min_w_0().overflow_y_scrollbar().p(OLCU.bosluk)
-      .text_size(14).text_color(t.foreground)
+      .text_size(14).line_height("20px").text_color(t.foreground)
       .on_size_change(({ width }, cx) => {
         const yeni = Math.round(width / settings().zoom);
         if (yeni === this.genislik) return;
@@ -416,16 +452,23 @@ export default class Genel {
     if (veri.durum !== "yukleniyor") this.sonVeri = { secim, veri };
     else if (this.sonVeri?.secim === secim) veri = this.sonVeri.veri;
     const secili = seciliProje();
-    const tumu = yerelTumAjanlar();
-    const ajanlar = secili ? tumu.filter((a) => secili.spaceler.includes(a.space)) : tumu;
+    this.tumu = yerelTumAjanlar();
+    const ajanlar = secili ? this.tumu.filter((a) => secili.spaceler.includes(a.space)) : this.tumu;
+    this.soranlar = new Set(veri.gorevler.filter((k) => k.gorev.soru).map((k) => k.gorev.soru.ajan ?? k.gorev.yazanAjan));
+    this.cizilen.clear();
+    const bekleyen = bekleyenler(veri.gorevler, this.gosterilen(), secili);
     const genis = this.genislik >= GENIS;
+    const solEn = Math.max(320, (this.genislik || 800) - 2 * OLCU.bosluk - (genis ? 32 + SAG : 0));
     const sol = v_flex().min_w_0().gap(32)
-      .child(this.bekleyenler(veri, ajanlar, simdi))
-      .child(this.ajanlar(veri, ajanlar))
-      .child(this.projeBolumu(veri, tumu, simdi));
+      .child(this.bekleyenBolumu(veri, bekleyen, simdi))
+      .child(this.ajanBolumu(veri, ajanlar, solEn))
+      .child(this.projeBolumu(veri, this.tumu, bekleyen, simdi));
+    const sag = v_flex().flex_none().gap(32)
+      .child(v_flex().gap(12).child(kotaBasligi("genel", "Kullanım")).child(kotaIcerigi(simdi, true)))
+      .child(this.dagilim(veri));
     // Sol sütuna açık genişlik: esnek bırakılırsa satırlar en dar haline göre ölçülüp kartlar uzuyor.
     return kok.child((genis ? h_flex().items_start() : v_flex()).flex_none().w_full().gap(32)
-      .child(genis ? sol.flex_none().w(this.genislik - 2 * OLCU.bosluk - 32 - 288) : sol.w_full())
-      .child(v_flex().flex_none().when(genis, (el) => el.w(288)).child(this.kota())));
+      .child(genis ? sol.flex_none().w(solEn) : sol.w_full())
+      .child(genis ? sag.w(SAG) : sag.w_full()));
   }
 }

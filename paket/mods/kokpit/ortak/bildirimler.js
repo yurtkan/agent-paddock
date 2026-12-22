@@ -1,7 +1,9 @@
 import { randomUUID } from "crypto";
 import { closeOverlay, focused, openOverlay, setShared, shared, settings, window } from "herdr";
-import { bildirimGizli, bildirimYerlesimi, soruKimligi } from "../cekirdek/hiz.js";
-import { BILDIRIM_GONDERIM, BILDIRIM_KAPALI, BILDIRIM_OLCU } from "../ekranlar/bildirim.js";
+import { bildirimGizli, bildirimYerlesimi, KART_KENAR, soruKimligi } from "../cekirdek/hiz.js";
+import { bekleyenListesi, programAraci } from "../cekirdek/ozet.js";
+import { BILDIRIM_GONDERIM, BILDIRIM_KAPALI, BILDIRIM_OLCU, BILDIRIM_TASLAK } from "../ekranlar/bildirim.js";
+import { kapananlar } from "../cekirdek/etkilesim.js";
 import { PanoErisim } from "./pano.js";
 import { etkinEkran, listeDurumu, projeler, seciliProje } from "./proje.js";
 import { yerelTumAjanlar } from "./yanit.js";
@@ -9,6 +11,13 @@ import { araAcik } from "./git.js";
 
 const GORULEN = "kokpit.gorulenBildirimler";
 const ajanAdi = (a, adres) => a?.pane_name || a?.program?.name || a?.name || adres || "Ajan";
+const GOZ_AT = "kokpit.bildirimGozAt";
+/** Seni bekleyenler: pano soruları ve sorusu olmayan bekleyen ajanlar (alt ajanlar dahil).
+ *  secili verilirse ajanlar o projeyle sınırlıdır. */
+export function bekleyenler(gorevler, projeListesi, secili = null) {
+  const liste = bekleyenListesi(gorevler, yerelTumAjanlar(), new Map(projeListesi.map((p) => [p.yol, p.spaceler])));
+  return secili ? liste.filter((b) => (b.tur === "soru" ? b.yol === secili.yol : secili.spaceler.includes(b.ajan.space))) : liste;
+}
 
 export class Bildirimler {
   constructor() {
@@ -26,6 +35,12 @@ export class Bildirimler {
     if (araAcik()) return;
     const { durum, gorevler } = this.erisim.oku();
     if (durum === "yukleniyor") return;
+    const taslaklar = shared(BILDIRIM_TASLAK) ?? {};
+    const biten = Object.keys(taslaklar).length
+      ? kapananlar(Object.keys(taslaklar), this.erisim.oku(), this.erisim.yollar()) : [];
+    if (biten.length) {
+      setShared(BILDIRIM_TASLAK, Object.fromEntries(Object.entries(taslaklar).filter(([a]) => !biten.includes(a))));
+    }
     const kapali = shared(BILDIRIM_KAPALI);
     if (this.acik?.ornek === kapali) this.acik = null;
     const ajanlar = yerelTumAjanlar();
@@ -34,13 +49,13 @@ export class Bildirimler {
       const adres = gorev.soru.ajan ?? gorev.yazanAjan;
       const a = ajanlar.find((a) => a.address === adres);
       return { kimlik: soruKimligi(yol, gorev), yol, gorev, adres, ajan: ajanAdi(a, adres),
-        proje: projelerListe.find((p) => p.yol === yol)?.ad ?? yol };
+        proje: projelerListe.find((p) => p.yol === yol)?.ad ?? yol, arac: programAraci(a?.program) ?? gorev.yazan?.arac ?? null };
     });
     const engeller = ajanlar.filter((a) => a.status === "blocked").map((a) => {
       const p = projelerListe.find((p) => p.spaceler.includes(a.space));
       return { kimlik: JSON.stringify([a.address, a.since ?? null]),
         yol: p?.yol ?? null, proje: p?.ad ?? a.space_name ?? "Terminal",
-        ajan: ajanAdi(a, a.address), adres: a.address };
+        ajan: ajanAdi(a, a.address), adres: a.address, arac: programAraci(a.program) };
     });
     const hedefler = [...sorular, ...engeller.filter((e) => !sorular.some((s) => s.adres === e.adres && s.yol === e.yol))];
     const ekran = etkinEkran();
@@ -78,6 +93,7 @@ export class Bildirimler {
     const sinir = bildirimYerlesimi(gorunum, zoom);
     if (!sinir) return false;
     const olcu = shared(BILDIRIM_OLCU);
+    const gozAt = shared(GOZ_AT) === hedef.kimlik;
     const ayniBoyut = onceki?.width === sinir.width && onceki?.azamiBoy === sinir.azamiBoy && onceki?.zoom === zoom;
     const guncelOlcu = olcu?.ornek === onceki?.ornek ? olcu : null;
     const icerikBoyu = ayniBoyut ? (guncelOlcu?.boy ?? onceki.icerikBoyu) : null;
@@ -88,9 +104,9 @@ export class Bildirimler {
     // Ölçüm kopyası görünmez ve odak almaz. Her açılış yeni bir örnek kimliği alır.
     const ornek = randomUUID();
     const hata = (guncelOlcu ? guncelOlcu.hata : onceki?.hata) ?? null;
-    const konum = icerikBoyu == null ? { x: at.x, y: 24 * zoom } : at;
+    const konum = icerikBoyu == null ? { x: at.x, y: KART_KENAR * zoom } : at;
     const id = openOverlay({ mod: "kokpit", kind: "window", frame: "none", at: konum, width,
-      props: { parca: "bildirim", ornek, width, azamiBoy, zoom, icerikBoyu, hata, ...hedef } });
+      props: { parca: "bildirim", ornek, width, azamiBoy, zoom, icerikBoyu, hata, gozAt, ...hedef } });
     this.acik = { id, ornek, kimlik: hedef.kimlik, at, width, azamiBoy, zoom, icerikBoyu, hata };
     if (onceki) closeOverlay(onceki.id);
     return true;

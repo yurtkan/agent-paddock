@@ -1,12 +1,14 @@
 // Proje seçicinin açılır listesi (openOverlay popup).
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Button, ScrollHandle } from "gpui-base";
-import { exec, props, closeOverlay, checking } from "herdr";
+import { exec, props, closeOverlay, checking, window } from "herdr";
 import { ayarAc } from "../ortak/ayarlar.js";
 import { renk, OLCU } from "../ortak/tema.js";
-import { ikon, mesaj, iskelet, dugme } from "../ortak/parcalar.js";
-import { projeler, projeAjanlari, projeSec, seciliProje, listeDurumu, yerelAjanlar, anahtarYol,
-  projeKapat, kapatmaHedefi, yeniProjeAc } from "../ortak/proje.js";
+import { ikon, mesaj, iskelet, dugme, durumNoktasi } from "../ortak/parcalar.js";
+import { projeler, projeSec, seciliProje, listeDurumu, anahtarYol, projeKapat, kapatmaHedefi, yeniProjeAc } from "../ortak/proje.js";
+import { PanoErisim } from "../ortak/pano.js";
+import { yerelTumAjanlar } from "../ortak/yanit.js";
+import { bekleyenler } from "../ortak/bildirimler.js";
 
 export default class ProjeMenu {
   constructor(view) { this.view = view; this.dallar = {}; }
@@ -16,7 +18,12 @@ export default class ProjeMenu {
     // Odak tutamaçları satır anahtarına (proje yolu) bağlıdır.
     this.odak = new Map();
     this.tutamaclariKur(cx);
+    // Satırlardaki bekleyen sayısı pano sorularını da sayar.
+    this.erisim = new PanoErisim(() => listeDurumu() === "loading" ? null : projeler().map((p) => p.yol),
+      () => window()?.visible !== false);
     if (checking()) return;
+    cx.timer.after(0, (cx) => this.erisim.esitle(cx));
+    cx.timer.every(500, (cx) => this.erisim.esitle(cx));
     const secili = seciliProje()?.yol;
     this.ilk = secili ? anahtarYol(secili) : "hepsi";
     // Herdr'ın dalını bilmediği projelerde git'ten oku.
@@ -31,6 +38,8 @@ export default class ProjeMenu {
       cx.notify();
     });
   }
+
+  close() { this.erisim.kapat(); }
 
   // Çizilen satırlar, yukarıdan aşağıya.
   sira() {
@@ -85,6 +94,13 @@ export default class ProjeMenu {
     const sira = this.sira();
     const n = sira.length;
     let i = sira.findIndex((k) => this.odak.get(k)?.is_focused());
+    // 1-9 satırı seçer (Türkçe klavyede Alt+rakam simge yazdığı için değiştiricisiz).
+    if (/^[1-9]$/.test(e.key) && e.keystroke === e.key) {
+      const k = sira[Number(e.key) - 1];
+      if (!k || k === "yeni") return;
+      cx.stop_propagation();
+      return this.sec(k === "hepsi" ? null : projeler().find((p) => anahtarYol(p.yol) === k)?.yol);
+    }
     if ((e.key === "delete" || e.key === "backspace") && i >= 0) {
       const p = projeler().find((p) => anahtarYol(p.yol) === sira[i]);
       if (!p) return;
@@ -164,35 +180,54 @@ export default class ProjeMenu {
         }), k)));
   }
 
+  // Ayarlar ve ✕ satırın üstüne binen katmanda; üzerine gelince ya da odakta görünür.
+  etkinSatir(k) { return this.ustunde === k || Boolean(this.odak.get(k)?.is_focused()); }
+
   projeSatiri(cx, proje, satir) {
     const t = renk();
     const k = anahtarYol(proje.yol);
-    return h_flex().flex_none().items_center().gap(4)
-      .child(satir.flex_1().min_w_0())
-      .child(dugme(`proje-ayar-${k}`, "Ayarlar", () => {
-        closeOverlay(props().overlay);
-        ayarAc(proje.yol);
-      }))
-      .child(Button.new(`proje-kapat-${k}`).accessibility_label(`${proje.ad} projesini kapat`)
-        .flex().flex_none().items_center().justify_center().size(28).rounded(OLCU.kose).cursor_pointer()
-        .border_1().border_color("#00000000").text_size(12).text_color(t.muted)
-        .hover((s) => s.bg(t.hover).text_color(t.foreground)).focus((s) => s.border_color(t.accent))
-        .on_click((_e, cx) => this.kapatIste(proje, cx))
-        .child("✕"));
+    const gorunur = this.etkinSatir(k);
+    const ayar = dugme(`proje-ayar-${k}`, "Ayarlar", () => {
+      closeOverlay(props().overlay);
+      ayarAc(proje.yol);
+    }).h(28).px(8).text_size(13);
+    const kapat = Button.new(`proje-kapat-${k}`).accessibility_label(`${proje.ad} projesini kapat`)
+      .flex().flex_none().items_center().justify_center().size(28).rounded(OLCU.kose).cursor_pointer()
+      .border_1().border_color(t.border).bg(t.selected).text_size(12).text_color(t.foreground)
+      .hover((s) => s.border_color(t.muted))
+      .on_click((_e, cx) => this.kapatIste(proje, cx))
+      .child("✕");
+    for (const el of [ayar, kapat]) {
+      el.when(!gorunur, (el) => el.opacity(0)).focus((s) => s.opacity(1).border_color(t.accent));
+    }
+    return div().id(`proje-satir-${k}`).relative().flex().flex_col().flex_none()
+      .on_hover((ustunde, cx) => {
+        if (ustunde) this.ustunde = k;
+        else if (this.ustunde === k) this.ustunde = null;
+        cx.notify();
+      })
+      .child(satir)
+      .child(h_flex().absolute().top(10).right(8).gap(4).child(ayar).child(kapat));
   }
 
-  satir(cx, anahtar, secili, ad, alt, bekleyen, tikla) {
+  satir(cx, anahtar, secili, ad, alt, bekleyen, rakam, tikla) {
     const t = renk();
+    // Ayarlar ve ✕ göründüğünde altında kalan sayı ve rakam gizlenir.
+    const gizli = anahtar !== "hepsi" && this.etkinSatir(anahtar);
     return this.izle(Button.new(`proje-${anahtar}`), anahtar)
       .flex().flex_none().items_center().gap(12).h(48).px(12).rounded(OLCU.kose).cursor_pointer()
       .border_1().border_color("#00000000")
       .when(secili, (el) => el.bg(t.selected))
       .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.accent))
+      .accessibility_label([ad, alt, bekleyen ? `${bekleyen} bekliyor` : null].filter(Boolean).join(", "))
       .on_click(tikla)
-      .child(v_flex().flex_1().min_w_0()
+      .child(v_flex().flex_1().min_w_0().line_height("20px")
         .child(div().truncate().font_medium().text_color(t.foreground).child(ad))
         .child(div().truncate().text_size(13).text_color(t.muted).child(alt)))
-      .when(bekleyen > 0, (el) => el.child(div().flex_none().text_size(13).text_color(t.blocked).child(`${bekleyen} bekliyor`)));
+      .child(h_flex().flex_none().items_center().gap(12).when(gizli, (el) => el.opacity(0))
+        .when(bekleyen > 0, (el) => el.child(durumNoktasi("blocked", { metin: String(bekleyen) })))
+        .child(div().w(12).flex_none().text_right().text_size(12).font_family("JetBrains Mono")
+          .text_color(t.muted).child(rakam <= 9 ? String(rakam) : "")));
   }
 
   satirlar(cx) {
@@ -201,15 +236,17 @@ export default class ProjeMenu {
     const liste = projeler();
     const yol = seciliProje()?.yol;
     const secili = yol ? anahtarYol(yol) : null;
-    const bekleyen = (ajanlar) => ajanlar.filter((a) => a.status === "blocked").length;
-    const hepsi = yerelAjanlar();
+    const hepsi = yerelTumAjanlar();
+    const bekleyen = bekleyenler(this.erisim.oku().gorevler, liste);
+    const sayi = (p) => bekleyen.filter((b) => (b.tur === "soru" ? b.yol === p.yol : p.spaceler.includes(b.ajan.space))).length;
     const satirlar = [
-      this.satir(cx, "hepsi", secili === null, "Tüm projeler", `${liste.length} proje, ${hepsi.length} açık ajan`, bekleyen(hepsi), () => this.sec(null)),
-      ...liste.map((p) => {
+      this.satir(cx, "hepsi", secili === null, "Tüm projeler", `${liste.length} proje, ${hepsi.length} açık ajan`, bekleyen.length, 1, () => this.sec(null)),
+      ...liste.map((p, i) => {
         if (this.onay?.k === anahtarYol(p.yol)) return this.onaySatiri(cx, p);
-        const ajanlar = projeAjanlari(p);
+        const ajanSayisi = hepsi.filter((a) => p.spaceler.includes(a.space)).length;
         const dal = p.dal || this.dallar[p.yol];
-        return this.projeSatiri(cx, p, this.satir(cx, anahtarYol(p.yol), anahtarYol(p.yol) === secili, p.ad, `${dal ? `${dal}, ` : ""}${ajanlar.length} açık ajan`, bekleyen(ajanlar), () => this.sec(p.yol)));
+        return this.projeSatiri(cx, p, this.satir(cx, anahtarYol(p.yol), anahtarYol(p.yol) === secili, p.ad,
+          `${dal ? `${dal}, ` : ""}${ajanSayisi} açık ajan`, sayi(p), i + 2, () => this.sec(p.yol)));
       }),
     ];
     if (durum === "unavailable") satirlar.push(mesaj("Açık projeler okunamadı", "herdr-core'a ulaşılamıyor. Herdr'ı yeniden başlat.", { hata: true }));
@@ -221,7 +258,7 @@ export default class ProjeMenu {
     this.eksikTutamac(cx);
     this.ilkOdak(cx);
     const t = renk();
-    return v_flex().id("proje-menu").size_full().p(8).bg(t.popover).text_size(14)
+    return v_flex().id("proje-menu").size_full().p(8).bg(t.popover).text_size(14).line_height("20px")
       .on_key_down((e, cx) => this.tus(e, cx))
       .child(v_flex().id("proje-liste").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.kaydir).children(this.satirlar(cx)))
       .child(div().flex_none().h(1).my(4).bg(t.border))

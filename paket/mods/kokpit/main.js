@@ -19,11 +19,15 @@ import Ofis from "./ekranlar/ofis.js";
 import Ara from "./ekranlar/ara.js";
 import Ayarlar from "./ekranlar/ayarlar.js";
 import Bildirim from "./ekranlar/bildirim.js";
+import GorevBaslik from "./ekranlar/gorev-baslik.js";
+
+// Düzende boşluk tutan blok.
+class Bosluk { render() { return div(); } }
 
 const PARCALAR = {
   menu: Menu, ust: Ust, sekmeler: Sekmeler, "proje-menu": ProjeMenu, "yeni-proje": YeniProje,
   "terminal-bos": TerminalBos, onay: Onay, bolme: Bolme, "baslat-menu": BaslatMenu,
-  genel: Genel, gorevler: Gorevler, yan: Yan, kullanim: Kullanim, ofis: Ofis, ara: Ara, ayarlar: Ayarlar, bildirim: Bildirim,
+  genel: Genel, gorevler: Gorevler, yan: Yan, kullanim: Kullanim, ofis: Ofis, ara: Ara, ayarlar: Ayarlar, bildirim: Bildirim, "gorev-baslik": GorevBaslik, bosluk: Bosluk,
 };
 
 export default class Kokpit extends View {

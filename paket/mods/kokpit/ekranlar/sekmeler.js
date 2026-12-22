@@ -4,9 +4,11 @@ import { div } from "gpui-kit";
 import { h_flex, Button, ScrollHandle } from "gpui-base";
 import { panes, run } from "herdr";
 import { renk, OLCU } from "../ortak/tema.js";
-import { ikon, durumNoktasi } from "../ortak/parcalar.js";
+import { ajanAdi, aracKaresi, ikon } from "../ortak/parcalar.js";
 import { projeAdi, anahtarYol, seciliProje, yerelSpaceler, ajanMenusuAc } from "../ortak/proje.js";
 import { kapatIste } from "../ortak/kapat.js";
+import { bolmeDugmeleri } from "./bolme.js";
+import { programAraci } from "../cekirdek/ozet.js";
 
 export default class Sekmeler {
   init() { this.kaydir = ScrollHandle.new(); }
@@ -34,49 +36,79 @@ export default class Sekmeler {
     return [...gruplar.values()];
   }
 
-  sekme(s) {
+  sekme(s, ic) {
     const t = renk();
-    const ic = panes().find((p) => p.tab === s.id && p.program?.agent) ?? panes().find((p) => p.tab === s.id);
-    const ad = s.named ? s.name : (ic?.program?.name ?? s.name);
-    return h_flex().flex_none().items_center().h(32).pr(2).rounded(OLCU.kose)
-      .border_1().border_color(s.active ? t.border : "#00000000")
-      .when(s.active, (el) => el.bg(t.raised))
+    const ad = ic?.program?.agent
+      ? ajanAdi({ address: ic.terminal, pane_name: ic.name, title: ic.title, program: ic.program })
+      : s.named ? s.name : ic?.name || ic?.program?.name || s.name;
+    const kapatGorunur = s.active || this.ustundeki === s.id;
+    return h_flex().id(`sekme-satir-${s.id}`).flex_none().items_center().h(36).pr(4).rounded(OLCU.kose)
+      .when(s.active, (el) => el.bg(t.selected)).hover((h) => h.bg(s.active ? t.selected : t.hover))
+      .on_hover((ustunde, cx) => {
+        const id = ustunde ? s.id : this.ustundeki === s.id ? null : this.ustundeki;
+        if (id === this.ustundeki) return;
+        this.ustundeki = id;
+        cx.notify();
+      })
       .child(Button.new(`sekme-${s.id}`)
-        .flex().items_center().gap(8).h(28).px(8).rounded(OLCU.kose).cursor_pointer()
-        .border_1().border_color("#00000000").text_size(13)
+        .flex().flex_none().items_center().gap(8).h(36).pl(12).pr(4).rounded(OLCU.kose).cursor_pointer()
+        .border_1().border_color("#00000000").text_size(14)
         .text_color(s.active ? t.foreground : t.muted)
+        .when(s.active, (el) => el.font_medium()).selected(s.active)
         .hover((h) => h.text_color(t.foreground)).focus((h) => h.border_color(t.accent))
         // Çift tık: Herdr yeni adı sorar.
         .on_click((e) => (e.click_count === 2 ? run("tab.rename", { id: s.id }) : run("tab.select", { id: s.id })))
-        .when(Boolean(s.status), (el) => el.child(durumNoktasi(s.status)))
+        .child(aracKaresi(programAraci(ic?.program)))
         .child(div().max_w(176).truncate().child(ad)))
       .child(this.dugme(`sekme-kapat-${s.id}`, `${ad} sekmesini kapat`, () => kapatIste({ sekme: s.id }))
-        .size(24).text_size(12).child("✕"));
+        .size(22).text_size(12)
+        .when(!kapatGorunur, (el) => el.text_color("#00000000"))
+        .focus((h) => h.text_color(t.foreground).border_color(t.accent))
+        .child("✕"));
   }
 
   render() {
     const t = renk();
+    const bolmeler = panes();
     const ogeler = [];
+    let etkinBolme = null;
     let etkin = -1;
+    let etkinSekme = null;
     const gruplar = this.gruplar();
     for (const g of gruplar) {
-      if (g.ad) ogeler.push(div().flex_none().max_w(128).truncate().pl(8).pr(4).text_size(12).text_color(t.muted).child(g.ad));
+      if (g.ad && gruplar.length > 1) ogeler.push(div().flex_none().max_w(128).truncate().pl(8).pr(4).text_size(12).text_color(t.muted).child(g.ad));
       for (const s of g.sekmeler) {
-        if (s.active) etkin = ogeler.length;
-        ogeler.push(this.sekme(s));
+        const liste = bolmeler.filter((p) => p.tab === s.id);
+        if (s.active) {
+          etkin = ogeler.length;
+          etkinSekme = s.id;
+          if (s.panes === 1 || s.zoomed) etkinBolme = liste.find((p) => p.zoomed) ?? liste[0];
+        }
+        ogeler.push(this.sekme(s, liste.find((p) => p.program?.agent) ?? liste[0]));
       }
     }
-    // Başka sekmeye geçilince ya da etkin sekmenin sırası değişince kaydır.
-    const yer = `${gruplar.flatMap((g) => g.sekmeler).find((s) => s.active)?.id}:${etkin}`;
-    if (etkin >= 0 && yer !== this.yer) {
+    const yer = `${etkinSekme}:${etkin}`;
+    if (yer !== this.yer) {
       this.yer = yer;
-      this.kaydir.scroll_to_item(etkin);
+      this.etkin = etkin;
+      if (etkin >= 0) this.kaydir.scroll_to_item(etkin);
     }
-    return h_flex().size_full().min_w_0().items_center().gap(4)
-      .child(h_flex().id("sekme-serit").flex_1().min_w_0().h_full().items_center().gap(4)
-        .overflow_x_scrollbar().track_scroll(this.kaydir)
-        .children(ogeler))
+
+    const denetimler = h_flex().flex_none().items_center().gap(4).pl(8)
+      .when(Boolean(etkinBolme), (el) => el.children(bolmeDugmeleri(etkinBolme)))
       .child(this.dugme("sekme-yeni", "Yeni sekme", () => ajanMenusuAc())
         .child(ikon("plus").text_color(t.muted)));
+    return h_flex().size_full().min_w_0().items_center().px(12)
+      .bg("#0a1416").border_b_1().border_color(t.border)
+      .child(div().w(0).flex_grow_1().min_w_0().h_full().overflow_hidden()
+        .child(h_flex().id("sekme-serit").size_full().items_center().gap(4)
+          .overflow_x_scrollbar().track_scroll(this.kaydir)
+          .on_size_change((_boyut, cx) => {
+            if (this.etkin < 0) return;
+            this.kaydir.scroll_to_item(this.etkin);
+            cx.notify();
+          })
+          .children(ogeler)))
+      .child(denetimler);
   }
 }
