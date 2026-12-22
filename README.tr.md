@@ -89,4 +89,10 @@ Arayüz varsayılan olarak İngilizcedir; Türkçe için Paddock settings → Ge
 
 ## Lisans
 
-[PolyForm Noncommercial 1.0.0](LICENSE). Üçüncü taraf malzemeler [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında.
+[PolyForm Noncommercial 1.0.0](LICENSE). Kaynağı görülebilir, ama açık kaynak lisansı değildir:
+
+- Ticari olmayan amaçlarla kullanabilir, değiştirebilir, fork edebilir ve paylaşabilirsin.
+- Değiştirmiş olsan da olmasan da paylaşırken lisansı ve bu depoyu kaynak gösteren `Required Notice` satırını eklemelisin.
+- Satmak ve ticari amaçla kullanmak yasaktır.
+
+Bu bir özettir, geçerli olan [LICENSE](LICENSE) dosyasıdır. Üçüncü taraf malzemeler [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında.
