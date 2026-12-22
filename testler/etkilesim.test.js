@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bagHatasi, bosaltilir, formProjesi, kapananlar, gorevIstegi, istekIsi, Taslaklar } from "../paket/mods/kokpit/cekirdek/etkilesim.js";
-import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+import { bagHatasi, bosaltilir, formProjesi, kapananlar, gorevIstegi, istekIsi, Taslaklar } from "../paket/mods/agent-paddock/cekirdek/etkilesim.js";
+import { dilAyarla } from "../paket/mods/agent-paddock/cekirdek/dil.js";
 
 dilAyarla("tr");
 

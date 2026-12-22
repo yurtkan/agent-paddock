@@ -24,8 +24,8 @@ registerHooks({
 });
 
 const { default: Nobet, terminalGovdesi, uzakAjanlariSec, uzakTerminalKapsami } =
-  await import("../paket/mods/kokpit/ekranlar/nobet.js");
-const { default: Sekmeler } = await import("../paket/mods/kokpit/ekranlar/sekmeler.js");
+  await import("../paket/mods/agent-paddock/ekranlar/nobet.js");
+const { default: Sekmeler } = await import("../paket/mods/agent-paddock/ekranlar/sekmeler.js");
 
 const yerel = { id: "s1", machine: null, active: false, folder: "/proje", tabs: [{ id: "yerel-tab", active: true }] };
 const yerelDiger = { id: "s2", machine: null, active: false, folder: "/proje", tabs: [{ id: "yerel-diger", active: true }] };

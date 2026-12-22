@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+import { dilAyarla } from "../paket/mods/agent-paddock/cekirdek/dil.js";
 
 dilAyarla("tr");
 
 // herdr ve proje.js yalnızca uygulamada var: ikisi de taklit edilir.
-const h = globalThis.kokpitTaklit = {};
+const h = globalThis.paddockTaklit = {};
 const modul = (adlar) => "data:text/javascript," + encodeURIComponent(
-  adlar.map((ad) => `export const ${ad} = (...a) => globalThis.kokpitTaklit.${ad}(...a);`).join("\n"));
+  adlar.map((ad) => `export const ${ad} = (...a) => globalThis.paddockTaklit.${ad}(...a);`).join("\n"));
 const taklitler = {
   herdr: modul(["agents", "hc", "panes", "readTextFile", "setShared", "shared", "spaces", "terminals",
     "watchFolder", "window", "checking", "exec", "appHome", "openOverlay", "closeOverlay", "run", "focused", "settings"]),
@@ -20,9 +20,9 @@ registerHooks({
   resolve: (ad, baglam, sonraki) => (Object.hasOwn(taklitler, ad)
     ? { url: taklitler[ad], shortCircuit: true } : sonraki(ad, baglam)),
 });
-const { ajanBul, bagliAjanDurumu, soruYanitla, projeAjanTerminalleri } = await import("../paket/mods/kokpit/ortak/yanit.js");
-const { devamRolleri } = await import("../paket/mods/kokpit/cekirdek/devam.js");
-const { bosPano, ekle, sor, yaz } = await import("../paket/mods/kokpit/cekirdek/pano.js");
+const { ajanBul, bagliAjanDurumu, soruYanitla, projeAjanTerminalleri } = await import("../paket/mods/agent-paddock/ortak/yanit.js");
+const { devamRolleri } = await import("../paket/mods/agent-paddock/cekirdek/devam.js");
+const { bosPano, ekle, sor, yaz } = await import("../paket/mods/agent-paddock/cekirdek/pano.js");
 
 let pano = ekle(bosPano(), { ad: "İş", yazan: { arac: "claude", model: "varsayılan" } }, 1);
 pano = sor(pano, 1, "Hazır mı?", [], 2, "t1");
@@ -86,10 +86,10 @@ test("kilit 90 sn geçerlidir ve yalnızca sahibi bırakır", async (t) => {
   await assert.rejects(soruYanitla(cx, erisim, "/p", gorev, "Evet"), /zaten gönderiliyor/);
   // Süre dolunca yeni gönderim kilidi alır; eskisi onu bırakamaz.
   const yeni = { sahip: "baskasi", zaman: simdi };
-  depo.set("kokpit.yanitKilidi", { [anahtar]: yeni });
+  depo.set("agent-paddock.yanitKilidi", { [anahtar]: yeni });
   bitir({ code: 0, stderr: "" });
   await ilk;
-  assert.deepEqual(depo.get("kokpit.yanitKilidi"), { [anahtar]: yeni });
+  assert.deepEqual(depo.get("agent-paddock.yanitKilidi"), { [anahtar]: yeni });
   // Uygulama kapanmış gibi kalan kilit 90 sn sonra engellemez.
   simdi += 90_000;
   h.hc = hc;
@@ -114,7 +114,7 @@ test("zaman aşımından sonra ilk tıklama yalnızca uyarır, ikincisi gönderi
   h.hc = async () => { gonderim++; return { code: 0, stderr: "" }; };
   await yanitla(cx);
   assert.equal(gonderim, 3);
-  assert.deepEqual(depo.get("kokpit.yanitBelirsiz"), {});
+  assert.deepEqual(depo.get("agent-paddock.yanitBelirsiz"), {});
 });
 
 test("izin penceresinde bekleyen ajana gönderilmez, soru açık kalır", async (t) => {
@@ -129,7 +129,7 @@ test("izin penceresinde bekleyen ajana gönderilmez, soru açık kalır", async 
   const erisim = { degistir: async () => { yazim++; return {}; } };
   await assert.rejects(soruYanitla(cx, erisim, "/p", gorev, "Evet"), /izin penceresinde/);
   assert.deepEqual([gonderim, yazim], [0, 0]);
-  assert.deepEqual(depo.get("kokpit.yanitKilidi"), {});
+  assert.deepEqual(depo.get("agent-paddock.yanitKilidi"), {});
 });
 
 test("hc çıkış kodu 9 izin durumudur", async (t) => {
@@ -145,7 +145,7 @@ test("hc çıkış kodu 9 izin durumudur", async (t) => {
 test("proje ajanının kaydında açılacak terminal vardır", async (t) => {
   const { panes, terminals } = h;
   t.after(() => { Object.assign(h, { panes, terminals }); });
-  const { projeAjani } = await import("../paket/mods/kokpit/ortak/yanit.js");
+  const { projeAjani } = await import("../paket/mods/agent-paddock/ortak/yanit.js");
   h.panes = () => [{ terminal: "t1", tab: "a" }];
   h.terminals = () => [ajan("t1"), ajan("t3", "t1")];
   assert.equal(projeAjani("/p", "t3").ac, "t1");
@@ -162,7 +162,7 @@ test("beklenen ajan verilmişse, güncel hedef farklıyken gönderilmez", async 
   const erisim = { degistir: async () => ({}) };
   await assert.rejects(soruYanitla(cx, erisim, "/p", gorev, "Evet", "t2"), /Görev başka ajana geçti/);
   assert.equal(gonderim, 0);
-  assert.deepEqual(depo.get("kokpit.yanitKilidi"), {});
+  assert.deepEqual(depo.get("agent-paddock.yanitKilidi"), {});
   await soruYanitla(cx, erisim, "/p", gorev, "Evet", "t1");
   assert.equal(gonderim, 1);
 });
@@ -199,7 +199,7 @@ test("başka projedeki canlı ajan başlatmayı engeller ve devam rolü sayılma
 });
 
 test("arama komutu ikinci pencere açmak yerine mevcut aramayı kapatır", async (t) => {
-  const { araAc, araAcik, araKapandi } = await import("../paket/mods/kokpit/ortak/git.js");
+  const { araAc, araAcik, araKapandi } = await import("../paket/mods/agent-paddock/ortak/git.js");
   const olusan = [];
   const kapanan = [];
   const oturum = new Map();
@@ -212,7 +212,7 @@ test("arama komutu ikinci pencere açmak yerine mevcut aramayı kapatır", async
   h.closeOverlay = (id) => kapanan.push(id);
   t.after(() => { delete globalThis.sessionStorage; delete h.openOverlay; delete h.closeOverlay; });
 
-  oturum.set("kokpit.araPenceresi", "eski-kimlik");
+  oturum.set("agent-paddock.araPenceresi", "eski-kimlik");
   araAc();
   assert.equal(araAcik(), "arama-1");
   assert.equal(olusan[0].props.parca, "ara");
@@ -228,11 +228,11 @@ test("arama komutu ikinci pencere açmak yerine mevcut aramayı kapatır", async
 });
 
 test("arama yeni bildirimleri bekletir ve kart ölçüden sonra köşeye yerleşir", async (t) => {
-  const { Bildirimler } = await import("../paket/mods/kokpit/ortak/bildirimler.js");
+  const { Bildirimler } = await import("../paket/mods/agent-paddock/ortak/bildirimler.js");
   const eski = { ...h };
   const acilan = [];
   const kapanan = [];
-  const oturum = new Map([["kokpit.araPenceresi", JSON.stringify({ id: "arama", son: Date.now() + 10000 })]]);
+  const oturum = new Map([["agent-paddock.araPenceresi", JSON.stringify({ id: "arama", son: Date.now() + 10000 })]]);
   globalThis.sessionStorage = { getItem: (k) => oturum.get(k) ?? null, removeItem: (k) => oturum.delete(k) };
   globalThis.window = { viewport_size: () => ({ width: 1100, height: 700 }) };
   Object.assign(h, {
@@ -257,9 +257,9 @@ test("arama yeni bildirimleri bekletir ve kart ölçüden sonra köşeye yerleş
   bildirimler.erisim = { esitle() {}, oku: () => ({ durum: "dolu", gorevler: [{ yol: "/p", gorev }] }) };
   bildirimler.tik(cx);
   assert.equal(acilan.length, 0);
-  oturum.set("kokpit.araPenceresi", JSON.stringify({ id: "arama", son: Date.now() - 1 }));
+  oturum.set("agent-paddock.araPenceresi", JSON.stringify({ id: "arama", son: Date.now() - 1 }));
   bildirimler.tik(cx);
-  assert.equal(oturum.has("kokpit.araPenceresi"), false);
+  assert.equal(oturum.has("agent-paddock.araPenceresi"), false);
   assert.equal(acilan[0].props.icerikBoyu, null);
   assert.equal(acilan[0].width, 400);
   assert.equal(acilan[0].height, undefined);

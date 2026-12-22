@@ -1,23 +1,23 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { kabukYolu } from "../paket/mods/kokpit/cekirdek/kabuk.js";
-import { ayir, bagla, bosPano, coz, devret, ekle, olcutIsaretle, sor, yanitlaSoru, yaz } from "../paket/mods/kokpit/cekirdek/pano.js";
-import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+import { kabukYolu } from "../paket/mods/agent-paddock/cekirdek/kabuk.js";
+import { ayir, bagla, bosPano, coz, devret, ekle, olcutIsaretle, sor, yanitlaSoru, yaz } from "../paket/mods/agent-paddock/cekirdek/pano.js";
+import { dilAyarla } from "../paket/mods/agent-paddock/cekirdek/dil.js";
 
 dilAyarla("tr");
 
-const panoKomutu = fileURLToPath(new URL("../paket/mods/kokpit/araclar/pano.mjs", import.meta.url));
+const panoKomutu = fileURLToPath(new URL("../paket/mods/agent-paddock/araclar/pano.mjs", import.meta.url));
 const calistir = promisify(execFile);
 
-// Her test kendi proje ve ev klasöründe: ~/.kokpit'e dokunulmaz.
+// Her test kendi proje ve ev klasöründe: ~/.agent-paddock'e dokunulmaz.
 async function ortam(t) {
-  const [proje, ev] = await Promise.all(["proje", "ev"].map((ad) => mkdtemp(join(tmpdir(), `kokpit-${ad}-`))));
+  const [proje, ev] = await Promise.all(["proje", "ev"].map((ad) => mkdtemp(join(tmpdir(), `agent-paddock-${ad}-`))));
   t.after(() => Promise.all([proje, ev].map((k) => rm(k, { recursive: true, force: true }))));
   const env = { ...process.env, HOME: ev, USERPROFILE: ev };
   delete env.HC_TERMINAL_ID;
@@ -56,7 +56,7 @@ test("izinsiz ya da geçersiz işlem çalışmaz ve klasör açmaz", async (t) =
   await assert.rejects(stat(join(o.proje, ".herdr")), { code: "ENOENT" });
 });
 
-const geriDosyalari = async (o) => readdir(join(o.ev, ".kokpit", "geri")).catch(() => []);
+const geriDosyalari = async (o) => readdir(join(o.ev, ".agent-paddock", "geri")).catch(() => []);
 
 test("geri alma sırayla çalışır ve sonNo düşmez", async (t) => {
   const o = await ortam(t);
@@ -76,14 +76,14 @@ test("geri alma kaydı işlem kimliğiyle saklanır; yol ve özet eşleşmezse r
   const o = await ortam(t);
   const baska = await ortam(t);
   const adim = await o.islem("ekle", { ad: "Biz" });
-  const dosya = join(o.ev, ".kokpit", "geri", `${adim.kimlik}.json`);
+  const dosya = join(o.ev, ".agent-paddock", "geri", `${adim.kimlik}.json`);
   const kayit = JSON.parse(await readFile(dosya, "utf8"));
   assert.deepEqual(Object.keys(kayit).sort(), ["onceki", "ozet", "yol"]);
   assert.equal(kayit.ozet, adim.ozet);
   assert.deepEqual(coz(kayit.onceki).gorevler, []);
   // Aynı içerikli başka pano: kimlik o panoya ait değil.
   await baska.islem("ekle", { ad: "Biz" });
-  await writeFile(join(baska.ev, ".kokpit", "geri", `${adim.kimlik}.json`), JSON.stringify(kayit));
+  await writeFile(join(baska.ev, ".agent-paddock", "geri", `${adim.kimlik}.json`), JSON.stringify(kayit));
   await assert.rejects(baska.geriAl(adim.kimlik), hata("belongs to another board"));
   await o.komut(["ekle", "Başkası"]);
   await assert.rejects(o.geriAl(adim.kimlik), hata("The board changed in the meantime"));
@@ -151,8 +151,8 @@ test("aynı anda iki işlem ve geri alma sonrasında zincir sonuna kadar geri al
 
 test("geri alma kaydı yazılamazsa işlem yine başarılıdır", async (t) => {
   const o = await ortam(t);
-  await mkdir(join(o.ev, ".kokpit"));
-  await writeFile(join(o.ev, ".kokpit", "geri"), "klasör değil");
+  await mkdir(join(o.ev, ".agent-paddock"));
+  await writeFile(join(o.ev, ".agent-paddock", "geri"), "klasör değil");
   const sonuc = await o.islem("ekle", { ad: "Bir" });
   assert.equal(sonuc.kimlik, undefined);
   assert.deepEqual(await adlar(o), ["Bir"]);
@@ -243,4 +243,13 @@ test("Windows yolunda sondaki ters eğik çizgi kapanış tırnağını kaçırm
   assert.equal(kabukYolu("C:\\", "windows"), '"C:\\\\"');
   assert.equal(kabukYolu("C:\\a b\\", "windows"), '"C:\\a b\\\\"');
   assert.equal(kabukYolu("C:\\a", "windows"), '"C:\\a"');
+});
+
+test("eski .kokpit klasöründeki geri alma kaydı taşınır ve kullanılır", async (t) => {
+  const o = await ortam(t);
+  const ekleme = await o.islem("ekle", { ad: "Bir" });
+  await rename(join(o.ev, ".agent-paddock"), join(o.ev, ".kokpit"));
+  await o.geriAl(ekleme.kimlik);
+  assert.deepEqual(await adlar(o), []);
+  await assert.rejects(stat(join(o.ev, ".kokpit", "geri")), { code: "ENOENT" });
 });

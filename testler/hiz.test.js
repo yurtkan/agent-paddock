@@ -5,11 +5,11 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ara, bildirimGizli, bildirimYerlesimi, sonSecim, soruKimligi } from "../paket/mods/kokpit/cekirdek/hiz.js";
-import { ajanArgv, ayarlariCoz, gorevVarsayilanlari } from "../paket/mods/kokpit/cekirdek/ayarlar.js";
-import { devamRolleri, oturumKaydi, oturumSecenArgv, panoDurumu, surdurmeArgv } from "../paket/mods/kokpit/cekirdek/devam.js";
-import { tuslariBirlestir } from "../paket/mods/kokpit/cekirdek/tuslar.js";
-import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+import { ara, bildirimGizli, bildirimYerlesimi, sonSecim, soruKimligi } from "../paket/mods/agent-paddock/cekirdek/hiz.js";
+import { ajanArgv, ayarlariCoz, gorevVarsayilanlari } from "../paket/mods/agent-paddock/cekirdek/ayarlar.js";
+import { devamRolleri, oturumKaydi, oturumSecenArgv, panoDurumu, surdurmeArgv } from "../paket/mods/agent-paddock/cekirdek/devam.js";
+import { tuslariBirlestir } from "../paket/mods/agent-paddock/cekirdek/tuslar.js";
+import { dilAyarla } from "../paket/mods/agent-paddock/cekirdek/dil.js";
 
 dilAyarla("tr");
 
@@ -110,18 +110,18 @@ test("sürdürme doğru rol, araç, adres ve doğrulanmış oturum kimliğini ku
 test("paket tuşları global ve terminal eşlemelerini gölgelemez", () => {
   const mevcut = { global: { "cmd-k": "app.palette" }, terminal: { "ctrl-k": "terminal" } };
   const { sonuc, atlanan } = tuslariBirlestir(mevcut, {
-    "layout:kokpit": { "cmd-k": "kokpit.ara", "ctrl-shift-k": "kokpit.ara" },
-    "mod:kokpit": { "ctrl-k": "kokpit.ara" },
+    "layout:agent-paddock": { "cmd-k": "agent-paddock.ara", "ctrl-shift-k": "agent-paddock.ara" },
+    "mod:agent-paddock": { "ctrl-k": "agent-paddock.ara" },
   });
   assert.deepEqual(sonuc.global, mevcut.global);
   assert.deepEqual(sonuc.terminal, mevcut.terminal);
-  assert.deepEqual(sonuc["layout:kokpit"], { "ctrl-shift-k": "kokpit.ara" });
+  assert.deepEqual(sonuc["layout:agent-paddock"], { "ctrl-shift-k": "agent-paddock.ara" });
   assert.equal(atlanan.length, 2);
 });
 
-const pano = fileURLToPath(new URL("../paket/mods/kokpit/araclar/pano.mjs", import.meta.url));
+const pano = fileURLToPath(new URL("../paket/mods/agent-paddock/araclar/pano.mjs", import.meta.url));
 test("ayar yazımı eski metni karşılaştırır, bozuk dosyayı ve sembolik bağı korur", (t) => {
-  const yol = mkdtempSync(join(tmpdir(), "kokpit-p7-"));
+  const yol = mkdtempSync(join(tmpdir(), "agent-paddock-p7-"));
   t.after(() => rmSync(yol, { recursive: true, force: true }));
   const dosya = join(yol, ".herdr", "ayarlar.json");
   const ayarlar = { talimat: "Ölçütleri doğrula." };
@@ -141,7 +141,7 @@ test("ayar yazımı eski metni karşılaştırır, bozuk dosyayı ve sembolik ba
 });
 
 test("oturum kimliğini yalnızca göreve bağlı terminal kaydeder", (t) => {
-  const yol = mkdtempSync(join(tmpdir(), "kokpit-p7-"));
+  const yol = mkdtempSync(join(tmpdir(), "agent-paddock-p7-"));
   t.after(() => rmSync(yol, { recursive: true, force: true }));
   const komut = (adres, ...args) => execFileSync(process.execPath, [pano, "--proje", yol, ...args],
     { encoding: "utf8", stdio: "pipe", env: { ...process.env, HC_TERMINAL_ID: adres } });

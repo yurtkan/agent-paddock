@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listede, vurguTasi } from "../paket/mods/kokpit/cekirdek/secim.js";
+import { listede, vurguTasi } from "../paket/mods/agent-paddock/cekirdek/secim.js";
 
 const liste = [["a", "A"], ["b", "B"], ["c", "C"]];
 

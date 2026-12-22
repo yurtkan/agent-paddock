@@ -1,5 +1,16 @@
+# Local trial Herdr, work notes and agent settings
 .deneme/
-.claude/settings.local.json
-node_modules/
-.DS_Store
 .is/
+.claude/settings.local.json
+
+# Board and project settings written by Agent Paddock
+.herdr/
+graphify-out/
+
+node_modules/
+*.log
+*.tmp
+.env
+.env.*
+.DS_Store
+Thumbs.db

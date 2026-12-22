@@ -5,7 +5,7 @@
 #           scripts/ornek.sh kapat KLASOR  (yalnızca bu kurulumun açtıklarını kapatır)
 set -eu
 KOK="$(cd "$(dirname "$0")/.." && pwd)"
-export KOK HERDR_APP_HOME="$KOK/.deneme" HC_SESSION=kokpit-deneme HERDR_TELEMETRY=0 HERDR_APP_NO_UPDATE=1
+export KOK HERDR_APP_HOME="$KOK/.deneme" HC_SESSION=agent-paddock-deneme HERDR_TELEMETRY=0 HERDR_APP_NO_UPDATE=1
 unset HC_TERMINAL_ID
 
 # Klasörü bu kurulumdaki projelerden biri olan space kimlikleri.
@@ -52,17 +52,17 @@ depo() { # ad dal ileti dakika kirli
   P="$K/$1"
   mkdir "$P"
   git -C "$P" init -q -b "$2"
-  echo "örnek" >"$P/BENIOKU.md"
-  git -C "$P" add BENIOKU.md
+  echo "sample" >"$P/README.md"
+  git -C "$P" add README.md
   T="$(($(date +%s) - $4 * 60)) +0000"
   GIT_AUTHOR_DATE="$T" GIT_COMMITTER_DATE="$T" \
-    git -C "$P" -c user.name=ornek -c user.email=ornek@example.invalid -c commit.gpgsign=false commit -q -m "$3"
+    git -C "$P" -c user.name=sample -c user.email=sample@example.invalid -c commit.gpgsign=false commit -q -m "$3"
   i=0
-  while [ "$i" -lt "$5" ]; do i=$((i + 1)); echo "$i" >"$P/degisen-$i.txt"; done
+  while [ "$i" -lt "$5" ]; do i=$((i + 1)); echo "$i" >"$P/changed-$i.txt"; done
 }
-depo mobil-uygulama cevrimdisi-kuyruk "Kuyruk kaydı eklendi" 4 7
-depo web-sitesi menu-duzeni "Menü klavyeyle geziliyor" 18 4
-depo api-servisi main "Sayfalama testleri" 11 0
+depo mobile-app offline-queue "Add queue record" 4 7
+depo website menu-layout "Make the menu keyboard navigable" 18 4
+depo api-service main "Add pagination tests" 11 0
 
 # Sahte ajan: durumunu OSC 7501 ile bildirir, ekrana metin basar, gelen yanıtı yankılar.
 cat >"$K/.araclar/ajan" <<'AJAN'
@@ -84,9 +84,9 @@ space_ac() {
   done
   echo "$1 için space açılamadı." >&2; return 1
 }
-S_MOBIL="$(space_ac mobil-uygulama)"
-S_WEB="$(space_ac web-sitesi)"
-S_API="$(space_ac api-servisi)"
+S_MOBIL="$(space_ac mobile-app)"
+S_WEB="$(space_ac website)"
+S_API="$(space_ac api-service)"
 
 ajan() { # ad arac durum space proje ust metin
   ust=""
@@ -99,13 +99,13 @@ ajan() { # ad arac durum space proje ust metin
   echo "ajan $adres" >>"$K/.ornek"
   echo "$adres"
 }
-A="$(ajan yonetici claude working "$S_MOBIL" mobil-uygulama "" 'Plan onaylandı, paketler dağıtıldı.\n\n● oturum-yenileme   → kod-1 (Claude Sonnet)\n● çevrimdışı-kuyruk → kod-2 (Codex Sol)\n● bildirim-ayarları → denetci (Codex Sol)\n\nAjanlar bekleniyor…')"
-KOD1="$(ajan kod-1 claude working "$S_MOBIL" mobil-uygulama "$A" '● src/auth/session.ts düzenleniyor\n  + const kalan = bitis - Date.now()\n  + if (kalan < ESIK) await yenile()\n\n● npm test -- auth\n  ✓ süresi dolan oturumu yeniler\n  ✓ eşzamanlı isteklerde tek yenileme yapar\n  … 6 test daha çalışıyor')"
-KOD2="$(ajan kod-2 codex blocked "$S_MOBIL" mobil-uygulama "$A" 'src/queue/store.ts yazıldı.\n\nYerel veritabanını yükselten migration çalıştırılsın mı?\n\n  npm run migrate:local')"
-DEN="$(ajan denetci codex working "$S_MOBIL" mobil-uygulama "$A" '● git diff main...bildirim-ayarlari\n  3 dosya incelendi\n\nKalan dosyalar okunuyor…')"
-ajan deneme claude working "$S_MOBIL" mobil-uygulama "$A" '● Açılış süresi ölçülüyor\n  3 ölçümden 2’si bitti' >/dev/null
-WEB="$(ajan web-denetci codex working "$S_WEB" web-sitesi "$A" '● git diff main...menu-duzeni\n  4 dosya incelendi\n\norta | src/menu.tsx:48 | Esc menüyü kapatmıyor\ndüşük | src/menu.css:12 | kullanılmayan kural')"
-API="$(ajan api-kod claude done "$S_API" api-servisi "$A" '✓ 24 test geçti\n\nSayfalama tamamlandı. Rapor yazıldı:\n  rapor/sayfalama.md')"
+A="$(ajan manager claude working "$S_MOBIL" mobile-app "" 'Plan approved, work packages assigned.\n\n● session-refresh       → writer-1 (Claude Sonnet)\n● offline-queue         → writer-2 (Codex Sol)\n● notification-settings → reviewer (Codex Sol)\n\nWaiting for agents…')"
+KOD1="$(ajan writer-1 claude working "$S_MOBIL" mobile-app "$A" '● Editing src/auth/session.ts\n  + const left = expiresAt - Date.now()\n  + if (left < THRESHOLD) await refresh()\n\n● npm test -- auth\n  ✓ refreshes an expired session\n  ✓ refreshes once for concurrent requests\n  … 6 more tests running')"
+KOD2="$(ajan writer-2 codex blocked "$S_MOBIL" mobile-app "$A" 'Wrote src/queue/store.ts.\n\nRun the migration that upgrades the local database?\n\n  npm run migrate:local')"
+DEN="$(ajan reviewer codex working "$S_MOBIL" mobile-app "$A" '● git diff main...notification-settings\n  3 files reviewed\n\nReading the remaining files…')"
+ajan tester claude working "$S_MOBIL" mobile-app "$A" '● Measuring startup time\n  2 of 3 runs finished' >/dev/null
+WEB="$(ajan web-reviewer codex working "$S_WEB" website "$A" '● git diff main...menu-layout\n  4 files reviewed\n\nmedium | src/menu.tsx:48 | Esc does not close the menu\nlow    | src/menu.css:12 | unused rule')"
+API="$(ajan api-writer claude done "$S_API" api-service "$A" '✓ 24 tests passed\n\nPagination finished. Report written:\n  report/pagination.md')"
 
 # Ajanların sekmeleri açıldı; space'lerin ilk boş kabuk sekmesi kapatılır.
 sleep 1
@@ -116,7 +116,7 @@ herdr-app ls | node -e 'const ids=process.argv.slice(1);const v=JSON.parse(requi
 K="$K" KOD1="$KOD1" KOD2="$KOD2" DEN="$DEN" WEB="$WEB" API="$API" node --input-type=module <<'PANO'
 import { mkdirSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-const { coz, yaz } = await import(pathToFileURL(`${process.env.KOK}/paket/mods/kokpit/cekirdek/pano.js`));
+const { coz, yaz } = await import(pathToFileURL(`${process.env.KOK}/paket/mods/agent-paddock/cekirdek/pano.js`));
 const e = process.env;
 const simdi = Date.now();
 const DK = 60_000;
@@ -127,37 +127,37 @@ const gorev = (no, ad, asama, yazan, denetleyen, ek = {}) => {
   const bitti = asama === "bitti" ? simdi - (no % 6) * GUN - 60 * DK : null;
   return {
     no, ad, asama, yazan: arac(yazan), denetleyen: arac(denetleyen), yazanAjan: null, denetleyenAjan: null, bagimli: [],
-    olcut: [{ ad: "Testler geçiyor", tamam: bitti !== null }, { ad: "Denetim bulgusu kalmadı", tamam: bitti !== null }],
+    olcut: [{ ad: "Tests pass", tamam: bitti !== null }, { ad: "No review findings left", tamam: bitti !== null }],
     soru: null, oncekiAsama: null, olusma: simdi - 8 * GUN, degisme: bitti ?? simdi - 20 * DK,
     ...(bitti !== null && { bitis: bitti }), ...ek,
   };
 };
 const panolar = {
-  "mobil-uygulama": [7, [
-    gorev(1, "Oturum süresi dolmadan yenilensin", "yapiliyor", "Sonnet", "Sol", { yazanAjan: e.KOD1 }),
-    gorev(2, "Çevrimdışı işlem kuyruğu", "bekliyor", "Sol", "Sonnet", {
+  "mobile-app": [7, [
+    gorev(1, "Refresh the session before it expires", "yapiliyor", "Sonnet", "Sol", { yazanAjan: e.KOD1 }),
+    gorev(2, "Offline action queue", "bekliyor", "Sol", "Sonnet", {
       yazanAjan: e.KOD2, bagimli: [], oncekiAsama: "yapiliyor",
-      soru: { metin: "Yerel veritabanını yükselten migration çalıştırılsın mı?", aciklama: "Kuyruk kodu yazıldı. Şema yükselmeden testler çalışmıyor.",
-        secenekler: ["Evet, bir kez çalıştır", "Hayır"], zaman: simdi - 4 * DK, ajan: e.KOD2 },
+      soru: { metin: "Run the migration that upgrades the local database?", aciklama: "The queue code is written. Tests do not run until the schema is upgraded.",
+        secenekler: ["Yes, run it once", "No"], zaman: simdi - 4 * DK, ajan: e.KOD2 },
     }),
-    gorev(3, "Bildirim ayarları ekranı", "denetim", "Sonnet", "Sol", { denetleyenAjan: e.DEN }),
-    gorev(4, "Profil fotoğrafı yükleme", "plan", "Sol", "Sonnet", { bagimli: [1] }),
-    gorev(5, "Hata iletilerini sadeleştir", "plan", "Luna", "Sonnet"),
-    gorev(6, "Giriş ekranı testleri", "bitti", "Hydrogen", "Sol"),
-    gorev(7, "Tema değişkenleri", "bitti", "Sonnet", "Sol"),
+    gorev(3, "Notification settings screen", "denetim", "Sonnet", "Sol", { denetleyenAjan: e.DEN }),
+    gorev(4, "Profile photo upload", "plan", "Sol", "Sonnet", { bagimli: [1] }),
+    gorev(5, "Simplify error messages", "plan", "Luna", "Sonnet"),
+    gorev(6, "Sign-in screen tests", "bitti", "Hydrogen", "Sol"),
+    gorev(7, "Theme variables", "bitti", "Sonnet", "Sol"),
   ]],
-  "web-sitesi": [10, [
-    gorev(8, "Klavye ile gezilen menü", "denetim", "Sonnet", "Sol", { denetleyenAjan: e.WEB }),
-    gorev(9, "İletişim formu doğrulaması", "plan", "Sol", "Sonnet"),
-    gorev(10, "Görselleri küçült", "bitti", "Luna", "Sonnet"),
+  "website": [10, [
+    gorev(8, "Keyboard navigable menu", "denetim", "Sonnet", "Sol", { denetleyenAjan: e.WEB }),
+    gorev(9, "Contact form validation", "plan", "Sol", "Sonnet"),
+    gorev(10, "Compress images", "bitti", "Luna", "Sonnet"),
   ]],
-  "api-servisi": [12, [
-    gorev(11, "Liste uçlarına sayfalama", "bekliyor", "Sonnet", "Sol", {
+  "api-service": [12, [
+    gorev(11, "Paginate list endpoints", "bekliyor", "Sonnet", "Sol", {
       yazanAjan: e.API, oncekiAsama: "denetim",
-      soru: { metin: "Sayfalama tamamlandı. Onaylıyor musun?", aciklama: "24 test geçti, Codex denetiminde açık bulgu kalmadı.",
-        secenekler: ["Onayla", "Geri gönder"], zaman: simdi - 11 * DK, ajan: e.API },
+      soru: { metin: "Pagination is finished. Do you approve?", aciklama: "24 tests passed and the Codex review has no open findings.",
+        secenekler: ["Approve", "Send back"], zaman: simdi - 11 * DK, ajan: e.API },
     }),
-    gorev(12, "Hız sınırı", "bitti", "Sonnet", "Sol"),
+    gorev(12, "Rate limit", "bitti", "Sonnet", "Sol"),
   ]],
 };
 for (const [proje, [sonNo, gorevler]] of Object.entries(panolar)) {

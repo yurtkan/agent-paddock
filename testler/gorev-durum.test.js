@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bolunmusAjani, onayBekliyor, terminalAdaylari, terminalKarari } from "../paket/mods/kokpit/cekirdek/gorev-durum.js";
-import { bosPano, ekle, sor, tasi } from "../paket/mods/kokpit/cekirdek/pano.js";
+import { bolunmusAjani, onayBekliyor, terminalAdaylari, terminalKarari } from "../paket/mods/agent-paddock/cekirdek/gorev-durum.js";
+import { bosPano, ekle, sor, tasi } from "../paket/mods/agent-paddock/cekirdek/pano.js";
 
 const denetimde = () => tasi(tasi(ekle(bosPano(), { ad: "İş", yazan: { arac: "claude", model: "varsayılan" } }, 1),
   1, "yapiliyor", 2), 1, "denetim", 3);

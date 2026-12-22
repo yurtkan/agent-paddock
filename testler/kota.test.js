@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { agyCoz, claudeCoz, codexCoz, haftalikNoktalar, kotaGecmisiEkle, tahmin } from "../paket/mods/kokpit/cekirdek/kota.js";
-import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+import { agyCoz, claudeCoz, codexCoz, haftalikNoktalar, kotaGecmisiEkle, tahmin } from "../paket/mods/agent-paddock/cekirdek/kota.js";
+import { dilAyarla } from "../paket/mods/agent-paddock/cekirdek/dil.js";
 
 dilAyarla("tr");
 
@@ -49,7 +49,7 @@ test("60 saniyelik kilit sona erince geciken kota sonucu yeni sonucu ezmez", asy
   let veri;
   const istekler = [];
   t.mock.method(Date, "now", () => zaman);
-  const taklit = Symbol.for("kokpit-kota-veri-test");
+  const taklit = Symbol.for("agent-paddock-kota-veri-test");
   globalThis[taklit] = {
     checking: () => false,
     knownAgents: async () => [],
@@ -61,13 +61,13 @@ test("60 saniyelik kilit sona erince geciken kota sonucu yeni sonucu ezmez", asy
     localStorage: { getItem: () => null, setItem: () => {} },
   };
   t.after(() => { delete globalThis[taklit]; });
-  const yol = new URL("../paket/mods/kokpit/ortak/kota-veri.js", import.meta.url);
+  const yol = new URL("../paket/mods/agent-paddock/ortak/kota-veri.js", import.meta.url);
   const cekirdek = new URL("../cekirdek/kota.js", yol).href;
   const kaynak = readFileSync(yol, "utf8")
     .replace(/import .* from "(herdr|\.\/proje\.js|\.\/kota\.js)";\n/g, "")
     .replace('"../cekirdek/kota.js"', JSON.stringify(cekirdek))
     .replace('"../cekirdek/dil.js"', JSON.stringify(new URL("../cekirdek/dil.js", yol).href)) +
-    '\nconst { checking, knownAgents, setShared, shared, window, etkinEkran, kotaOku, localStorage } = globalThis[Symbol.for("kokpit-kota-veri-test")];';
+    '\nconst { checking, knownAgents, setShared, shared, window, etkinEkran, kotaOku, localStorage } = globalThis[Symbol.for("agent-paddock-kota-veri-test")];';
   const { kotaOkunuyor, kotaYenile } = await import("data:text/javascript;base64," + Buffer.from(kaynak).toString("base64"));
 
   const eski = kotaYenile("terminal");
@@ -109,13 +109,13 @@ const agyVerisi = {
 };
 
 function geciciEv(t) {
-  const ev = mkdtempSync(join(tmpdir(), "kokpit-kota-"));
+  const ev = mkdtempSync(join(tmpdir(), "agent-paddock-kota-"));
   t.after(() => rmSync(ev, { recursive: true, force: true }));
   return ev;
 }
 
 function betikYolu(betik) {
-  return fileURLToPath(new URL("../paket/mods/kokpit/araclar/" + betik, import.meta.url));
+  return fileURLToPath(new URL("../paket/mods/agent-paddock/araclar/" + betik, import.meta.url));
 }
 
 function ortam(ev) {
@@ -188,8 +188,8 @@ test("Kota komutu blok sınırındaki Codex kaydını bulur ve bozuk Claude dosy
   const ev = geciciEv(t);
   const oturumlar = join(ev, "codex", "sessions", "2026", "12", "22");
   mkdirSync(oturumlar, { recursive: true });
-  mkdirSync(join(ev, ".kokpit"));
-  writeFileSync(join(ev, ".kokpit", "claude-kota.json"), "{");
+  mkdirSync(join(ev, ".agent-paddock"));
+  writeFileSync(join(ev, ".agent-paddock", "claude-kota.json"), "{");
   const eski = JSON.stringify({ payload: { rate_limits: { primary: { used_percent: 1, window_minutes: 300 } } } });
   const yeni = JSON.stringify({
     timestamp: new Date(simdi).toISOString(),
@@ -301,7 +301,7 @@ test("Windows'ta yalnızca .cmd varsa Antigravity veri yok iletisi döndürür",
 });
 
 test("Herdr giriş kabuğuna 15 sn, kota betiğine 20 sn verir ve Node yolunu saklar", async (t) => {
-  const taklit = Symbol.for("kokpit-kota-test-herdr");
+  const taklit = Symbol.for("agent-paddock-kota-test-herdr");
   const cagrilar = [];
   globalThis[taklit] = {
     appHome: () => "/Herdr Test",
@@ -310,17 +310,17 @@ test("Herdr giriş kabuğuna 15 sn, kota betiğine 20 sn verir ve Node yolunu sa
     async exec(komut, args, opts) {
       cagrilar.push({ komut, args, opts });
       if (komut === "node") throw new Error("PATH boş");
-      const stdout = komut === "/bin/sh" ? "__kokpit_node__/nvm/node\n" : '{"okundu":1,"araclar":[]}';
+      const stdout = komut === "/bin/sh" ? "__paddock_node__/nvm/node\n" : '{"okundu":1,"araclar":[]}';
       return { code: 0, stdout, stderr: "" };
     },
   };
   t.after(() => { delete globalThis[taklit]; });
-  const yol = new URL("../paket/mods/kokpit/ortak/kota.js", import.meta.url);
+  const yol = new URL("../paket/mods/agent-paddock/ortak/kota.js", import.meta.url);
   const kaynak = readFileSync(yol, "utf8")
     .replace('"../cekirdek/dil.js"', JSON.stringify(new URL("../cekirdek/dil.js", yol).href))
     .replace(
     /import .* from "herdr";/,
-    'const { exec, appHome, checking, window } = globalThis[Symbol.for("kokpit-kota-test-herdr")];',
+    'const { exec, appHome, checking, window } = globalThis[Symbol.for("agent-paddock-kota-test-herdr")];',
   );
   const { kotaOku, nodeCalistir } = await import("data:text/javascript;base64," + Buffer.from(kaynak).toString("base64"));
   assert.deepEqual(await kotaOku(), { okundu: 1, araclar: [] });
@@ -328,13 +328,13 @@ test("Herdr giriş kabuğuna 15 sn, kota betiğine 20 sn verir ve Node yolunu sa
   assert.deepEqual(cagrilar.map(({ komut, opts }) => [komut, opts.timeout]), [
     ["node", 5000], ["/bin/sh", 15_000], ["/nvm/node", 20_000], ["/nvm/node", 30_000],
   ]);
-  assert.deepEqual(cagrilar[3].args, ["/Herdr Test/mods/kokpit/araclar/pano.mjs", "liste"]);
+  assert.deepEqual(cagrilar[3].args, ["/Herdr Test/mods/agent-paddock/araclar/pano.mjs", "liste"]);
   assert.equal(cagrilar[3].opts.cwd, "/proje");
 });
 
 test("Claude durum satırı tek satır yazar ve yalnızca kota alanlarını saklar", (t) => {
   const ev = geciciEv(t);
-  const dosya = join(ev, ".kokpit", "claude-kota.json");
+  const dosya = join(ev, ".agent-paddock", "claude-kota.json");
   const durum = (veri) => calistir("claude-durum.mjs", ev, veri);
   const girdi = JSON.stringify({
     model: { display_name: "Claude\nSonnet" },
@@ -348,7 +348,7 @@ test("Claude durum satırı tek satır yazar ve yalnızca kota alanlarını sakl
   assert.deepEqual(Object.keys(kayit).sort(), ["rate_limits", "veriZamani"]);
   assert.ok(Number.isFinite(kayit.veriZamani));
   assert.deepEqual(kayit.rate_limits, claudeVerisi);
-  assert.deepEqual(readdirSync(join(ev, ".kokpit")), ["claude-kota.json"]);
+  assert.deepEqual(readdirSync(join(ev, ".agent-paddock")), ["claude-kota.json"]);
   const { araclar } = JSON.parse(calistir("kota.mjs", ev));
   assert.equal(araclar[0].durum, "tamam");
   assert.equal(araclar[0].veriZamani, kayit.veriZamani);
@@ -360,14 +360,14 @@ test("Claude durum satırı tek satır yazar ve yalnızca kota alanlarını sakl
 
 test("Claude önbelleğe yazamadığında durum satırını korur", (t) => {
   const ev = geciciEv(t);
-  writeFileSync(join(ev, ".kokpit"), "klasör değil");
+  writeFileSync(join(ev, ".agent-paddock"), "klasör değil");
   const girdi = JSON.stringify({ rate_limits: { five_hour: claudeVerisi.five_hour } });
   assert.equal(calistir("claude-durum.mjs", ev, girdi), "Claude · Context — · 5 h 41%\n");
 });
 
 test("Claude aynı kota ölçümü geldiğinde veri zamanını yeniler", (t) => {
   const ev = geciciEv(t);
-  const dosya = join(ev, ".kokpit", "claude-kota.json");
+  const dosya = join(ev, ".agent-paddock", "claude-kota.json");
   calistir("claude-durum.mjs", ev, JSON.stringify({ rate_limits: claudeVerisi }));
   const eskiZaman = Date.UTC(2025, 0, 1);
   writeFileSync(dosya, JSON.stringify({ veriZamani: eskiZaman, rate_limits: claudeVerisi }));
@@ -380,7 +380,7 @@ test("Claude aynı kota ölçümü geldiğinde veri zamanını yeniler", (t) => 
 
 test("Claude pencereleri birleştirir ve eski ya da gerileyen kota verisini yazmaz", (t) => {
   const ev = geciciEv(t);
-  const dosya = join(ev, ".kokpit", "claude-kota.json");
+  const dosya = join(ev, ".agent-paddock", "claude-kota.json");
   const yaz = (rate_limits) => calistir("claude-durum.mjs", ev, JSON.stringify({ rate_limits }));
   const oku = () => readFileSync(dosya, "utf8");
   const pencere = claudeVerisi.five_hour;
@@ -417,6 +417,6 @@ test("Eşzamanlı Claude durum satırları birbirinin penceresini silmez", async
     const [kod] = await once(surec, "close");
     assert.equal(kod, 0, stderr);
   }));
-  const kayit = JSON.parse(readFileSync(join(ev, ".kokpit", "claude-kota.json"), "utf8"));
+  const kayit = JSON.parse(readFileSync(join(ev, ".agent-paddock", "claude-kota.json"), "utf8"));
   assert.deepEqual(kayit.rate_limits, claudeVerisi);
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Gecmis, sirada } from "../paket/mods/kokpit/cekirdek/gecmis.js";
+import { Gecmis, sirada } from "../paket/mods/agent-paddock/cekirdek/gecmis.js";
 
 test("yazımlar proje başına çağrı sırasıyla geçmişe girer; hata kuyruğu durdurmaz", async () => {
   const gecmis = new Gecmis();

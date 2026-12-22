@@ -3,10 +3,10 @@
 // 2×kat piksel. Retina'da 1:1, 1x ekranda tam 2:1 basılır: pikseller keskin kalır.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { ortakOdaCiz, ofisTahta, ofisSaksi } from "../paket/mods/kokpit/cekirdek/ofis-plan.js";
+import { ortakOdaCiz, ofisTahta, ofisSaksi } from "../paket/mods/agent-paddock/cekirdek/ofis-plan.js";
 
 const KATLAR = [2, 2.5, 3, 3.5, 4];
-const KOK = new URL("../paket/mods/kokpit/", import.meta.url);
+const KOK = new URL("../paket/mods/agent-paddock/", import.meta.url);
 const CIKIS = new URL("ekranlar/ofis/", KOK);
 
 // Araç renkleri temanın tek kaynağından okunur.

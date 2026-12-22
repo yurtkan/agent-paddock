@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ajanTerminali, altTerminaller } from "../paket/mods/kokpit/cekirdek/alt.js";
+import { ajanTerminali, altTerminaller } from "../paket/mods/agent-paddock/cekirdek/alt.js";
 
 const t = (address, parent, ek = {}) => ({ address, parent, die_with_parent: true, labels: {}, state: "live", ...ek });
 const adresler = (liste) => liste.map((x) => x.address);

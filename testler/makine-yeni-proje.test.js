@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 
-const taklit = globalThis.kokpitMakineTaklit = {};
+const taklit = globalThis.paddockMakineTaklit = {};
 const modul = (icerik) => "data:text/javascript," + encodeURIComponent(icerik);
 const yonlendir = (adlar) => modul(adlar.map((ad) =>
-  `export const ${ad} = (...a) => globalThis.kokpitMakineTaklit.${ad}(...a);`).join("\n"));
+  `export const ${ad} = (...a) => globalThis.paddockMakineTaklit.${ad}(...a);`).join("\n"));
 const proje = yonlendir(["anahtarYol", "ekranaGit", "menuEni", "projeler", "projeSec", "seciliProje",
   "klasorAdi", "platform", "yeniKimlik"]);
 const moduller = {
@@ -26,8 +26,8 @@ registerHooks({
     ? { url: moduller[ad], shortCircuit: true } : sonraki(ad, baglam)),
 });
 
-const { makineMenuAc, makineSec } = await import("../paket/mods/kokpit/ortak/ayarlar.js");
-const { default: YeniProje } = await import("../paket/mods/kokpit/ekranlar/yeni-proje.js");
+const { makineMenuAc, makineSec } = await import("../paket/mods/agent-paddock/ortak/ayarlar.js");
+const { default: YeniProje } = await import("../paket/mods/agent-paddock/ekranlar/yeni-proje.js");
 
 test("makine menüsü geçici kayıtları atar ve zoom ölçeğinde düğmenin üstünde açılır", async (t) => {
   const eskiPencere = globalThis.window;
@@ -128,11 +128,11 @@ test("klasör hazırlığı gönderim anındaki değerleri kullanır ve ikinci i
   const diger = new YeniProje(null, { overlay: "y2" });
   diger.klasor = p.klasor;
   diger.olustur(cx);
-  assert.equal(paylasim.has("kokpit.indirme"), false);
+  assert.equal(paylasim.has("agent-paddock.indirme"), false);
   await coz(0);
   assert.deepEqual(yazilan, ["/ilk/.herdr/pano.json"]);
-  assert.deepEqual(paylasim.get("kokpit.adlar"), { "/ilk": "İlk proje" });
-  assert.deepEqual(paylasim.get("kokpit.indirme"), {
+  assert.deepEqual(paylasim.get("agent-paddock.adlar"), { "/ilk": "İlk proje" });
+  assert.deepEqual(paylasim.get("agent-paddock.indirme"), {
     tur: "klasor", adres: "", hedef: "/ilk", hazir: true, kimlik: 7, durum: "istek", hata: null,
   });
 });
@@ -144,6 +144,6 @@ test("kapanan hazırlık geç dönerse yeni proje isteğinin üzerine yazmaz", a
   p.olustur(cx);
   await coz(0);
   assert.deepEqual(yazilan, []);
-  assert.equal(paylasim.has("kokpit.adlar"), false);
-  assert.equal(paylasim.get("kokpit.indirme").hedef, "/ikinci");
+  assert.equal(paylasim.has("agent-paddock.adlar"), false);
+  assert.equal(paylasim.get("agent-paddock.indirme").hedef, "/ikinci");
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   bosMasa, durumSayilari, karakterGorunumu, konum, KORIDOR_Y, odaBolgesi, ofisAjanlari, ofisBalonu, olcek, ortakOdaEni, sonOkuyucu, taslakAnahtari,
   taslakTemizlenir, tasanlar, yerlestir, yuruyusYolu,
-} from "../paket/mods/kokpit/cekirdek/ofis-plan.js";
+} from "../paket/mods/agent-paddock/cekirdek/ofis-plan.js";
 
 const PROJELER = [{ yol: "/a", spaceler: ["s1"] }, { yol: "/b", spaceler: ["s2"] }];
 const ajan = (address, status = "working", ek = {}) => ({ address, status, space: "s1", ...ek });

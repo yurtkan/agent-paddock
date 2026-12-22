@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dolguRengi, esikDegistir, esikEki, gorunenYuzde, halkaNoktalari, KULLANIM_VARSAYILAN, kullanimAyarCoz }
-  from "../paket/mods/kokpit/cekirdek/kullanim-ayar.js";
-import { ARACLAR } from "../paket/mods/kokpit/cekirdek/ozet.js";
-import { kotaDurumu, kullanimSeviyesi } from "../paket/mods/kokpit/cekirdek/sure.js";
-import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+  from "../paket/mods/agent-paddock/cekirdek/kullanim-ayar.js";
+import { ARACLAR } from "../paket/mods/agent-paddock/cekirdek/ozet.js";
+import { kotaDurumu, kullanimSeviyesi } from "../paket/mods/agent-paddock/cekirdek/sure.js";
+import { dilAyarla } from "../paket/mods/agent-paddock/cekirdek/dil.js";
 
 dilAyarla("tr");
 

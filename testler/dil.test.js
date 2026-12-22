@@ -2,15 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dil, dilAyarla, m, mDil } from "../paket/mods/kokpit/cekirdek/dil.js";
-import genel from "../paket/mods/kokpit/cekirdek/dil/genel-en.js";
-import ekran from "../paket/mods/kokpit/cekirdek/dil/ekran-en.js";
-import { ayarlariDogrula } from "../paket/mods/kokpit/cekirdek/ayarlar.js";
-import { panoDurumu } from "../paket/mods/kokpit/cekirdek/devam.js";
-import { gorevMetni } from "../paket/mods/kokpit/cekirdek/gorev-metni.js";
-import { onayBekliyor } from "../paket/mods/kokpit/cekirdek/gorev-durum.js";
+import { dil, dilAyarla, m, mDil } from "../paket/mods/agent-paddock/cekirdek/dil.js";
+import genel from "../paket/mods/agent-paddock/cekirdek/dil/genel-en.js";
+import ekran from "../paket/mods/agent-paddock/cekirdek/dil/ekran-en.js";
+import { ayarlariDogrula } from "../paket/mods/agent-paddock/cekirdek/ayarlar.js";
+import { panoDurumu } from "../paket/mods/agent-paddock/cekirdek/devam.js";
+import { gorevMetni } from "../paket/mods/agent-paddock/cekirdek/gorev-metni.js";
+import { onayBekliyor } from "../paket/mods/agent-paddock/cekirdek/gorev-durum.js";
 
-const kok = fileURLToPath(new URL("../paket/mods/kokpit/", import.meta.url));
+const kok = fileURLToPath(new URL("../paket/mods/agent-paddock/", import.meta.url));
 const dosyalar = readdirSync(kok, { recursive: true }).map((d) => d.replaceAll("\\", "/"))
   .filter((d) => /\.m?js$/.test(d) && !d.startsWith("cekirdek/dil"));
 

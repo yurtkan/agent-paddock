@@ -1,0 +1,104 @@
+{
+  "id": "root",
+  "type": "row",
+  "title": "Agent Paddock",
+  "titlebar": "none",
+  "traffic_lights": [20, 20],
+  "theme": "graphite",
+  "ui_font": "Geist",
+  "font_size": 13.5,
+  "terminal_line_height": 1.23,
+  "terminal_padding": [20, 20],
+  "colors": {
+    "background": "#09121400",
+    "surface": "#142123",
+    "canvas": "#00000000",
+    "chrome": "#0d1a1cd9",
+    "popover": "#1b2b2d",
+    "raised": "#1b2b2d",
+    "hover": "#ffffff14",
+    "selected": "#273a3c",
+    "border": "#eaf3f11f",
+    "input": "#eaf3f11f",
+    "foreground": "#eaf3f1",
+    "muted": "#a9bebb",
+    "dim": "#a9bebb",
+    "accent": "#8fdccb",
+    "accent_foreground": "#06211d",
+    "solid": "#8fdccb",
+    "solid_foreground": "#06211d",
+    "selection": "#273a3c",
+    "working": "#8fdccb",
+    "blocked": "#ffb08a",
+    "done": "#b3dd9c",
+    "idle": "#a9bebb"
+  },
+  "background": { "image": "mods/agent-paddock/manzara.jpg", "fit": "cover" },
+  "children": [
+    { "id": "sidebar", "type": "block", "size": { "px": 200 }, "window_drag": true,
+      "content": { "mod": "agent-paddock", "props": { "parca": "menu" } } },
+    { "id": "sag", "type": "column",
+      "children": [
+        { "id": "ust", "type": "block", "size": { "px": 56 }, "window_drag": true,
+          "content": { "mod": "agent-paddock", "props": { "parca": "ust" } } },
+        { "id": "govde", "type": "column", "gap": 7,
+          "children": [
+            { "id": "govde-satir", "type": "row", "gap": 7, "resizable": false,
+              "children": [
+            { "id": "ekranlar", "type": "stack", "active": "genel",
+              "children": [
+                { "id": "genel", "type": "block", "content": { "mod": "agent-paddock", "props": { "parca": "genel" } } },
+                { "id": "gorevler", "type": "column", "gap": 12,
+                  "children": [
+                    { "id": "gorev-pano", "type": "block", "content": { "mod": "agent-paddock", "props": { "parca": "gorevler" } } },
+                    { "id": "gorev-terminal", "type": "column", "size": { "px": 295 }, "hidden": true, "resizable": false,
+                      "children": [
+                        { "id": "gorev-terminal-satir", "type": "row", "size": { "px": 271 }, "gap": 0, "resizable": false,
+                          "children": [
+                            { "id": "gorev-terminal-sol", "type": "block", "size": { "px": 23 }, "content": { "mod": "agent-paddock", "props": { "parca": "bosluk" } } },
+                            { "id": "gorev-terminal-kutu", "type": "column", "background": "#091214", "radius": 12,
+                              "border": { "width": 1, "color": "border" }, "terminal_padding": [16, 12],
+                              "children": [
+                                { "id": "gorev-terminal-baslik", "type": "block", "size": { "px": 53 },
+                                  "content": { "mod": "agent-paddock", "props": { "parca": "gorev-baslik" } } },
+                                { "id": "gorev-terminal-govde", "type": "stack", "active": "gorev-terminal-bos",
+                                  "children": [
+                                    { "id": "gorev-terminal-ajan", "type": "block", "content": { "agent": "focused" } },
+                                    { "id": "gorev-terminal-bos", "type": "block", "content": { "mod": "agent-paddock", "props": { "parca": "gorev-bos" } } }
+                                  ] }
+                              ] },
+                            { "id": "gorev-terminal-sag", "type": "block", "size": { "px": 23 }, "content": { "mod": "agent-paddock", "props": { "parca": "bosluk" } } }
+                          ] },
+                        { "id": "gorev-terminal-alt", "type": "block", "content": { "mod": "agent-paddock", "props": { "parca": "bosluk" } } }
+                      ] }
+                  ] },
+                { "id": "terminal", "type": "row", "gap": 0, "resizable": false, "background": "#0e191b", "radius": 16,
+                  "children": [
+                    { "id": "term-sol", "type": "column",
+                      "children": [
+                        { "id": "sekmeler", "type": "block", "size": { "px": 53 }, "content": { "mod": "agent-paddock", "props": { "parca": "sekmeler" } } },
+                        { "id": "terminal-govde", "type": "stack", "active": "main",
+                          "children": [
+                            { "id": "main", "type": "block", "background": "#0a1416",
+                              "content": { "tab": "active",
+                                "pane": { "gap": 8, "lone": false, "focus_lone": false, "background": "#0a1416",
+                                  "border": { "width": 1, "color": "border" },
+                                  "focus": { "width": 1, "color": "accent" },
+                                  "header": { "content": { "mod": "agent-paddock", "props": { "parca": "bolme" } }, "height": 32 } } } },
+                            { "id": "terminal-bos", "type": "block", "content": { "mod": "agent-paddock", "props": { "parca": "terminal-bos" } } }
+                          ] },
+                        { "id": "terminal-soru", "type": "block", "size": { "px": 1 }, "background": "#0a1416",
+                          "content": { "mod": "agent-paddock", "props": { "parca": "terminal-bos", "soru": true } } }
+                      ] },
+                    { "id": "yan", "type": "block", "size": { "px": 280 }, "content": { "mod": "agent-paddock", "props": { "parca": "yan" } } }
+                  ] },
+                { "id": "kullanim", "type": "block", "content": { "mod": "agent-paddock", "props": { "parca": "kullanim" } } },
+                { "id": "ofis", "type": "block", "background": "#0a1113", "radius": 16, "content": { "mod": "agent-paddock", "props": { "parca": "ofis" } } }
+              ] },
+                { "id": "govde-sag", "type": "block", "size": { "px": 1 }, "content": { "mod": "agent-paddock", "props": { "parca": "bosluk" } } }
+              ] },
+            { "id": "govde-alt", "type": "block", "size": { "px": 1 }, "content": { "mod": "agent-paddock", "props": { "parca": "bosluk" } } }
+          ] }
+      ] }
+  ]
+}

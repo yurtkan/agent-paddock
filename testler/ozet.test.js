@@ -7,8 +7,8 @@ import { join } from "node:path";
 import {
   ajanTablosu, baglisizAjanlar, bekleme, bekleyenListesi, commitYok, GIT_DURUM, GIT_LOG, gitCoz, gitHatasi, gitKomutu, gitTemizle,
   depoVar, programAraci, semaSatirlari, tumAjanlar, yazanDagilimi,
-} from "../paket/mods/kokpit/cekirdek/ozet.js";
-import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+} from "../paket/mods/agent-paddock/cekirdek/ozet.js";
+import { dilAyarla } from "../paket/mods/agent-paddock/cekirdek/dil.js";
 
 dilAyarla("tr");
 

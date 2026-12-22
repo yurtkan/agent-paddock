@@ -9,16 +9,16 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
   bagla, bosPano, coz, duzenle, ekle, gecmis, geriAl, it, sil, sor, tasi, yanitla, yaz,
-} from "../paket/mods/kokpit/cekirdek/pano.js";
-import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+} from "../paket/mods/agent-paddock/cekirdek/pano.js";
+import { dilAyarla } from "../paket/mods/agent-paddock/cekirdek/dil.js";
 
 dilAyarla("tr");
 
-const panoKomutu = fileURLToPath(new URL("../paket/mods/kokpit/araclar/pano.mjs", import.meta.url));
+const panoKomutu = fileURLToPath(new URL("../paket/mods/agent-paddock/araclar/pano.mjs", import.meta.url));
 const calistir = promisify(execFile);
 
 async function projeHazirla(t) {
-  const proje = await mkdtemp(join(tmpdir(), "kokpit-pano-"));
+  const proje = await mkdtemp(join(tmpdir(), "agent-paddock-pano-"));
   t.after(() => rm(proje, { force: true, recursive: true }));
   const klasor = join(proje, ".herdr");
   await mkdir(klasor);

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { arkaUyarisi, camZemini, eskiImza, etiketZemini, gorselUzantisi, kartZemini, MANZARA_EN_ACIK, karsitlik, kokAlfa, palet, secimCoz, secimGecerli, temaEzilmis, TEMALAR, temaDuzeni, temaImzasi, temaRenkleri, VARSAYILAN_SECIM, VURGULAR, ZEMINLER } from "../paket/mods/kokpit/cekirdek/temalar.js";
-import { secimBellegi, temaYazari } from "../paket/mods/kokpit/cekirdek/tema-yazim.js";
+import { arkaUyarisi, camZemini, eskiImza, etiketZemini, gorselUzantisi, kartZemini, MANZARA_EN_ACIK, karsitlik, kokAlfa, palet, secimCoz, secimGecerli, temaEzilmis, TEMALAR, temaDuzeni, temaImzasi, temaRenkleri, VARSAYILAN_SECIM, VURGULAR, ZEMINLER } from "../paket/mods/agent-paddock/cekirdek/temalar.js";
+import { secimBellegi, temaYazari } from "../paket/mods/agent-paddock/cekirdek/tema-yazim.js";
 
-const paket = JSON.parse(readFileSync(new URL("../paket/layouts/kokpit.json", import.meta.url), "utf8"));
+const paket = JSON.parse(readFileSync(new URL("../paket/layouts/agent-paddock.json", import.meta.url), "utf8"));
 const bul = (d, id) => (d.id === id ? d : (d.children ?? []).map((c) => bul(c, id)).find(Boolean));
 
 test("varsayılan tema paketteki düzeni birebir verir ve her temadan geri dönülür", () => {
@@ -53,7 +53,7 @@ test("geçersiz seçim alanları varsayılana döner", () => {
   assert.equal(secimCoz({ vurgu: "#ABCDEF" }).vurgu, "#abcdef");
 });
 
-test("tema dönüşümü Kokpit'in yönetmediği renkleri korur", () => {
+test("tema dönüşümü Agent Paddock'un yönetmediği renkleri korur", () => {
   const duzen = { ...paket, colors: { ...paket.colors, ansi1: "#ff0000" } };
   assert.equal(temaDuzeni(temaDuzeni(duzen, { tema: "orman" }), VARSAYILAN_SECIM).colors.ansi1, "#ff0000");
 });
@@ -87,7 +87,7 @@ function sahte(metin = JSON.stringify(paket)) {
   return d;
 }
 
-test("hızlı Kokpit → Gece → Kokpit: son seçim kazanır", async () => {
+test("hızlı Agent Paddock → Gece → Agent Paddock: son seçim kazanır", async () => {
   const d = sahte();
   d.secim = { tema: "gece" };
   const ilk = d.uygula();
@@ -198,13 +198,13 @@ test("Masaüstü zemini cam kapalıyken de bulanıktır; renk katmanı kaydırı
 });
 
 test("Görsel zemini yalnız uygulama klasörüne göre doğrulanmış yolu kabul eder; yoksa Manzara", () => {
-  const gorsel = "backgrounds/kokpit-0a1b2c.webp";
+  const gorsel = "backgrounds/agent-paddock-0a1b2c.webp";
   const d = temaDuzeni(paket, { zemin: "gorsel", gorsel });
   assert.deepEqual(d.background, { image: gorsel, fit: "cover" });
   assert.equal("window_blur" in d, false);
   assert.deepEqual(temaDuzeni(d, VARSAYILAN_SECIM), paket);
-  for (const kotu of [null, "/tmp/a.png", "backgrounds/../kokpit-1.png", "backgrounds/kokpit-../1.png",
-    "~/kokpit-1.png", "backgrounds/kokpit-1.svg", "backgrounds/kokpit-1.png/..", 5]) {
+  for (const kotu of [null, "/tmp/a.png", "backgrounds/../agent-paddock-1.png", "backgrounds/agent-paddock-../1.png",
+    "~/agent-paddock-1.png", "backgrounds/agent-paddock-1.svg", "backgrounds/agent-paddock-1.png/..", 5]) {
     assert.equal(secimCoz({ gorsel: kotu }).gorsel, null, String(kotu));
     assert.deepEqual(temaDuzeni(paket, { zemin: "gorsel", gorsel: kotu }).background, paket.background);
   }
@@ -216,7 +216,7 @@ test("açık arka planda okunmayabilecek ayar uyarılır, kısıtlanmaz", () => 
   assert.equal(arkaUyarisi({ zemin: "manzara", saydamlik: 90 }), false);
   assert.equal(arkaUyarisi({ zemin: "cam", arkaSaydamlik: 0 }), false);
   assert.equal(arkaUyarisi({ zemin: "cam", arkaSaydamlik: 100 }), true);
-  const gorsel = "backgrounds/kokpit-1.png";
+  const gorsel = "backgrounds/agent-paddock-1.png";
   assert.equal(arkaUyarisi({ zemin: "gorsel", gorsel }), true);
   assert.equal(arkaUyarisi({ zemin: "gorsel", gorsel, saydamlik: 0 }), false);
   assert.equal(arkaUyarisi({ zemin: "gorsel" }), false);
@@ -230,7 +230,7 @@ test("eski Masaüstü kaydı açılışta yeni saydamlıkla yazılır, elle düz
     d.kayit = { imza: temaImzasi(eski), paket: "p1" };
     if (elle) eski.background = "#000000d9";
     d.metin = JSON.stringify(eski);
-    d.secim = { tema: "kokpit", vurgu: null, zemin: "cam" };
+    d.secim = { tema: "paddock", vurgu: null, zemin: "cam" };
     await d.uygula({ acilis: true });
     assert.equal(d.yazimlar, yazim);
   }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { yolAnahtari, mutlakMi } from "../paket/mods/kokpit/cekirdek/yol.js";
+import { yolAnahtari, mutlakMi } from "../paket/mods/agent-paddock/cekirdek/yol.js";
 
 const ayni = (a, b, p) => assert.equal(yolAnahtari(a, p), yolAnahtari(b, p));
 const farkli = (a, b, p) => assert.notEqual(yolAnahtari(a, p), yolAnahtari(b, p));

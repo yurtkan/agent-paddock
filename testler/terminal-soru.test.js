@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { terminalSorusu } from "../paket/mods/kokpit/cekirdek/terminal-soru.js";
+import { terminalSorusu } from "../paket/mods/agent-paddock/cekirdek/terminal-soru.js";
 
 const kayit = (no, ajan, yazanAjan = null) => ({ yol: "/proje", gorev: { no, soru: { ajan }, yazanAjan } });
 const bir = { pane: "p1", tab: "t1", terminal: "ajan-1" };

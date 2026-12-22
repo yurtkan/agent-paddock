@@ -5,15 +5,15 @@ import { isDeepStrictEqual } from "node:util";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { renkGecerli, TEMALAR, temaDuzeni, ZEMINLER } from "../paket/mods/kokpit/cekirdek/temalar.js";
+import { renkGecerli, TEMALAR, temaDuzeni, ZEMINLER } from "../paket/mods/agent-paddock/cekirdek/temalar.js";
 
 const depo = fileURLToPath(new URL("../", import.meta.url));
-const kokpit = "mods/kokpit/";
-const duzen = "layouts/kokpit.json";
-const durumBetigi = kokpit + "araclar/claude-durum.mjs";
+const modKoku = "mods/agent-paddock/";
+const duzen = "layouts/agent-paddock.json";
+const durumBetigi = modKoku + "araclar/claude-durum.mjs";
 const tusAdi = "keys.json";
-const kayitAdi = ".kokpit-kurulum.json";
-const yedekDeseni = /^\.kokpit-yedekler\/\d{8}T\d{9}Z-[a-f\d-]{36}\//;
+const kayitAdi = ".agent-paddock-kurulum.json";
+const yedekDeseni = /^\.agent-paddock-yedekler\/\d{8}T\d{9}Z-[a-f\d-]{36}\//;
 const json = (deger) => Buffer.from(JSON.stringify(deger, null, 2) + "\n");
 const ozet = (veri) => createHash("sha256").update(veri).digest("hex");
 
@@ -124,7 +124,7 @@ function yaz(yol, yeni, { app } = {}) {
     return;
   }
   fs.mkdirSync(path.dirname(yol), { recursive: true, mode: 0o700 });
-  const gecici = path.join(path.dirname(yol), ".kokpit-" + randomUUID() + ".tmp");
+  const gecici = path.join(path.dirname(yol), ".agent-paddock-" + randomUUID() + ".tmp");
   try {
     const fd = fs.openSync(gecici, "wx", yeni.kip);
     try {
@@ -162,7 +162,7 @@ function paketDosyalari(klasor, onEk) {
 }
 
 function paketYolu(ad) {
-  return ad === duzen || (ad.startsWith(kokpit) && ad.slice(kokpit.length).split("/")
+  return ad === duzen || (ad.startsWith(modKoku) && ad.slice(modKoku.length).split("/")
     .every((parca) => /^[\p{L}\p{N}_-][\p{L}\p{N}_.-]*$/u.test(parca)));
 }
 
@@ -176,22 +176,22 @@ function kayitOku(dosya) {
         !kayit.claude || kayit.claude.kurulan?.type !== "command" ||
         typeof kayit.claude.kurulan.command !== "string" || typeof kayit.claude.yol !== "string"
       ))) {
-    throw new Error("Invalid Kokpit install record.");
+    throw new Error("Invalid Agent Paddock install record.");
   }
   for (const [ad, bilgi] of Object.entries(kayit.dosyalar)) {
     if (!paketYolu(ad) || !/^[a-f\d]{64}$/.test(bilgi?.ozet) ||
         (bilgi.yedek !== null && (typeof bilgi.yedek !== "string" ||
           !yedekDeseni.test(bilgi.yedek) || bilgi.yedek.replace(yedekDeseni, "") !== ad))) {
-      throw new Error(`Invalid file in the Kokpit install record: ${ad}`);
+      throw new Error(`Invalid file in the Agent Paddock install record: ${ad}`);
     }
   }
   if (kayit.tuslar !== undefined && (
     !nesne(kayit.tuslar) || !Array.isArray(kayit.tuslar.eklenen) ||
     !Array.isArray(kayit.tuslar.yeniBolumler) ||
-    !kayit.tuslar.yeniBolumler.every((bolum) => /^(layout|mod):kokpit$/.test(bolum)) ||
-    !kayit.tuslar.eklenen.every((girdi) => /^(layout|mod):kokpit$/.test(girdi?.bolum) &&
+    !kayit.tuslar.yeniBolumler.every((bolum) => /^(layout|mod):agent-paddock$/.test(bolum)) ||
+    !kayit.tuslar.eklenen.every((girdi) => /^(layout|mod):agent-paddock$/.test(girdi?.bolum) &&
       typeof girdi.tus === "string" && Object.hasOwn(girdi, "deger"))
-  )) throw new Error("Invalid Kokpit keybinding record.");
+  )) throw new Error("Invalid Agent Paddock keybinding record.");
   return kayit;
 }
 
@@ -397,7 +397,7 @@ function tusPlanla({ kaldir, kayit, konum, paketTuslari, planla, yedekle, yazdir
     delete kayit.tuslar;
   } else if (paketTuslari) {
     for (const [bolum, baglar] of Object.entries(nesneOku(paketTuslari))) {
-      if (!/^(layout|mod):kokpit$/.test(bolum) || !nesne(baglar)) {
+      if (!/^(layout|mod):agent-paddock$/.test(bolum) || !nesne(baglar)) {
         throw new Error(`Invalid keybinding section in the package: ${bolum}`);
       }
       if (Object.hasOwn(tuslar, bolum) && !nesne(tuslar[bolum])) {
@@ -406,7 +406,7 @@ function tusPlanla({ kaldir, kayit, konum, paketTuslari, planla, yedekle, yazdir
       }
       for (const [tus, deger] of Object.entries(baglar)) {
         if (eklenen.some((girdi) => girdi.bolum === bolum && girdi.tus === tus)) continue;
-        const dolu = ["layout:kokpit", "mod:kokpit", "global", "terminal"].some((alan) =>
+        const dolu = ["layout:agent-paddock", "mod:agent-paddock", "global", "terminal"].some((alan) =>
           nesne(tuslar[alan]) && Object.keys(tuslar[alan]).some((ad) => ad.toLowerCase() === tus.toLowerCase()));
         if (dolu) {
           yazdir(`Existing keybinding kept: ${bolum} / ${tus}`);
@@ -485,17 +485,17 @@ function geriAl(islem, herdr, yazdir, app) {
   };
   const goreliYol = (yol) => path.relative(app, yol).split(path.sep).join("/");
   const yedekler = [];
-  if (gecis?.sonra === "kokpit") dene(duzeniGeriAl);
+  if (gecis?.sonra === "agent-paddock") dene(duzeniGeriAl);
   for (const adim of [...adimlar].reverse()) {
     if (yedekDeseni.test(goreliYol(adim.yol))) yedekler.push(adim);
     else dene(() => {
       if (geriAlinacak(adim)) yaz(adim.yol, adim.once, { app });
     });
   }
-  if (gecis?.once === "kokpit") dene(duzeniGeriAl);
+  if (gecis?.once === "agent-paddock") dene(duzeniGeriAl);
   const yedekKlasorleri = [];
   for (const klasor of klasorler) {
-    if (goreliYol(klasor).split("/")[0] === ".kokpit-yedekler") yedekKlasorleri.push(klasor);
+    if (goreliYol(klasor).split("/")[0] === ".agent-paddock-yedekler") yedekKlasorleri.push(klasor);
     else dene(() => klasoruGeriAl(klasor));
   }
 
@@ -592,12 +592,12 @@ function kilitle(yol) {
 
 function elleDuzen(herdr, ad, yazdir) {
   const kisayol = process.platform === "darwin" ? "Cmd+Shift+L" : "Ctrl+Shift+L";
-  yazdir(`Open Herdr and press ${kisayol} to switch to the ${ad === "kokpit" ? "Kokpit" : ad} layout.`);
+  yazdir(`Open Herdr and press ${kisayol} to switch to the ${ad === "agent-paddock" ? "Agent Paddock" : ad} layout.`);
   if (!herdr.program) return;
   const ps = (deger) => "'" + deger.replaceAll("'", "''") + "'";
   const arg = process.platform === "win32" ? ps : tirnak;
   const bas = process.platform === "win32" ? "& " : "";
-  yazdir(`To select the layout from a terminal: ${bas}${arg(herdr.program)} do layout.switch --name ${ad === "kokpit" ? ad : arg(ad)}`);
+  yazdir(`To select the layout from a terminal: ${bas}${arg(herdr.program)} do layout.switch --name ${ad === "agent-paddock" ? ad : arg(ad)}`);
 }
 
 function bosModKlasorleriniSil(klasor) {
@@ -613,7 +613,7 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
   const kayitYolu = path.join(konum.app, kayitAdi);
   const eskiKayit = oku(kayitYolu);
   if (kaldir && !eskiKayit) {
-    yazdir("No Kokpit installation to remove.");
+    yazdir("No Agent Paddock installation to remove.");
     return null;
   }
   const kayit = kayitOku(eskiKayit);
@@ -629,18 +629,18 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
     adimlar.push({ yol, once, sonra });
   }
   function yedekle(ad, dosya, ozel = false) {
-    const yedek = `.kokpit-yedekler/${islemKimligi}/${ad}`;
+    const yedek = `.agent-paddock-yedekler/${islemKimligi}/${ad}`;
     planla(path.join(konum.app, yedek), null, ozel ? { ...dosya, kip: 0o600 } : dosya, "Will back up");
     return yedek;
   }
 
   const dosyalar = kaldir ? new Map() : new Map([
     [duzen, { ...oku(path.join(kaynak, duzen)), kip: 0o644 }],
-    ...paketDosyalari(path.resolve(kaynak, kokpit), kokpit),
+    ...paketDosyalari(path.resolve(kaynak, modKoku), modKoku),
   ]);
-  if (!kaldir && !dosyalar.get(duzen).veri) throw new Error("The Kokpit layout is missing from the package.");
+  if (!kaldir && !dosyalar.get(duzen).veri) throw new Error("The Agent Paddock layout is missing from the package.");
   // Mod, kurulumun yeni bir düzen yazdığını bu özetten anlar; kaldırmada diğer dosyalarla silinir.
-  if (!kaldir) dosyalar.set(kokpit + "paket-ozeti.txt", { veri: Buffer.from(ozet(dosyalar.get(duzen).veri) + "\n"), kip: 0o644 });
+  if (!kaldir) dosyalar.set(modKoku + "paket-ozeti.txt", { veri: Buffer.from(ozet(dosyalar.get(duzen).veri) + "\n"), kip: 0o644 });
 
   const paketDuzeni = () => dosyalar.get(duzen) ?? oku(path.join(kaynak, duzen));
   for (const [ad, yeni] of dosyalar) {
@@ -660,7 +660,7 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
   }
   const claudeKalacak = claudePlanla({ kaldir, kota, kayit, konum, planla, yedekle, yazdir });
   if (kaldir && !claudeKalacak) kayit.claude = null;
-  tusPlanla({ kaldir, kayit, konum, paketTuslari: dosyalar.get(kokpit + tusAdi), planla, yedekle, yazdir });
+  tusPlanla({ kaldir, kayit, konum, paketTuslari: dosyalar.get(modKoku + tusAdi), planla, yedekle, yazdir });
   for (const [ad, eski] of Object.entries(kayit.dosyalar)) {
     if (dosyalar.has(ad) || (ad === durumBetigi && claudeKalacak)) continue;
     const yol = path.join(konum.app, ad);
@@ -684,18 +684,18 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
   const etkin = herdr.duzenOku();
   let gecis = null;
   if (kaldir) {
-    if (etkin === "kokpit" && kayit.oncekiDuzen !== "kokpit") {
+    if (etkin === "agent-paddock" && kayit.oncekiDuzen !== "agent-paddock") {
       gecis = { once: etkin, sonra: kayit.oncekiDuzen || "main" };
     } else if (!etkin) {
       elleDuzen(herdr, kayit.oncekiDuzen || "main", yazdir);
     }
-  } else if (etkin && etkin !== "kokpit") {
+  } else if (etkin && etkin !== "agent-paddock") {
     kayit.oncekiDuzen = etkin;
-    gecis = { once: etkin, sonra: "kokpit" };
-  } else if (etkin === "kokpit" && !eskiKayit && kayit.dosyalar[duzen].yedek) {
+    gecis = { once: etkin, sonra: "agent-paddock" };
+  } else if (etkin === "agent-paddock" && !eskiKayit && kayit.dosyalar[duzen].yedek) {
     kayit.oncekiDuzen = etkin;
   } else if (!etkin) {
-    elleDuzen(herdr, "kokpit", yazdir);
+    elleDuzen(herdr, "agent-paddock", yazdir);
   }
   if (gecis) yazdir(`Will select the ${gecis.sonra} layout in Herdr.`);
   const kayitKalacak = kaldir && Boolean(claudeKalacak || kayit.tuslar);
@@ -703,6 +703,7 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
   return { gecis, adimlar, kayitKalacak, klasorler: [...klasorler].sort((a, b) => b.length - a.length) };
 }
 
+/** Yarım kalan kurulum, kaldırma ya da geri almada false döner. */
 export function calistir({ kaldir, kota, deneme }, {
   konum = yollar(),
   paketKoku = path.join(depo, "paket"),
@@ -722,8 +723,8 @@ export function calistir({ kaldir, kota, deneme }, {
     throw new Error("The Herdr location must be outside the package folder.");
   }
   const secenek = { kaldir, kota, konum, herdr, kaynak, yazdir: deneme ? (metin) => yazdir("Dry run · " + metin) : yazdir };
-  const gunluk = path.join(app, ".kokpit-islem.json");
-  const kilit = path.join(app, ".kokpit-kurulum.lock");
+  const gunluk = path.join(app, ".agent-paddock-islem.json");
+  const kilit = path.join(app, ".agent-paddock-kurulum.lock");
   if (deneme) {
     if (oku(gunluk)) secenek.yazdir("The unfinished operation will be rolled back on a real run. Then try again.");
     else hazirla(secenek);
@@ -732,7 +733,7 @@ export function calistir({ kaldir, kota, deneme }, {
   ebeveynleriDogrula(app);
   const appVardi = bilgi(app);
   if (kaldir && !appVardi) {
-    yazdir("No Kokpit installation to remove.");
+    yazdir("No Agent Paddock installation to remove.");
     return;
   }
   fs.mkdirSync(app, { recursive: true, mode: 0o700 });
@@ -744,7 +745,7 @@ export function calistir({ kaldir, kota, deneme }, {
       islemArsivle(gunluk, yazdir);
       if (eksik) {
         yazdir("The other steps were rolled back. Run the command again to continue.");
-        return;
+        return false;
       }
       yazdir("The unfinished operation was rolled back.");
     }
@@ -772,10 +773,11 @@ export function calistir({ kaldir, kota, deneme }, {
       throw new Error(`${hata.message}\n${eksik ? "Unchanged steps were rolled back." : "The operation was rolled back."}`);
     }
     if (kaldir) {
-      bosModKlasorleriniSil(path.resolve(app, kokpit));
-      yazdir(islem.kayitKalacak ? "Uninstall partly finished. Fix the kept settings and run it again." : "Kokpit removed.");
+      bosModKlasorleriniSil(path.resolve(app, modKoku));
+      yazdir(islem.kayitKalacak ? "Uninstall partly finished. Fix the kept settings and run it again." : "Agent Paddock removed.");
+      return !islem.kayitKalacak;
     } else {
-      yazdir("Kokpit is ready.");
+      yazdir("Agent Paddock is ready.");
     }
   } finally {
     fs.unlinkSync(kilit);
@@ -783,13 +785,18 @@ export function calistir({ kaldir, kota, deneme }, {
   }
 }
 
+// Eski Türkçe bayraklar takma ad olarak çalışır.
+const TAKMA_ADLAR = { "--deneme": "--dry-run", "--claude-kota": "--claude-usage" };
+
 function ana(args) {
-  const [is, ...bayraklar] = args;
+  const [is, ...ham] = args;
+  const bayraklar = ham.map((ad) => TAKMA_ADLAR[ad] ?? ad);
   if (!["kur", "kaldir"].includes(is) ||
-      bayraklar.some((ad) => !["--deneme", ...(is === "kur" ? ["--claude-kota"] : [])].includes(ad))) {
-    throw new Error("Usage: kur [--deneme] [--claude-kota] or kaldir [--deneme]");
+      bayraklar.some((ad) => !["--dry-run", ...(is === "kur" ? ["--claude-usage"] : [])].includes(ad))) {
+    throw new Error("Usage: install [--dry-run] [--claude-usage] or uninstall [--dry-run]");
   }
-  calistir({ kaldir: is === "kaldir", kota: bayraklar.includes("--claude-kota"), deneme: bayraklar.includes("--deneme") });
+  const tamam = calistir({ kaldir: is === "kaldir", kota: bayraklar.includes("--claude-usage"), deneme: bayraklar.includes("--dry-run") });
+  if (tamam === false) process.exitCode = 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -797,7 +804,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (Number(process.versions.node.split(".")[0]) < 20) throw new Error("Node.js 20 or later is required.");
     ana(process.argv.slice(2));
   } catch (hata) {
-    console.error(`Kokpit: ${hata.message}`);
+    console.error(`Agent Paddock: ${hata.message}`);
     process.exitCode = 1;
   }
 }

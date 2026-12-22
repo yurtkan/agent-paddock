@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bitenGorevGunleri } from "../paket/mods/kokpit/cekirdek/kullanim.js";
+import { bitenGorevGunleri } from "../paket/mods/agent-paddock/cekirdek/kullanim.js";
 
 const tarih = (gun, saat = 0) => +new Date(2026, 2, gun, saat);
 const gorev = (bitis, arac, ek = {}) => ({

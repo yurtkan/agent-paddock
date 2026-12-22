@@ -7,24 +7,24 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { calistir, claudeNode, herdrAdaylari, yollar } from "../kurulum/kur.mjs";
-import { temaDuzeni } from "../paket/mods/kokpit/cekirdek/temalar.js";
-import { dilAyarla } from "../paket/mods/kokpit/cekirdek/dil.js";
+import { temaDuzeni } from "../paket/mods/agent-paddock/cekirdek/temalar.js";
+import { dilAyarla } from "../paket/mods/agent-paddock/cekirdek/dil.js";
 
 dilAyarla("tr");
 
 const kurulum = new URL("../kurulum/kur.mjs", import.meta.url);
 const depo = fileURLToPath(new URL("../", import.meta.url));
-const duzenDosyasi = "layouts/kokpit.json";
-const betikDosyasi = "mods/kokpit/araclar/claude-durum.mjs";
+const duzenDosyasi = "layouts/agent-paddock.json";
+const betikDosyasi = "mods/agent-paddock/araclar/claude-durum.mjs";
 
 function ornekPaket(kok) {
   const paketKoku = path.join(kok, "örnek paket");
   const dosyalar = {
-    [duzenDosyasi]: '{"id":"root","type":"row","title":"Kokpit"}\n',
-    "mods/kokpit/mod.json": '{"name":"Kokpit"}\n',
-    "mods/kokpit/keys.json": JSON.stringify({
-      "layout:kokpit": { "cmd-k": "kokpit.ara", "ctrl-shift-k": "kokpit.ara" },
-      "mod:kokpit": { "ctrl-k": "kokpit.ara" },
+    [duzenDosyasi]: '{"id":"root","type":"row","title":"Agent Paddock"}\n',
+    "mods/agent-paddock/mod.json": '{"name":"Agent Paddock"}\n',
+    "mods/agent-paddock/keys.json": JSON.stringify({
+      "layout:agent-paddock": { "cmd-k": "agent-paddock.ara", "ctrl-shift-k": "agent-paddock.ara" },
+      "mod:agent-paddock": { "ctrl-k": "agent-paddock.ara" },
     }),
     [betikDosyasi]: "process.stdout.write('Örnek durum satırı\\n');\n",
   };
@@ -37,7 +37,7 @@ function ornekPaket(kok) {
 }
 
 function ortam(t) {
-  const kok = fs.mkdtempSync(path.join(fs.realpathSync(tmpdir()), "kokpit Çağrı "));
+  const kok = fs.mkdtempSync(path.join(fs.realpathSync(tmpdir()), "agent-paddock Çağrı "));
   t.after(() => fs.rmSync(kok, { recursive: true, force: true }));
   const paketKoku = ornekPaket(kok);
   const env = {
@@ -51,7 +51,7 @@ function ortam(t) {
   };
   const konum = yollar(env);
   const duzen = path.join(konum.app, duzenDosyasi);
-  const manifest = path.join(konum.app, ".kokpit-kurulum.json");
+  const manifest = path.join(konum.app, ".agent-paddock-kurulum.json");
   const betik = path.join(konum.app, betikDosyasi);
   const cikti = [];
   let etkin = "terminals";
@@ -84,12 +84,12 @@ test("Herdr yolu Windows ve Unix üzerinde aynı önceliklerle çözülür", () 
 test("ilk kurulum kopyaları ve özetleri yazar, Claude seçime bağlıdır", (t) => {
   const o = ortam(t);
   o.calis();
-  assert.equal(o.herdr.duzenOku(), "kokpit");
+  assert.equal(o.herdr.duzenOku(), "agent-paddock");
   assert.equal(o.kayitOku().oncekiDuzen, "terminals");
   assert.equal(fs.existsSync(o.konum.claude), false);
   assert.deepEqual(fs.readFileSync(o.betik), fs.readFileSync(path.join(o.paketKoku, betikDosyasi)));
   assert.equal(fs.lstatSync(o.betik).isSymbolicLink(), false);
-  assert.match(o.kayitOku().dosyalar["layouts/kokpit.json"].ozet, /^[a-f\d]{64}$/);
+  assert.match(o.kayitOku().dosyalar["layouts/agent-paddock.json"].ozet, /^[a-f\d]{64}$/);
 });
 
 test("yeniden kurulum günceller ve kaldırma çakışan ilk dosyayı geri koyar", (t) => {
@@ -98,18 +98,19 @@ test("yeniden kurulum günceller ve kaldırma çakışan ilk dosyayı geri koyar
   fs.writeFileSync(o.duzen, "önceden vardı");
   o.calis({ kota: true });
   const ilk = o.kayitOku();
-  assert.equal(fs.readFileSync(path.join(o.konum.app, ilk.dosyalar["layouts/kokpit.json"].yedek), "utf8"), "önceden vardı");
+  assert.equal(fs.readFileSync(path.join(o.konum.app, ilk.dosyalar["layouts/agent-paddock.json"].yedek), "utf8"), "önceden vardı");
   assert.equal(o.ayarOku().statusLine.type, "command");
   assert.ok((o.ayarOku().statusLine.command.includes(o.betik.replaceAll("\\", "/")) ||
-    Buffer.from(o.ayarOku().statusLine.command.split(" ").at(-1), "base64").toString("utf16le").includes(o.betik)));
+    Buffer.from(o.ayarOku().statusLine.command.split(" ").at(-1), "base64").toString("utf16le")
+      .replaceAll("\\", "/").includes(o.betik.replaceAll("\\", "/"))));
   // Bir önceki sürümün dosya ve özetini taklit et.
-  const dosya = "eski Kokpit sürümü";
+  const dosya = "eski Agent Paddock sürümü";
   fs.writeFileSync(o.duzen, dosya);
-  ilk.dosyalar["layouts/kokpit.json"].ozet = createHash("sha256").update(dosya).digest("hex");
+  ilk.dosyalar["layouts/agent-paddock.json"].ozet = createHash("sha256").update(dosya).digest("hex");
   fs.writeFileSync(o.manifest, JSON.stringify(ilk));
   o.calis();
   assert.deepEqual(fs.readFileSync(o.duzen), fs.readFileSync(path.join(o.paketKoku, duzenDosyasi)));
-  assert.equal(o.kayitOku().dosyalar["layouts/kokpit.json"].yedek, ilk.dosyalar["layouts/kokpit.json"].yedek);
+  assert.equal(o.kayitOku().dosyalar["layouts/agent-paddock.json"].yedek, ilk.dosyalar["layouts/agent-paddock.json"].yedek);
   o.calis({ kaldir: true });
   assert.equal(o.herdr.duzenOku(), "terminals");
   assert.equal(fs.readFileSync(o.duzen, "utf8"), "önceden vardı");
@@ -123,7 +124,7 @@ function duzenliOrtam(t) {
     id: "root", type: "row", ui_font: "Geist", font_size: 13.5, terminal_line_height: 1.23, resizable: false,
     children: [
       { id: "ekranlar", type: "stack", active: "genel", children: [
-        { id: "genel", type: "block", content: { mod: "kokpit", props: { active: "özel", size: { px: 24 }, font_size: 14 } } },
+        { id: "genel", type: "block", content: { mod: "agent-paddock", props: { active: "özel", size: { px: 24 }, font_size: 14 } } },
         { id: "ofis", type: "block" },
       ] },
       { id: "main", type: "block", size: { px: 200 }, content: { tab: "active", pane: { lone: false, focus_lone: false } } },
@@ -161,7 +162,7 @@ test("temayla değişen düzen güncellemeyi ve kaldırmayı bozmaz", (t) => {
     o.calis();
     assert.deepEqual(fs.readFileSync(o.duzen), fs.readFileSync(o.paketDuzeni));
     assert.equal(o.kayitOku().dosyalar[duzenDosyasi].yedek, ilk.yedek);
-    const yedekler = path.join(o.konum.app, ".kokpit-yedekler");
+    const yedekler = path.join(o.konum.app, ".agent-paddock-yedekler");
     assert.ok(fs.readdirSync(yedekler).some((ad) => fs.readFileSync(path.join(yedekler, ad, duzenDosyasi)).equals(temali)));
     temaliYaz(o);
     o.calis({ kaldir: true });
@@ -262,7 +263,7 @@ test("yabancı statusLine ve bozuk Claude JSON aynı baytlarla korunur", (t) => 
 
 test("eski depo statusLine yolu taşınır ve diğer ayarlar korunur", (t) => {
   const o = ortam(t);
-  const betik = path.join(depo, "paket/mods/kokpit/araclar/claude-durum.mjs");
+  const betik = path.join(depo, "paket/mods/agent-paddock/araclar/claude-durum.mjs");
   const onceki = { type: "command", command: `node "${betik}"`, padding: 2 };
   o.ayarYaz(JSON.stringify({ statusLine: onceki, model: "sonnet" }));
   o.calis({ kota: true });
@@ -330,6 +331,44 @@ test("kesintiden sonraki çalıştırma yarım işlemi geri alır", (t) => {
   assert.match(o.cikti.join("\n"), /The unfinished operation was rolled back/);
 });
 
+// Gerçek Herdr bulunmasın diye PATH'in başına her çağrıda hata veren sahtesi konur.
+function komutSatiri(o, ...args) {
+  const bin = path.join(o.kok, "sahte");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, "herdr-app"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  return spawnSync(process.execPath, [fileURLToPath(kurulum), ...args],
+    { env: { ...o.env, PATH: bin }, encoding: "utf8" });
+}
+
+test("yarım kalan kaldırma ve geri alma komut satırında 1 ile çıkar", { skip: process.platform === "win32" }, (t) => {
+  const kaldirma = ortam(t);
+  kaldirma.calis({ kota: true });
+  kaldirma.ayarYaz("{bozuk");
+  const yarimKaldirma = komutSatiri(kaldirma, "kaldir");
+  assert.match(yarimKaldirma.stdout, /Uninstall partly finished/);
+  assert.equal(yarimKaldirma.status, 1, yarimKaldirma.stderr);
+
+  const geri = ortam(t);
+  const kesilen = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { calistir } from ${JSON.stringify(kurulum.href)};
+    calistir({}, {
+      paketKoku: ${JSON.stringify(geri.paketKoku)},
+      herdr: { duzenOku: () => "main", sec: () => process.exit(71) },
+      yazdir() {},
+    });
+  `], { env: geri.env, encoding: "utf8" });
+  assert.equal(kesilen.status, 71, kesilen.stderr);
+  fs.writeFileSync(geri.duzen, "sonradan değişti");
+  const yarimGeri = komutSatiri(geri, "kaldir");
+  assert.match(yarimGeri.stdout, /The other steps were rolled back/);
+  assert.equal(yarimGeri.status, 1, yarimGeri.stderr);
+
+  const tam = ortam(t);
+  tam.calis();
+  const basarili = komutSatiri(tam, "kaldir");
+  assert.equal(basarili.status, 0, basarili.stderr);
+});
+
 test("sembolik bağ üzerinden hiçbir dosya değişmez", { skip: process.platform === "win32" }, (t) => {
   const o = ortam(t);
   const dis = path.join(o.kok, "korunan");
@@ -344,11 +383,11 @@ test("sembolik bağ üzerinden hiçbir dosya değişmez", { skip: process.platfo
 test("kabuk sarmalayıcıları gerçek paketi geçici ortamda kurar ve kaldırır", { skip: process.platform === "win32" }, (t) => {
   const o = ortam(t);
   const bin = path.join(o.kok, "Geçici araçlar");
-  const proje = path.join(o.kok, "Kokpit kaynak");
+  const proje = path.join(o.kok, "Agent Paddock kaynak");
   fs.mkdirSync(bin);
   fs.mkdirSync(proje);
-  for (const ad of ["kurulum", "paket"]) fs.cpSync(path.join(depo, ad), path.join(proje, ad), { recursive: true });
-  const gizli = path.join(proje, "paket/mods/kokpit/.gizli");
+  for (const ad of ["kurulum", "paket", "install.sh", "uninstall.sh"]) fs.cpSync(path.join(depo, ad), path.join(proje, ad), { recursive: true });
+  const gizli = path.join(proje, "paket/mods/agent-paddock/.gizli");
   fs.mkdirSync(gizli);
   fs.writeFileSync(path.join(gizli, "dosya.js"), "gizli");
   fs.writeFileSync(path.join(gizli, "../.DS_Store"), "gizli");
@@ -357,18 +396,23 @@ test("kabuk sarmalayıcıları gerçek paketi geçici ortamda kurar ve kaldırı
   fs.writeFileSync(herdr, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   const env = { ...o.env, PATH: [bin, path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter) };
   const kos = (klasor, ad, ...args) => {
-    const sonuc = spawnSync("/bin/sh", [path.join(klasor, "kurulum", ad), ...args], { env, encoding: "utf8" });
+    const sonuc = spawnSync("/bin/sh", [path.join(klasor, ad), ...args], { env, encoding: "utf8" });
     assert.equal(sonuc.status, 0, sonuc.stderr);
     return sonuc.stdout;
   };
-  assert.match(kos(proje, "kur.sh", "--deneme"), /Dry run · Will copy/);
+  assert.match(kos(proje, "install.sh", "--dry-run"), /Dry run · Will copy/);
   assert.equal(fs.existsSync(o.konum.app), false);
-  const cikti = kos(proje, "kur.sh", "--claude-kota");
-  assert.ok(cikti.includes(`'${herdr}' do layout.switch --name kokpit`));
+  // Eski bayrak adları takma ad olarak çalışır; bilinmeyen bayrak reddedilir.
+  assert.match(kos(proje, "install.sh", "--deneme", "--claude-kota"), /Dry run · Will set Claude statusLine/);
+  assert.equal(fs.existsSync(o.konum.app), false);
+  const bilinmeyen = spawnSync("/bin/sh", [path.join(proje, "uninstall.sh"), "--claude-usage"], { env, encoding: "utf8" });
+  assert.match(bilinmeyen.stderr, /Usage: install/);
+  const cikti = kos(proje, "install.sh", "--claude-usage");
+  assert.ok(cikti.includes(`'${herdr}' do layout.switch --name agent-paddock`));
   const kisayol = process.platform === "darwin" ? "Cmd+Shift+L" : "Ctrl+Shift+L";
-  assert.ok(cikti.includes(`Open Herdr and press ${kisayol} to switch to the Kokpit layout.`));
-  assert.equal(fs.existsSync(path.join(o.konum.app, "mods/kokpit/.gizli")), false);
-  assert.equal(fs.existsSync(path.join(o.konum.app, "mods/kokpit/.DS_Store")), false);
+  assert.ok(cikti.includes(`Open Herdr and press ${kisayol} to switch to the Agent Paddock layout.`));
+  assert.equal(fs.existsSync(path.join(o.konum.app, "mods/agent-paddock/.gizli")), false);
+  assert.equal(fs.existsSync(path.join(o.konum.app, "mods/agent-paddock/.DS_Store")), false);
   const yeni = path.join(o.kok, "Taşınmış kaynak");
   fs.renameSync(proje, yeni);
   const satir = spawnSync("/bin/sh", ["-c", o.ayarOku().statusLine.command], {
@@ -376,20 +420,20 @@ test("kabuk sarmalayıcıları gerçek paketi geçici ortamda kurar ve kaldırı
   });
   assert.equal(satir.status, 0, satir.stderr);
   assert.equal(satir.stdout.trim(), "Sonnet · Context —");
-  kos(yeni, "kaldir.sh");
+  kos(yeni, "uninstall.sh");
   assert.equal(fs.existsSync(o.betik), false);
-  assert.equal(fs.existsSync(path.join(o.konum.app, "mods/kokpit")), false);
+  assert.equal(fs.existsSync(path.join(o.konum.app, "mods/agent-paddock")), false);
 });
 
 test("önceden etkin olan aynı adlı düzen kaldırırken yedeğinden geri gelir", (t) => {
   const o = ortam(t);
   fs.mkdirSync(path.dirname(o.duzen), { recursive: true });
-  fs.writeFileSync(o.duzen, "eski Kokpit düzeni");
-  o.herdr.sec("kokpit");
+  fs.writeFileSync(o.duzen, "eski Agent Paddock düzeni");
+  o.herdr.sec("agent-paddock");
   o.calis();
   o.calis({ kaldir: true });
-  assert.equal(o.herdr.duzenOku(), "kokpit");
-  assert.equal(fs.readFileSync(o.duzen, "utf8"), "eski Kokpit düzeni");
+  assert.equal(o.herdr.duzenOku(), "agent-paddock");
+  assert.equal(fs.readFileSync(o.duzen, "utf8"), "eski Agent Paddock düzeni");
 });
 
 test("Herdr araması PATH, yerel komut ve belgelenmiş uygulama konumlarını sıralar", () => {
@@ -441,7 +485,7 @@ test("Claude Node oturum yollarını atlar ve kalıcı shim yollarını korur", 
 test("Herdr yokken kaldırılır, boş alt klasörler silinir ve kullanıcı dosyası kalır", (t) => {
   const o = ortam(t);
   o.calis();
-  const mod = path.join(o.konum.app, "mods/kokpit");
+  const mod = path.join(o.konum.app, "mods/agent-paddock");
   const kendi = path.join(mod, "kullanıcı.txt");
   fs.mkdirSync(path.join(mod, "boş", "alt"), { recursive: true });
   fs.writeFileSync(kendi, "kalır");
@@ -453,7 +497,7 @@ test("Herdr yokken kaldırılır, boş alt klasörler silinir ve kullanıcı dos
 
 test("yarım işlemde sonradan değişen dosya korunur, diğerleri geri alınır ve kayıt arşivlenir", (t) => {
   const o = ortam(t);
-  const mod = path.join(o.konum.app, "mods/kokpit/mod.json");
+  const mod = path.join(o.konum.app, "mods/agent-paddock/mod.json");
   fs.mkdirSync(path.dirname(o.duzen), { recursive: true });
   fs.mkdirSync(path.dirname(mod), { recursive: true });
   fs.writeFileSync(o.duzen, "önceki düzen");
@@ -472,7 +516,7 @@ test("yarım işlemde sonradan değişen dosya korunur, diğerleri geri alınır
   o.calis();
   assert.equal(fs.readFileSync(o.duzen, "utf8"), "sonradan değişti");
   assert.equal(fs.readFileSync(mod, "utf8"), "önceki mod");
-  for (const [ad, onceki] of [[duzenDosyasi, "önceki düzen"], ["mods/kokpit/mod.json", "önceki mod"]]) {
+  for (const [ad, onceki] of [[duzenDosyasi, "önceki düzen"], ["mods/agent-paddock/mod.json", "önceki mod"]]) {
     const yedek = path.join(o.konum.app, kurulumKaydi.dosyalar[ad].yedek);
     assert.equal(fs.readFileSync(yedek, "utf8"), onceki);
     assert.ok(o.cikti.includes(`Operation backup kept: ${yedek}`));
@@ -481,16 +525,16 @@ test("yarım işlemde sonradan değişen dosya korunur, diğerleri geri alınır
   assert.equal(fs.existsSync(o.manifest), false);
   assert.equal(fs.existsSync(o.konum.claude), false);
   const loglar = fs.readdirSync(o.konum.app);
-  assert.equal(loglar.includes(".kokpit-islem.json"), false);
-  assert.ok(loglar.some((ad) => /^\.kokpit-islem-\d{8}T\d{9}Z-.*\.json$/.test(ad)));
+  assert.equal(loglar.includes(".agent-paddock-islem.json"), false);
+  assert.ok(loglar.some((ad) => /^\.agent-paddock-islem-\d{8}T\d{9}Z-.*\.json$/.test(ad)));
   assert.match(o.cikti.join("\n"), /The file changed later/);
   o.calis({ kaldir: true });
-  assert.match(o.cikti.at(-1), /No Kokpit installation/);
+  assert.match(o.cikti.at(-1), /No Agent Paddock installation/);
 });
 
 test("Claude komutu önceki değere döner ve sonradan eklenen alanlar kalır", (t) => {
   const o = ortam(t);
-  const eski = { type: "command", command: `node "${path.join(depo, "paket/mods/kokpit/araclar/claude-durum.mjs")}"` };
+  const eski = { type: "command", command: `node "${path.join(depo, "paket/mods/agent-paddock/araclar/claude-durum.mjs")}"` };
   o.ayarYaz(JSON.stringify({ statusLine: eski }));
   o.calis({ kota: true });
   const ayar = o.ayarOku();
@@ -525,7 +569,7 @@ test("kaldırmada bozuk veya okunamayan Claude ayarı için betik ve kayıt sakl
 test("yeni bozuk kilit elle kaldırma yolu gösterir, eski boş ve bozuk kilit devralınır", (t) => {
   const o = ortam(t);
   fs.mkdirSync(o.konum.app);
-  const kilit = path.join(o.konum.app, ".kokpit-kurulum.lock");
+  const kilit = path.join(o.konum.app, ".agent-paddock-kurulum.lock");
   for (const icerik of ["", "bozuk", String(process.pid)]) {
     fs.writeFileSync(kilit, icerik);
     assert.throws(() => o.calis(), (hata) => hata.message.includes(kilit) && hata.message.includes("delete this file"));
@@ -545,19 +589,19 @@ test("mod tuşları mevcut tuşları ezmez ve kaldırma yalnızca kurucunun ekle
   const yol = path.join(o.konum.app, "keys.json");
   const ayarlar = {
     global: { "CMD-K": "app.palette" },
-    "layout:kokpit": { "ctrl-h": "app.help" },
-    "mod:kokpit": { "ctrl-k": "terminal" },
+    "layout:agent-paddock": { "ctrl-h": "app.help" },
+    "mod:agent-paddock": { "ctrl-k": "terminal" },
   };
   fs.writeFileSync(yol, JSON.stringify(ayarlar));
   o.calis({ deneme: true });
   assert.deepEqual(JSON.parse(fs.readFileSync(yol)), ayarlar);
   o.calis();
-  assert.match(o.cikti.join("\n"), /Existing keybinding kept: layout:kokpit \/ cmd-k/);
+  assert.match(o.cikti.join("\n"), /Existing keybinding kept: layout:agent-paddock \/ cmd-k/);
   const kurulu = JSON.parse(fs.readFileSync(yol));
   assert.deepEqual(kurulu, {
-    ...ayarlar, "layout:kokpit": { ...ayarlar["layout:kokpit"], "ctrl-shift-k": "kokpit.ara" },
+    ...ayarlar, "layout:agent-paddock": { ...ayarlar["layout:agent-paddock"], "ctrl-shift-k": "agent-paddock.ara" },
   });
-  kurulu["layout:kokpit"]["ctrl-shift-k"] = "app.palette";
+  kurulu["layout:agent-paddock"]["ctrl-shift-k"] = "app.palette";
   kurulu.global["ctrl-p"] = "app.help";
   fs.writeFileSync(yol, JSON.stringify(kurulu));
   o.calis({ kaldir: true });
@@ -567,7 +611,7 @@ test("mod tuşları mevcut tuşları ezmez ve kaldırma yalnızca kurucunun ekle
   const iki = ortam(t);
   fs.mkdirSync(iki.konum.app);
   const ikiYol = path.join(iki.konum.app, "keys.json");
-  const once = { "layout:kokpit": { "cmd-k": "kokpit.ara" } };
+  const once = { "layout:agent-paddock": { "cmd-k": "agent-paddock.ara" } };
   fs.writeFileSync(ikiYol, JSON.stringify(once));
   iki.calis();
   iki.calis();
@@ -575,7 +619,7 @@ test("mod tuşları mevcut tuşları ezmez ve kaldırma yalnızca kurucunun ekle
   assert.deepEqual(JSON.parse(fs.readFileSync(ikiYol)), once);
 });
 
-test("Herdr tuş dosyasını oluşturana kadar Kokpit kısayolu ertelenir", (t) => {
+test("Herdr tuş dosyasını oluşturana kadar Agent Paddock kısayolu ertelenir", (t) => {
   const o = ortam(t);
   const yol = path.join(o.konum.app, "keys.json");
   for (const deneme of [true, false]) {
@@ -592,16 +636,16 @@ test("Herdr tuş dosyasını oluşturana kadar Kokpit kısayolu ertelenir", (t) 
   o.calis();
   const ayarlar = JSON.parse(fs.readFileSync(yol, "utf8"));
   assert.deepEqual(ayarlar.global, global);
-  assert.equal(ayarlar["layout:kokpit"]["cmd-k"], "kokpit.ara");
+  assert.equal(ayarlar["layout:agent-paddock"]["cmd-k"], "agent-paddock.ara");
 });
 
 test("kaldırma eski kurucunun oluşturduğu tuş dosyasını siler", (t) => {
   const o = ortam(t);
   const yol = path.join(o.konum.app, "keys.json");
   o.calis();
-  const bolum = "layout:kokpit";
+  const bolum = "layout:agent-paddock";
   const tus = "cmd-k";
-  const deger = "kokpit.ara";
+  const deger = "agent-paddock.ara";
   fs.writeFileSync(yol, JSON.stringify({ [bolum]: { [tus]: deger } }));
   const kayit = o.kayitOku();
   kayit.tuslar = {
@@ -615,7 +659,7 @@ test("kaldırma eski kurucunun oluşturduğu tuş dosyasını siler", (t) => {
 
 test("paket özeti kurulumla yazılır, paketle değişir ve kaldırmada silinir", (t) => {
   const o = ortam(t);
-  const isaret = path.join(o.konum.app, "mods/kokpit/paket-ozeti.txt");
+  const isaret = path.join(o.konum.app, "mods/agent-paddock/paket-ozeti.txt");
   const beklenen = () => createHash("sha256").update(fs.readFileSync(path.join(o.paketKoku, duzenDosyasi))).digest("hex") + "\n";
   o.calis();
   assert.equal(fs.readFileSync(isaret, "utf8"), beklenen());

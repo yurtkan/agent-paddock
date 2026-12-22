@@ -1,1 +1,9 @@
-{ "name": "kokpit", "private": true, "type": "module", "scripts": { "test": "node --test testler/" } }
+{
+  "name": "agent-paddock",
+  "version": "0.1.0",
+  "description": "Unofficial project board, agent flow, usage, terminal and office views for Herdr.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" }
+}
