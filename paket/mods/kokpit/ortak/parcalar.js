@@ -71,3 +71,12 @@ export function anahtar(id, secenekler, secili, sec) {
 
 // Henüz yazılmamış ekranların boş hali.
 export const bosEkran = (ust, alt) => div().size_full().p(OLCU.bosluk).child(mesaj(ust, alt));
+
+export function kotaCubugu(yuzde, gecenYuzde, uyari) {
+  const t = renk();
+  const oran = (deger) => `${Math.min(100, Math.max(0, deger))}%`;
+  return div().relative().h(4).flex_none().w_full().rounded(4).bg(t.track)
+    .child(div().h_full().w(oran(yuzde)).rounded(4).bg(uyari ? t.blocked : t.accent))
+    .when(Number.isFinite(gecenYuzde), (el) => el
+      .child(div().absolute().bottom(4).left(oran(gecenYuzde)).w(2).h(4).bg(t.foreground)));
+}
