@@ -310,7 +310,7 @@ test("Herdr giriş kabuğuna 15 sn, kota betiğine 20 sn verir ve Node yolunu sa
     async exec(komut, args, opts) {
       cagrilar.push({ komut, args, opts });
       if (komut === "node") throw new Error("PATH boş");
-      const stdout = komut === "/bin/sh" ? "__paddock_node__/nvm/node\n" : '{"okundu":1,"araclar":[]}';
+      const stdout = komut === "/bin/sh" ? "\u001b]7;file://mac/\u0007\u001b]1337;shell=zsh\u0007__paddock_node__/nvm/node\n" : '{"okundu":1,"araclar":[]}';
       return { code: 0, stdout, stderr: "" };
     },
   };

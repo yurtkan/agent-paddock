@@ -17,6 +17,7 @@ async function nodeBul() {
 
   if (platform !== "windows") {
     // Etkileşimli giriş kabuğu, nvm gibi kabuk başlangıcında kurulan yolları da yükler.
+    // Kabuk eklentileri (ör. iTerm) aynı satıra görünmez karakter yazabilir; işaret satır başında aranmaz.
     const kod = 'node -p \'"__paddock_node__" + process.execPath\'';
     const kabukBul = platform === "macos"
       ? 'dscl . -read "/Users/$(id -un)" UserShell | cut -d " " -f 2-'
@@ -26,8 +27,8 @@ async function nodeBul() {
       const sonuc = await exec("/bin/sh", ["-c", kabuk, "agent-paddock", kod], {
         timeout: 15_000,
       });
-      const yol = sonuc.stdout.split(/\r?\n/).reverse().find((satir) => satir.startsWith("__paddock_node__/"));
-      if (sonuc.code === 0 && yol) return yol.slice("__paddock_node__".length);
+      const yol = [...sonuc.stdout.matchAll(/__paddock_node__(\/[^\r\n]*)/g)].at(-1)?.[1];
+      if (sonuc.code === 0 && yol) return yol;
     } catch {
       // Kabuk veya Node çalıştırılamadı.
     }
