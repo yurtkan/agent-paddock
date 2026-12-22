@@ -1,6 +1,68 @@
-{ "id": "root", "type": "row", "title": "Kokpit", "titlebar": "none", "traffic_lights": [20, 20], "window_blur": true, "background": "#0d1a1cb3",
+{
+  "id": "root",
+  "type": "row",
+  "title": "Kokpit",
+  "titlebar": "none",
+  "traffic_lights": [20, 20],
+  "window_blur": true,
+  "theme": "graphite",
+  "ui_font": "Geist",
+  "colors": {
+    "background": "#091214",
+    "surface": "#142123",
+    "canvas": "#00000000",
+    "chrome": "#0d1a1cb3",
+    "popover": "#1b2b2d",
+    "raised": "#1b2b2d",
+    "hover": "#ffffff14",
+    "selected": "#273a3c",
+    "border": "#eaf3f11f",
+    "input": "#eaf3f11f",
+    "foreground": "#eaf3f1",
+    "muted": "#a9bebb",
+    "dim": "#a9bebb",
+    "accent": "#8fdccb",
+    "accent_foreground": "#06211d",
+    "solid": "#8fdccb",
+    "solid_foreground": "#06211d",
+    "selection": "#273a3c",
+    "working": "#8fdccb",
+    "blocked": "#ffb08a",
+    "done": "#b3dd9c",
+    "idle": "#a9bebb"
+  },
+  "background": "#0d1a1cb3",
   "children": [
-    { "id": "menu", "type": "block", "size": { "px": 200 }, "window_drag": true, "content": { "mod": "kokpit", "props": { "parca": "menu" } } },
-    { "id": "ekranlar", "type": "stack", "active": "genel", "children": [
-      { "id": "genel", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "genel" } } },
-      { "id": "terminal", "type": "row", "children": [ { "id": "main", "type": "block", "content": { "tab": "active" } } ] } ] } ] }
+    { "id": "sidebar", "type": "block", "size": { "px": 200 }, "window_drag": true,
+      "content": { "mod": "kokpit", "props": { "parca": "menu" } } },
+    { "id": "sag", "type": "column",
+      "children": [
+        { "id": "ust", "type": "block", "size": { "px": 56 }, "window_drag": true,
+          "content": { "mod": "kokpit", "props": { "parca": "ust" } } },
+        { "id": "govde", "type": "column", "padding": [8, 8],
+          "children": [
+            { "id": "ekranlar", "type": "stack", "active": "genel", "background": "#0e191b", "radius": 12, "border": { "width": 1, "color": "border" },
+              "children": [
+                { "id": "genel", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "genel" } } },
+                { "id": "gorevler", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "gorevler" } } },
+                { "id": "terminal", "type": "row", "padding": [8, 8], "gap": 8, "resizable": false,
+                  "children": [
+                    { "id": "term-sol", "type": "column",
+                      "children": [
+                        { "id": "sekmeler", "type": "block", "size": { "px": 36 }, "content": { "mod": "kokpit", "props": { "parca": "sekmeler" } } },
+                        { "id": "main", "type": "block",
+                          "content": { "tab": "active",
+                            "pane": { "gap": 8, "lone": true,
+                              "border": { "width": 1, "color": "border" },
+                              "focus": { "width": 1, "color": "accent" },
+                              "header": { "content": { "mod": "pane" }, "height": 32 } } } }
+                      ] },
+                    { "id": "yan", "type": "block", "size": { "px": 280 }, "content": { "mod": "kokpit", "props": { "parca": "yan" } } }
+                  ] },
+                { "id": "kullanim", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "kullanim" } } },
+                { "id": "ofis", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "ofis" } } }
+              ] }
+          ] }
+      ] }
+  ]
+}

@@ -1,15 +1,36 @@
 // Tek mod, çok parça: düzen her bloğa props.parca verir. Modlar birbirinden kod
 // alamadığı için bütün ekranlar bu klasörde yaşar.
 import { View, div } from "gpui-kit";
-import Gecici from "./ekranlar/gecici.js";
+import { props, nextCommand, checking } from "herdr";
+import Menu from "./ekranlar/menu.js";
+import Ust from "./ekranlar/ust.js";
+import Sekmeler from "./ekranlar/sekmeler.js";
+import ProjeMenu from "./ekranlar/proje-menu.js";
+import YeniProje from "./ekranlar/yeni-proje.js";
+import Genel from "./ekranlar/genel.js";
+import Gorevler from "./ekranlar/gorevler.js";
+import Yan from "./ekranlar/yan.js";
+import Kullanim from "./ekranlar/kullanim.js";
+import Ofis from "./ekranlar/ofis.js";
 
-const PARCALAR = { menu: Gecici, genel: Gecici };
+const PARCALAR = {
+  menu: Menu, ust: Ust, sekmeler: Sekmeler, "proje-menu": ProjeMenu, "yeni-proje": YeniProje,
+  genel: Genel, gorevler: Gorevler, yan: Yan, kullanim: Kullanim, ofis: Ofis,
+};
 
 export default class Kokpit extends View {
-  init(props, cx) {
-    const Parca = PARCALAR[props?.parca ?? "genel"];
-    this.parca = Parca ? new Parca(this, props ?? {}) : null;
+  init(_props, cx) {
+    const p = props() ?? {};
+    const Parca = PARCALAR[p.parca ?? "genel"];
+    this.parca = Parca ? new Parca(this, p) : null;
     this.parca?.init?.(cx);
+    if (this.parca?.odaklan && !checking()) cx.spawn(async (cx) => {
+      for (;;) {
+        if ((await nextCommand()) !== "focus") continue;
+        this.parca.odaklan();
+        cx.notify();
+      }
+    });
   }
   render(cx) { return this.parca ? this.parca.render(cx) : div().child("Bilinmeyen parça"); }
   async close(cx) { await this.parca?.close?.(cx); }
