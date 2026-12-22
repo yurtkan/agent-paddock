@@ -68,19 +68,61 @@ export function claudeCoz(json, simdi) {
   return sonucCoz("claude", json?.veriZamani, pencereler);
 }
 
-export function tahmin(pencere, simdi) {
-  const sonuc = { gecenYuzde: null, tahminYuzde: null, bitisZamani: null, asiyor: false };
+export function gecenKotaYuzdesi(pencere, zaman) {
   const yenilenme = pencere?.yenilenme;
   const sure = pencere?.pencereDk * 60_000;
-  if (!Number.isFinite(yenilenme) || yenilenme <= simdi || !(sure > 0)) return sonuc;
+  if (!Number.isFinite(yenilenme) || !Number.isFinite(zaman) || !(sure > 0)) return null;
+  return Math.min(100, Math.max(0, (zaman - (yenilenme - sure)) / sure * 100));
+}
 
-  const baslangic = yenilenme - sure;
-  const gecen = Math.max(0, simdi - baslangic);
-  sonuc.gecenYuzde = gecen / sure * 100;
+export function tahmin(pencere, simdi) {
+  const sonuc = { gecenYuzde: null, tahminYuzde: null, bitisZamani: null, asiyor: false };
+  if (pencere?.yenilenme <= simdi) return sonuc;
+  sonuc.gecenYuzde = gecenKotaYuzdesi(pencere, simdi);
   if (sonuc.gecenYuzde < 5 || !Number.isFinite(pencere.yuzde)) return sonuc;
 
   sonuc.tahminYuzde = pencere.yuzde / sonuc.gecenYuzde * 100;
   sonuc.asiyor = sonuc.tahminYuzde > 100;
-  if (sonuc.asiyor) sonuc.bitisZamani = Math.round(baslangic + gecen * (100 / pencere.yuzde));
+  if (sonuc.asiyor) {
+    const baslangic = pencere.yenilenme - pencere.pencereDk * 60_000;
+    sonuc.bitisZamani = Math.round(baslangic + (simdi - baslangic) * (100 / pencere.yuzde));
+  }
   return sonuc;
+}
+
+export function kotaGecmisiEkle(gecmis, sonuc) {
+  if (gecmis.length && sonuc.okundu - gecmis.at(-1).okundu < 30 * 60_000) return gecmis;
+  const yeni = [];
+  for (const arac of sonuc.araclar) {
+    if (arac.durum !== "tamam") continue;
+    const hafta = arac.pencereler.find((p) => p.id === "hafta");
+    if (!hafta || !Number.isFinite(hafta.yenilenme)) continue;
+    const veriZamani = arac.veriZamani ?? null;
+    if ([...gecmis, ...yeni].some((p) => p.id === arac.id && p.yenilenme === hafta.yenilenme &&
+        (Object.hasOwn(p, "veriZamani") ? p.veriZamani : p.zaman) === veriZamani)) continue;
+    yeni.push({
+      id: arac.id, okundu: sonuc.okundu, veriZamani, zaman: veriZamani ?? sonuc.okundu,
+      yenilenme: hafta.yenilenme, yuzde: hafta.yuzde,
+    });
+  }
+  if (!yeni.length) return gecmis;
+  const sayilar = new Map();
+  return [...gecmis, ...yeni].reverse().filter((p) => {
+    const sayi = (sayilar.get(p.id) ?? 0) + 1;
+    sayilar.set(p.id, sayi);
+    return sayi <= 400;
+  }).reverse();
+}
+
+export function haftalikNoktalar(gecmis, aracId, hafta, guncelZaman) {
+  const baslangic = hafta.yenilenme - hafta.pencereDk * 60_000;
+  const noktalar = new Map();
+  for (const nokta of gecmis) {
+    if (nokta.id === aracId && Math.abs(nokta.yenilenme - hafta.yenilenme) <= 5 * 60_000 &&
+        nokta.zaman >= baslangic && nokta.zaman < guncelZaman) {
+      noktalar.set(nokta.zaman, nokta.yuzde);
+    }
+  }
+  if (guncelZaman >= baslangic && guncelZaman < hafta.yenilenme) noktalar.set(guncelZaman, hafta.yuzde);
+  return [...noktalar].sort(([a], [b]) => a - b);
 }

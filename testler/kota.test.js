@@ -6,10 +6,83 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { agyCoz, claudeCoz, codexCoz, tahmin } from "../paket/mods/kokpit/cekirdek/kota.js";
+import { agyCoz, claudeCoz, codexCoz, haftalikNoktalar, kotaGecmisiEkle, tahmin } from "../paket/mods/kokpit/cekirdek/kota.js";
 
 const simdi = Date.parse("2026-12-22T01:30:53.494Z");
 const saat = 60 * 60 * 1000;
+
+test("haftalık geçmiş tekil ölçümleri tutar ve araç başına en çok 400 nokta saklar", () => {
+  const hafta = { id: "hafta", pencereDk: 10080, yenilenme: simdi + saat, yuzde: 39 };
+  const arac = { id: "claude", durum: "tamam", veriZamani: simdi, pencereler: [hafta] };
+  const ekle = (gecmis, okundu, ...araclar) => kotaGecmisiEkle(gecmis, { okundu, araclar });
+  const ilk = ekle([], simdi, arac);
+  assert.equal(ekle(ilk, simdi + saat, arac), ilk);
+  assert.equal(ekle(ilk, simdi + 29 * 60_000, { ...arac, veriZamani: simdi + 60_000 }), ilk);
+  assert.equal(ekle(ilk, simdi + saat, { ...arac, id: "codex" }).length, 2);
+  assert.equal(ekle(ilk, simdi + saat, { ...arac, pencereler: [{ ...hafta, yenilenme: simdi + 2 * saat }] }).length, 2);
+  const eski = Array.from({ length: 400 }, (_, i) => ({ ...ilk[0], zaman: i, veriZamani: i }));
+  const karma = [...eski, ...eski.map((p) => ({ ...p, id: "codex" }))];
+  const sonuc = ekle(karma, simdi + saat, { ...arac, veriZamani: simdi + saat });
+  assert.equal(sonuc.length, 800);
+  assert.equal(sonuc.find((p) => p.id === "claude").zaman, 1);
+  assert.equal(sonuc.find((p) => p.id === "codex").zaman, 0);
+});
+
+test("grafik haftalık yenilenme farkında beş dakikaya kadar tolerans tanır", () => {
+  const hafta = { id: "hafta", pencereDk: 10080, yenilenme: simdi + saat, yuzde: 39 };
+  const nokta = { id: "claude", zaman: simdi - saat, yenilenme: hafta.yenilenme + 5 * 60_000, yuzde: 30 };
+  const gecmis = [
+    nokta,
+    { ...nokta, zaman: simdi - 2 * saat, yenilenme: nokta.yenilenme + 1 },
+    { ...nokta, zaman: simdi - 3 * saat, id: "codex" },
+    { ...nokta, zaman: simdi, yuzde: 38 },
+  ];
+  assert.deepEqual(haftalikNoktalar(gecmis, "claude", hafta, simdi), [[simdi - saat, 30], [simdi, 39]]);
+  assert.deepEqual(haftalikNoktalar([], "claude", hafta, simdi), [[simdi, 39]]);
+});
+
+test("60 saniyelik kilit sona erince geciken kota sonucu yeni sonucu ezmez", async (t) => {
+  let zaman = simdi;
+  let veri;
+  const istekler = [];
+  t.mock.method(Date, "now", () => zaman);
+  const taklit = Symbol.for("kokpit-kota-veri-test");
+  globalThis[taklit] = {
+    checking: () => false,
+    knownAgents: async () => [],
+    setShared: (_ad, yeni) => { veri = yeni; },
+    shared: () => veri,
+    window: () => ({ visible: true }),
+    etkinEkran: () => "terminal",
+    kotaOku: () => new Promise((resolve) => istekler.push(resolve)),
+    localStorage: { getItem: () => null, setItem: () => {} },
+  };
+  t.after(() => { delete globalThis[taklit]; });
+  const yol = new URL("../paket/mods/kokpit/ortak/kota-veri.js", import.meta.url);
+  const cekirdek = new URL("../cekirdek/kota.js", yol).href;
+  const kaynak = readFileSync(yol, "utf8")
+    .replace(/import .* from "(herdr|\.\/proje\.js|\.\/kota\.js)";\n/g, "")
+    .replace('"../cekirdek/kota.js"', JSON.stringify(cekirdek)) +
+    '\nconst { checking, knownAgents, setShared, shared, window, etkinEkran, kotaOku, localStorage } = globalThis[Symbol.for("kokpit-kota-veri-test")];';
+  const { kotaOkunuyor, kotaYenile } = await import("data:text/javascript;base64," + Buffer.from(kaynak).toString("base64"));
+
+  const eski = kotaYenile("terminal");
+  zaman += 59_999;
+  await kotaYenile("terminal", true);
+  assert.equal(istekler.length, 1);
+  assert.equal(kotaOkunuyor(), true);
+  zaman += 1;
+  assert.equal(kotaOkunuyor(), false);
+  const yeni = kotaYenile("terminal");
+  assert.equal(istekler.length, 2);
+  istekler[1]({ okundu: zaman, araclar: [] });
+  await yeni;
+  const sonVeri = veri;
+  istekler[0]({ okundu: simdi, araclar: [{ id: "claude", durum: "hata", mesaj: "Eski hata" }] });
+  await eski;
+  assert.equal(veri, sonVeri);
+  assert.equal(kotaOkunuyor(), false);
+});
 const codexVerisi = {
   limit_id: "codex",
   primary: { used_percent: 14, window_minutes: 10080, resets_at: 1798451796 },

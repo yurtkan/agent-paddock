@@ -50,3 +50,5 @@ Proje = klasör. Liste: `spaces()` klasörleri ile `kokpit.projeler` birleşimi.
   "pencereler": [ { "id": "5saat", "yuzde": 41, "pencereDk": 300, "yenilenme": 1766366000000 }, { "id": "hafta", "yuzde": 63, "pencereDk": 10080, "yenilenme": 1766700000000 } ] } ] }
 ```
 - `durum`: `tamam | veri-yok | hata`. `yuzde` kullanılan orandır (0-100). Zamanlar epoch ms, bilinmiyorsa `null`.
+
+- `line_height(n)` çıplak sayıda ÇARPANDIR; piksel için `line_height("16px")` yaz.
