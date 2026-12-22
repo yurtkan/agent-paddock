@@ -1,29 +1,84 @@
-# Agent Paddock
+<div align="center">
 
-A project board for [Herdr](https://herdr.dev): follow your coding agents, tasks and usage limits next to their terminals.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo-light.svg" alt="Agent Paddock" width="720">
+</picture>
+
+**My own interface for [Herdr](https://herdr.dev): every project, agent, task and usage limit in one window.**
+
+[![test](https://github.com/yurtkan/agent-paddock/actions/workflows/test.yml/badge.svg)](https://github.com/yurtkan/agent-paddock/actions/workflows/test.yml)
+
+[Türkçe](README.tr.md) · [Install](#install-and-uninstall) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
+
+</div>
+
+![Overview: two agents waiting for an answer, the agent flow, projects and usage](docs/screenshots/overview.png)
+
+## Why this exists
+
+I run several coding agents at once: one plans, others write, another reviews. Herdr gives each of them a terminal. What I was missing was the view above the terminals: who is working on what, who is stuck waiting for me, and how much of my limits is left.
+
+Agent Paddock is the Herdr interface I built for exactly that, shaped entirely around my own workflow. It is a personal project, not a product. You are welcome to use it, copy it or take it apart, but its defaults and priorities follow how I work.
+
+The name comes from the paddock at a race track, the area behind the garages where teams get ready. In the logo, three agents stand in the garages of the two Ds and the O.
 
 > Unofficial; not affiliated with Herdr, Anthropic, OpenAI or Google.
 
-[Türkçe](README.tr.md)
+## How I work with it
 
-## What it does
+1. **Plan.** I add a task and pick a writer and a reviewer, each with a tool and model: Claude Code, Codex or Antigravity. A task can have acceptance criteria and prerequisites.
+2. **Start.** The writer opens in a Herdr terminal and receives the task, the criteria, the project instructions and the commands it needs to update the board.
+3. **Answer.** When an agent needs a decision, it asks on the card. I pick an option or type a reply on Overview, Tasks, Terminal or Office.
+4. **Review.** The writer moves the card to Review and a different agent checks the work.
+5. **Approve.** When the review passes, the reviewer asks for my approval. I approve it or send it back.
 
-Agent Paddock is one Herdr layout and one mod. A project is a folder.
+Agents move their own cards with a small command, [`pano.mjs`](paket/mods/agent-paddock/araclar/pano.mjs). I can also drag them.
 
-- **Overview**: open questions, running agents and recent work.
-- **Tasks**: a board per project (Plan, In progress, Review, Waiting for you, Done). Each task can have a writer agent and a reviewer agent; agents ask you questions on the card and you answer there.
-- **Usage**: Claude Code, Codex and Antigravity limits, with a history and a weekly estimate.
-- **Terminal**: the project's tabs and splits, with the open agents beside them.
-- **Office**: a pixel-art view of who is working, waiting or done.
+## Screens
 
-## Screenshots
+### Overview
 
-| Overview | Tasks |
+Questions waiting for me come first. Below them, the flow shows which manager, writer and reviewer are on each task, and a table view shows the same agents as a list. Project cards show the branch, last commit, uncommitted files and task progress.
+
+### Tasks
+
+![Tasks: a board with Plan, In progress, Review, Waiting for you and Done](docs/screenshots/tasks.png)
+
+A board for one project or all of them: **Plan, In progress, Review, Waiting for you, Done**. From a card I can start, resume or hand off an agent and tick off criteria. Board changes can be undone. The split view keeps the selected agent's terminal under the board.
+
+### Terminal
+
+![Terminal: agent tabs, a pending approval, usage and open agents](docs/screenshots/terminal.png)
+
+Real Herdr terminals with tabs and splits, usage and open agents beside them. A pending question appears under the terminal it belongs to.
+
+### Usage
+
+![Usage: limits, weekly forecast, finished tasks and writers](docs/screenshots/usage.png)
+
+Five-hour and weekly limits for Claude Code and Codex, the weekly limit for Antigravity, and an estimate of when each runs out. It also shows finished tasks for the last seven days and who writes what in each project. The display is adjustable: used or remaining; bar, ring or number; colors and warning levels.
+
+### Office
+
+![Office: a pixel art office with agents at desks, in review and waiting](docs/screenshots/office.png)
+
+The same information as a pixel-art office. Working agents sit at their project's desks, reviewers use the review room, agents that need me wait at the counter and idle ones take a break. Clicking an agent opens its details, where I can reply.
+
+### Themes and settings
+
+| Theme | Settings |
 | --- | --- |
-| ![Overview](docs/screenshots/overview.png) | ![Tasks](docs/screenshots/tasks.png) |
-| ![Usage](docs/screenshots/usage.png) | ![Office](docs/screenshots/office.png) |
+| ![Theme window](docs/screenshots/theme.png) | ![Settings window](docs/screenshots/settings.png) |
 
-![Settings](docs/screenshots/settings.png)
+Five dark themes, a custom accent color, a glass effect with adjustable transparency, and four backgrounds: scenery, desktop, your own image or a solid color.
+
+### Also included
+
+- **Search and go** (`Cmd+K` on macOS, `Ctrl+Shift+K` on Windows and Linux): jump to a project, agent, task or screen.
+- **Notification cards**: when an agent needs an answer, reply without leaving the current screen.
+- **New project**: add a folder, create one or clone from GitHub.
+- **Project settings**: default writer and reviewer, agent language and extra instructions.
 
 ## Requirements
 
@@ -94,6 +149,18 @@ sh ./install.sh --dry-run
 ```
 
 No dependencies. The app and installer need Node.js 20 or later; **the tests need Node.js 22.15 or later** (`module.registerHooks`). `scripts/deneme.sh` runs the package in an isolated Herdr home (`.deneme/`); the scripts are for macOS. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architecture.md).
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `paket/layouts/` | The Herdr layout |
+| `paket/mods/agent-paddock/` | The mod: screens, shared parts, pure logic and Node tools |
+| `kurulum/` | The installer behind `install.*` and `uninstall.*` |
+| `testler/` | Tests |
+| `docs/` | Architecture, design prototypes, screenshots and the logo |
+
+The logo is generated by `node scripts/logo.mjs`.
 
 ## Limitations
 

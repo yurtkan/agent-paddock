@@ -264,7 +264,7 @@ export default {
   "Paddock ayarları": "Paddock settings",
   "{ad}, seçili": "{ad}, selected",
   "Tema": "Theme",
-  "Tam klasör yolu yaz, örneğin ~/Dev/yeni-proje.": { one: "Enter a full folder path, e.g. ", other: "/Dev/new-project." },
+  "Tam klasör yolu yaz, örneğin ~/Dev/yeni-proje.": "Enter a full folder path, e.g. ~/Dev/new-project.",
   "Projeyi aç": "Open project",
   "Klasör seçilemedi. Yeniden dene. ({hata})": "Couldn't pick a folder. Try again. ({hata})",
   "Klasör bulunamadı. Yolu denetle ya da “Klasör seç”i kullan.": "Folder not found. Check the path or use “Choose folder”.",
