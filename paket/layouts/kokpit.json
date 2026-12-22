@@ -1,0 +1,6 @@
+{ "id": "root", "type": "row", "title": "Kokpit", "titlebar": "none", "traffic_lights": [20, 20], "window_blur": true, "background": "#0d1a1cb3",
+  "children": [
+    { "id": "menu", "type": "block", "size": { "px": 200 }, "window_drag": true, "content": { "mod": "kokpit", "props": { "parca": "menu" } } },
+    { "id": "ekranlar", "type": "stack", "active": "genel", "children": [
+      { "id": "genel", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "genel" } } },
+      { "id": "terminal", "type": "row", "children": [ { "id": "main", "type": "block", "content": { "tab": "active" } } ] } ] } ] }
