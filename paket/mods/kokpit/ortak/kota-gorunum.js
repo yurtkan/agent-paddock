@@ -1,7 +1,7 @@
 import { div } from "gpui-kit";
 import { Button, h_flex, v_flex } from "gpui-base";
 import { gecenKotaYuzdesi } from "../cekirdek/kota.js";
-import { kotaDurumu, olcumYasi, olcumZamani, sinirDolu, sureOnce, yenilenmeGecti, yenilenmeSozu } from "../cekirdek/sure.js";
+import { kotaDurumu, kullanimYenilenmeSozu, olcumYasi, olcumZamani, sinirDolu, sureOnce, yenilenmeGecti } from "../cekirdek/sure.js";
 import { kotaOkunuyor, kotaVerisi, kotaYenile } from "./kota-veri.js";
 import { aracKaresi, baslik, ikon, mesaj } from "./parcalar.js";
 import { ARAC_AD, KOTA_AD, renk } from "./tema.js";
@@ -36,16 +36,17 @@ function kotaSiniri(pencere, olcum, simdi, kisa) {
   const t = renk();
   const { gecti, dolu, haber, uyari } = kotaDurumu(pencere, olcum, simdi);
   const dolgu = gecti ? t.muted : uyari ? t.blocked : t.accent;
-  const yenilenme = yenilenmeSozu(pencere.yenilenme, simdi);
   const gecen = gecenKotaYuzdesi(pencere, simdi);
   if (!kisa) {
+    const sicak = !gecti && (dolu || (gecen === null ? uyari : pencere.yuzde > gecen));
+    const yenilenme = kullanimYenilenmeSozu(pencere.yenilenme, simdi);
     return v_flex().gap(4).flex_none()
       .child(kotaAltBaslik(KOTA_AD[pencere.id]).text_size(13))
       .child(kotaSatiri("Geçen süre", gecen, t.muted, 80))
-      .child(kotaSatiri("Kota", pencere.yuzde, dolgu, 80, { uyari, eski: gecti }))
-      .when(uyari, (el) => el.child(kotaNotu(haber, true)))
-      // "Sınır doldu" cümlesi yenilenme zamanını da söyler.
-      .when(!(uyari && dolu), (el) => el.child(kotaNotu(yenilenme)));
+      .child(kotaSatiri("Kota", pencere.yuzde, gecti ? t.muted : sicak ? t.blocked : t.accent, 80, { uyari: sicak, eski: gecti }))
+      .child(h_flex().gap(4).flex_wrap()
+        .when(dolu && !gecti, (el) => el.child(kotaNotu("Sınır doldu.", true).line_height("20px")))
+        .child(kotaNotu(yenilenme).line_height("20px")));
   }
   return v_flex().flex_none()
     .child(kotaSatiri(pencere.id === "hafta" ? "Hafta" : "5 saat", pencere.yuzde,
@@ -53,12 +54,18 @@ function kotaSiniri(pencere, olcum, simdi, kisa) {
     .when(Boolean(haber), (el) => el.child(kotaNotu(haber, uyari).pl(56).line_height("20px")));
 }
 
-export function kotaBasligi(ekran, ad) {
+export function kotaBasligi(ekran, ad, simdi = Date.now()) {
   const t = renk();
   const kapali = kotaOkunuyor();
   const yenile = () => kotaYenile(ekran, true);
-  const denetim = Button.new("kota-yenile").size(24).flex_none().flex().items_center().justify_center().rounded(4)
-    .accessibility_label("Yenile").tooltip("Yenile").text_color(t.foreground).disabled(kapali)
+  const olcumler = (kotaVerisi().araclar ?? []).flatMap((arac) => {
+    const zaman = arac.sonIyi?.veriZamani;
+    const yas = olcumYasi(zaman, simdi, null);
+    return yas ? [`${arac.ad ?? ARAC_AD[arac.id]}: ${yas}`] : [];
+  });
+  const ipucu = ["Yenile", ...olcumler].join(" · ");
+  const denetim = Button.new("kota-yenile").w(24).h(ekran === "kullanim" ? 20 : 24).flex_none().flex().items_center().justify_center().rounded(4)
+    .accessibility_label("Yenile").tooltip(ipucu).text_color(t.foreground).disabled(kapali)
     .when(kapali, (el) => el.opacity(0.45))
     .when(!kapali, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).focus((s) => s.bg(t.selected)))
     .on_click(yenile).child(ikon("yenile", 14));
@@ -91,7 +98,7 @@ export function kotaIcerigi(simdi, kisa, sutun = false) {
   for (const arac of veri.araclar) {
     const { eski, kayit: veriKaydi } = kotaKaydi(arac, veri.hata);
     const yas = olcumYasi(veriKaydi?.veriZamani, simdi);
-    const kart = v_flex().gap(kisa ? 4 : 16).min_w_0()
+    const kart = v_flex().gap(4).min_w_0()
       .when(sutun, (el) => el.flex_1())
       .child(h_flex().items_center().gap(8).flex_wrap()
         .child(aracKaresi(arac.id)).child(kotaAltBaslik(arac.ad ?? ARAC_AD[arac.id]))
@@ -101,7 +108,11 @@ export function kotaIcerigi(simdi, kisa, sutun = false) {
     }
     if (veriKaydi) {
       const olcum = olcumZamani(veriKaydi, simdi);
-      for (const pencere of veriKaydi.pencereler) kart.child(kotaSiniri(pencere, olcum, simdi, kisa));
+      veriKaydi.pencereler.forEach((pencere, i) => {
+        const sinir = kotaSiniri(pencere, olcum, simdi, kisa);
+        kart.child(sinir.when(!kisa && i > 0, (el) => el.mt(12)));
+      });
+      if (!kisa) kart.pb(16);
       if (eski) kart.child(kotaNotu(`Son başarılı okuma ${sureOnce(veriKaydi.okundu, simdi)}.`));
     } else if (arac.durum !== "hata") {
       kart.child(kotaNotu(arac.kurulu === false ? `${arac.ad} kurulu değil.`

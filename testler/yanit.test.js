@@ -209,6 +209,7 @@ test("arama komutu ikinci pencere açmak yerine mevcut aramayı kapatır", async
   h.closeOverlay = (id) => kapanan.push(id);
   t.after(() => { delete globalThis.sessionStorage; delete h.openOverlay; delete h.closeOverlay; });
 
+  oturum.set("kokpit.araPenceresi", "eski-kimlik");
   araAc();
   assert.equal(araAcik(), "arama-1");
   assert.equal(olusan[0].props.parca, "ara");
@@ -228,8 +229,8 @@ test("arama yeni bildirimleri bekletir ve kart ölçüden sonra köşeye yerleş
   const eski = { ...h };
   const acilan = [];
   const kapanan = [];
-  const oturum = new Map([["kokpit.araPenceresi", "arama"]]);
-  globalThis.sessionStorage = { getItem: (k) => oturum.get(k) ?? null };
+  const oturum = new Map([["kokpit.araPenceresi", JSON.stringify({ id: "arama", son: Date.now() + 10000 })]]);
+  globalThis.sessionStorage = { getItem: (k) => oturum.get(k) ?? null, removeItem: (k) => oturum.delete(k) };
   globalThis.window = { viewport_size: () => ({ width: 1100, height: 700 }) };
   Object.assign(h, {
     window: () => ({ visible: true }),
@@ -253,14 +254,15 @@ test("arama yeni bildirimleri bekletir ve kart ölçüden sonra köşeye yerleş
   bildirimler.erisim = { esitle() {}, oku: () => ({ durum: "dolu", gorevler: [{ yol: "/p", gorev }] }) };
   bildirimler.tik(cx);
   assert.equal(acilan.length, 0);
-  oturum.clear();
+  oturum.set("kokpit.araPenceresi", JSON.stringify({ id: "arama", son: Date.now() - 1 }));
   bildirimler.tik(cx);
+  assert.equal(oturum.has("kokpit.araPenceresi"), false);
   assert.equal(acilan[0].props.icerikBoyu, null);
   assert.equal(acilan[0].width, 400);
   assert.equal(acilan[0].height, undefined);
   depo.set("OLCU", { ornek: acilan[0].props.ornek, boy: 140, hata: null });
   bildirimler.tik(cx);
-  assert.deepEqual(acilan[1].at, { x: 668, y: 528 });
+  assert.deepEqual(acilan[1].at, { x: 684, y: 544 });
   assert.equal(acilan[1].kind, "window");
   assert.deepEqual(kapanan, ["bildirim-1"]);
   bildirimler.tik(cx);

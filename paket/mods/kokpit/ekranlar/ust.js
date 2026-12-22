@@ -4,9 +4,10 @@ import { h_flex, Button } from "gpui-base";
 import { run, window, checking, keys, setShared, shared } from "herdr";
 import { renk, OLCU } from "../ortak/tema.js";
 import { anahtar, dugme, ikon, suruklemesiz } from "../ortak/parcalar.js";
-import { EKRANLAR, ekranaGit, etkinEkran, seciliProje, yerelAjanlar, projeMenuAc } from "../ortak/proje.js";
+import { EKRANLAR, ekranaGit, etkinEkran, seciliProje, yerelAjanlar, projeMenuAc, darMi, menuEni } from "../ortak/proje.js";
 import { araAc } from "../ortak/git.js";
 import { Bildirimler } from "../ortak/bildirimler.js";
+import { projeAjani } from "../ortak/yanit.js";
 import { gorevIstegi } from "../cekirdek/etkilesim.js";
 import Nobet from "./nobet.js";
 import { terminalAcik } from "./gorevler.js";
@@ -21,7 +22,31 @@ export default class Ust {
     this.nobet = new Nobet();
     this.nobet.basla(cx);
     this.bildirimler = new Bildirimler();
-    cx.timer.every(500, (cx) => this.bildirimler.tik(cx));
+    cx.timer.every(500, (cx) => {
+      this.bildirimler.tik(cx);
+      this.soranlariYaz();
+      this.darUygula(cx);
+    });
+  }
+
+  // 860 px ve altında menü simgelere iner, terminalin yan paneli gizlenir.
+  darUygula(cx) {
+    if (shared("layout") !== "kokpit" || window()?.visible === false) return;
+    const dar = darMi();
+    if (dar === this.dar) return;
+    this.dar = dar;
+    run("layout.resize", { id: "sidebar", px: menuEni() });
+    run(dar ? "layout.hide" : "layout.show", { id: "yan" });
+    cx.notify();
+  }
+
+  // Terminal paneli, bölme başlığı ve çipler pano okumadan bu listeye bakar.
+  soranlariYaz() {
+    const { durum, gorevler } = this.bildirimler.erisim.oku();
+    if (durum === "yukleniyor") return;
+    const liste = gorevler.filter((k) => k.gorev.soru)
+      .map((k) => projeAjani(k.yol, k.gorev.soru.ajan ?? k.gorev.yazanAjan)?.address).filter(Boolean).sort();
+    if (JSON.stringify(shared("kokpit.soranlar") ?? []) !== JSON.stringify(liste)) setShared("kokpit.soranlar", liste);
   }
 
   komut(komut) { if (komut === "ara") araAc(); }
@@ -33,7 +58,7 @@ export default class Ust {
     return suruklemesiz(Button.new(id)).accessibility_label(ad)
       .flex().items_center().justify_center().w(36).h(32).rounded(OLCU.kose).cursor_pointer()
       .border_1().border_color("#00000000")
-      .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.accent))
+      .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
       .on_click(() => run(komut))
       .child(simge);
   }
@@ -41,13 +66,13 @@ export default class Ust {
   aramaAlani(kisayol) {
     const t = renk();
     return suruklemesiz(Button.new("ara")).accessibility_label("Ara ve git")
-      .flex().items_center().gap(8).w(340).min_w_0().flex_shrink(1).h(OLCU.dugme).px(12).rounded(OLCU.kose)
+      .flex().items_center().gap(8).w(darMi() ? 36 : 340).min_w_0().flex_shrink(1).h(OLCU.dugme).px(darMi() ? 8 : 12).rounded(OLCU.kose)
       .cursor_pointer().bg(t.camDugme).border_1().border_color(t.border).text_color(t.muted)
-      .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.accent))
+      .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
       .on_click(() => araAc())
       .child(ikon("find", 18).text_color(t.muted))
-      .child(div().flex_1().min_w_0().truncate().child("Ara ve git"))
-      .when(Boolean(kisayol), (el) => el.child(div().flex_none().text_size(12).font_family("JetBrains Mono").child(kisayol)));
+      .when(!darMi(), (el) => el.child(div().flex_1().min_w_0().truncate().child("Ara ve git")))
+      .when(Boolean(kisayol) && !darMi(), (el) => el.child(div().flex_none().text_size(12).font_family("JetBrains Mono").child(kisayol)));
   }
 
   // Görevler'e özel: geri al ve Pano / Bölünmüş.
@@ -82,7 +107,7 @@ export default class Ust {
       .child(suruklemesiz(Button.new("proje-secici"))
         .flex().items_center().gap(8).h(OLCU.dugme).px(12).mr(4).rounded(OLCU.kose).flex_none().cursor_pointer()
         .bg(t.camDugme).border_1().border_color(t.border).font_medium().text_color(t.foreground)
-        .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.accent))
+        .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
         .on_click(() => projeMenuAc())
         .child(div().max_w(240).truncate().child(secili?.ad ?? "Tüm projeler"))
         .when(baskaBekleyen > 0, (el) => el.child(div().text_size(13).text_color(t.blocked).child(`${baskaBekleyen} başka projede`)))

@@ -3,7 +3,7 @@
 import { randomUUID } from "crypto";
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Button, InputState, Input, TextareaState, Textarea } from "gpui-base";
-import { appHome, knownAgents, layout, panes, run, checking, settings, terminals, window, shared, setShared } from "herdr";
+import { appHome, knownAgents, layout, panes, run, checking, settings, terminals, window, shared, setShared, focused } from "herdr";
 import { ARACLAR, VARSAYILAN, ajanArgv, gorevVarsayilanlari, modelGecerli } from "../cekirdek/ayarlar.js";
 import { devamRolleri, oturumKaydi, oturumSecenArgv, panoDurumu, surdurmeArgv } from "../cekirdek/devam.js";
 import { ayarDosyasi, ayarOku, onayGerekli, talimatOnayla } from "../ortak/ayarlar.js";
@@ -13,17 +13,22 @@ import { programAraci } from "../cekirdek/ozet.js";
 import { ajanTerminali } from "../cekirdek/alt.js";
 import { bagHatasi, bosaltilir, formProjesi, istekIsi, Taslaklar } from "../cekirdek/etkilesim.js";
 import { soruKimligi } from "../cekirdek/hiz.js";
+import { bolunmusAjani, onayBekliyor, terminalKarari } from "../cekirdek/gorev-durum.js";
 import { PanoErisim, panoOku } from "../ortak/pano.js";
+import { bekleyenler } from "../ortak/bildirimler.js";
 import {
-  anahtarYol, duzendekiEkran, ekranaGit, etkinEkran, listeDurumu, platform, projeAdi, projeler, seciliProje, yeniProjeAc, yerelSpaceler,
-} from "../ortak/proje.js";
+  anahtarYol, duzendekiEkran, ekranaGit, etkinEkran, listeDurumu, platform, projeAdi, projeler, seciliProje, yeniProjeAc, yerelSpaceler, yiginda } from "../ortak/proje.js";
 import { ajanBul, bagliAjanDurumu, IZINDE, projeAjani, projeAjanTerminalleri, soruYanitla, yerelTumAjanlar } from "../ortak/yanit.js";
-import { ajanAdi, ajanCipi, aracAdi, aracKaresi, baglanti, baslik, dugme, ikon, iskelet, mesaj, talimatKutusu } from "../ortak/parcalar.js";
+import { ajanAdi, ajanCipi, aracAdi, aracKaresi, baglanti, baslik, dugme, ikon, iskelet, mesaj, talimatKutusu, Secici } from "../ortak/parcalar.js";
 import { ARAC_AD, OLCU, renk } from "../ortak/tema.js";
 
 const SUTUNLAR = [["plan", "Plan"], ["yapiliyor", "Yapılıyor"], ["denetim", "Denetim"], ["bekliyor", "Seni bekliyor"], ["bitti", "Bitti"]];
 const BASLAMA_SINIRI = 60_000;
 const TERMINAL = "gorev-terminal";
+const TERMINAL_GOVDE = `${TERMINAL}-govde`;
+const PANO = "gorev-pano";
+/** Bölünmüş terminalde gösterilen doğrulanmış ajan adresi; başlık bunu okur. */
+export const BOLUNMUS = "kokpit.bolunmus";
 // "İş devri" adımlarında sıranın bulunduğu yer.
 const ADIM = { plan: 0, yapiliyor: 1, denetim: 2, bitti: 4 };
 const SONRAKI = { plan: ["yapiliyor", "Yazana ver"], yapiliyor: ["denetim", "Denetime devret"], denetim: ["bekliyor", "Bana gönder"] };
@@ -66,6 +71,7 @@ function gorevMetni(yol, gorev, rol, devam, pano, surdurulen, kaydedilecek, tali
     devam && gorev.soru ? "- Bekleyen soru sana aitse gerekirse kendi terminalinden yeniden kaydet." : "",
     `- Soru sorman gerekirse: ${komut} sor ${gorev.no} "soru" --aciklama "kısa gerekçe" --secenek "Evet" --secenek "Hayır" (sonra yanıtı bekle)`,
     rol === "yazan" ? `- İş bitince: ${komut} tasi ${gorev.no} denetim` : "",
+    rol === "denetleyen" ? `- Denetim geçtiyse onay iste: ${komut} sor ${gorev.no} "Onaylıyor musun?" --onay --secenek "Onayla" --secenek "Geri gönder"` : "",
     "- pano.json dosyasını elle düzenleme.",
     devam && !surdurulen ? panoDurumu(gorev, pano) : "",
     talimat ? `Proje talimatı:\n${talimat}` : "",
@@ -104,7 +110,7 @@ export default class Gorevler {
     this.tasima = null;
     this.baslayan = new Map();
     this.genislik = 0;
-    this.acilir = null;
+    this.secimKutusu = new Secici(cx);
     this.ayrintiAcik = false;
     this.taslaklar = new Taslaklar();
     this.ad = InputState.new({ placeholder: "Görev adı" });
@@ -128,13 +134,90 @@ export default class Gorevler {
       this.tasima = null;
       cx.notify();
     }
-    if (!gorunur()) return this.erisim.kapat();
+    if (!gorunur()) {
+      this.terminalHedefi = undefined;
+      return this.erisim.kapat();
+    }
     this.erisim.esitle(cx);
     this.istekAl(cx);
+    this.formProjesiniDenetle(cx);
     this.taslakKur(cx);
     this.taslaklar.birak(this.erisim.oku(), this.erisim.yollar());
     this.yayinla();
     this.bakim(cx);
+    this.terminalEsitle();
+    this.boyEsitle();
+  }
+
+  // Açık formun projesi listeden düştüyse kayıt kapanır: başka projeye yazılmaz.
+  formProjesiniDenetle(cx) {
+    const form = this.form;
+    if (!form || listeDurumu() !== "ready" || this.mesgul.has("form")) return;
+    if (projeler().some((p) => p.yol === form.yol)) return;
+    this.form = null;
+    this.hata = "Projesi kapandığı için yeni görev formu kapatıldı.";
+    cx.notify();
+  }
+
+  // Bölünmüş terminal: seçili kart, ilk bekleyen, çalışan görev ajanı; hiçbiri yoksa boş durum.
+  // Blok genel ajan odağını çizdiği için yalnız odak hedefteyken gösterilir; başlık da hedefi okur.
+  terminalEsitle() {
+    if (!terminalAcik()) {
+      this.terminalHedefi = undefined;
+      return;
+    }
+    const secili = seciliProje()?.yol;
+    if (this.secim && secili && this.secim.yol !== secili) this.secim = null;
+    const { gorevler } = this.erisim.oku();
+    const kart = this.bul(this.secim);
+    const istenen = this.istenen;
+    const ajan = (istenen && kart && istenen.yol === kart.yol && istenen.no === kart.gorev.no
+      && projeAjani(kart.yol, istenen.adres)) || bolunmusAjani({
+      kart,
+      bekleyenler: bekleyenler(gorevler, projeler(), seciliProje()),
+      gorevler: secili ? gorevler.filter((k) => k.yol === secili) : gorevler,
+      ajan: projeAjani,
+    });
+    const hedef = ajan?.address ?? null;
+    const odakta = focused()?.agent ?? null;
+    const { odakla, goster } = terminalKarari(hedef, odakta, this.terminalHedefi, this.gorulenOdak);
+    this.terminalHedefi = hedef;
+    this.gorulenOdak = odakta;
+    if (odakla) run("agent.focus", { terminal: hedef });
+    if ((shared(BOLUNMUS) ?? null) !== goster) setShared(BOLUNMUS, goster);
+    const cocuk = goster ? `${TERMINAL}-ajan` : `${TERMINAL}-bos`;
+    if (yiginda(TERMINAL_GOVDE) !== cocuk) run("layout.select", { stack: TERMINAL_GOVDE, child: cocuk });
+  }
+
+  // Terminal kutusu panonun hemen altında başlasın diye pano düğümü içerik boyuna getirilir.
+  // Karşılaştırma düzendeki boyla yapılır; içerik boyu düğümden etkilenmez, döngü olmaz.
+  boyEsitle() {
+    const d = dugum(layout(), PANO);
+    if (!d) return;
+    const simdiki = d.size?.px ?? null;
+    let hedef = null;
+    if (terminalAcik() && this.icerikBoyu) {
+      const boy = globalThis.window.viewport_size().height / (settings().zoom ?? 1);
+      // 56 üst çubuk, 8 alt boşluk, 12 aralık, 295 terminal.
+      hedef = Math.round(Math.max(120, Math.min(this.icerikBoyu + OLCU.bosluk, boy - 371)));
+    }
+    if (hedef === null ? simdiki === null : simdiki !== null && Math.abs(hedef - simdiki) <= 1) return;
+    try {
+      if (hedef === null) run("layout.resize", { id: PANO, weight: 1 });
+      else {
+        run("layout.resize", { id: TERMINAL, weight: 1 });
+        run("layout.resize", { id: PANO, px: hedef });
+      }
+    } catch {
+      // Boy verilemezse terminal pencerenin altında kalır.
+    }
+  }
+
+  formProjeSec(cx, form, yol) {
+    form.yol = yol;
+    form.bagimli = [];
+    form.hata = null;
+    this.formAyari(cx, form);
   }
 
   // Üst çubuktaki "Yeni görev" ve "Geri al" düğmeleri.
@@ -274,11 +357,9 @@ export default class Gorevler {
     this.hata = null;
     this.bilgi = null;
     this.onay = null;
-    this.acilir = null;
+    this.secimKutusu?.kapat();
     this.taslakKur(cx);
-    // Bölünmüş görünümde alttaki terminal seçili kartın ajanını gösterir.
-    const ajan = k && terminalAcik() && (projeAjani(k.yol, k.gorev.yazanAjan) ?? projeAjani(k.yol, k.gorev.denetleyenAjan));
-    if (ajan) run("agent.focus", { terminal: ajan.address });
+    this.terminalEsitle();
     cx.notify();
   }
 
@@ -409,7 +490,10 @@ export default class Gorevler {
   terminalYanda(cx, ajan) {
     try {
       run("layout.show", { id: TERMINAL });
-      run("agent.focus", { terminal: ajan.address });
+      const k = this.bul(this.secim);
+      this.istenen = k && { yol: k.yol, no: k.gorev.no, adres: ajan.address };
+      this.terminalHedefi = undefined;
+      this.terminalEsitle();
     } catch (e) {
       this.hata = `Terminal açılamadı. ${e?.message ?? e}`;
     }
@@ -438,7 +522,7 @@ export default class Gorevler {
     }
     this.form = { yol: hedef, bagimli: [], hata: null };
     this.ayrintiAcik = false;
-    this.acilir = null;
+    this.secimKutusu?.kapat();
     this.ad.set_value("");
     this.yazanModel.set_value("");
     this.denetleyenModel.set_value("");
@@ -497,6 +581,7 @@ export default class Gorevler {
     form.hata = null;
     this.is(cx, "form", async (cx) => {
       try {
+        if (!projeler().some((p) => p.yol === form.yol)) throw new Error("Proje artık açık değil.");
         await this.yaz(cx, form.yol, "ekle", alanlar);
       } catch (e) {
         form.hata = String(e?.message ?? e);
@@ -618,7 +703,7 @@ export default class Gorevler {
     const hedef = this.tasima?.ajan && this.tasima.aktif && this.tasima.kart === a;
     let ac = Button.new(`kart-ac-${a}`).accessibility_label(`T-${gorev.no}, ${gorev.ad}`)
       .flex().flex_col().items_start().w_full().rounded(4).cursor_pointer()
-      .border_1().border_color("#00000000").focus((s) => s.border_color(t.accent))
+      .border_1().border_color("#00000000").focus((s) => s.border_color(t.odak))
       .on_key_down((e, cx) => this.kartTusu(e, cx, k))
       .on_click((_e, cx) => {
         if (this.suruklendi) this.suruklendi = false;
@@ -647,7 +732,7 @@ export default class Gorevler {
       })
       .on_mouse_up("left", () => { if (this.tasima?.ajan) this.tasima.birakilan = { yol, no: gorev.no, gorulen: gorulenBag(gorev) }; })
       .child(ac.child(v_flex().w_full().items_start().line_height("20px")
-        .child(h_flex().w_full().justify_between().gap(8).text_size(12).line_height("16px").text_color(t.muted)
+        .child(h_flex().w_full().justify_between().gap(8).text_size(12).line_height("18px").text_color(t.muted)
           .child(div().flex_none().font_family("JetBrains Mono").child(`T-${gorev.no}`))
           .when(hepsi, (el) => el.child(div().min_w_0().truncate().child(projeAdi(yol)))))
         .child(div().w_full().font_medium().text_color(t.foreground).child(gorev.ad))))
@@ -659,7 +744,7 @@ export default class Gorevler {
       .when(this.baslayan.has(a), (el) => el.child(div().pt(8).text_size(13).text_color(t.accent).child("Başlıyor…")))
       .when(Boolean(gorev.soru), (el) => el
         .child(div().py(8).text_size(13).text_color(t.foreground).child(gorev.soru.metin))
-        .child(v_flex().gap(4).children(gorev.soru.secenekler.length
+        .child(v_flex().pt(4).gap(4).children(gorev.soru.secenekler.length
           ? gorev.soru.secenekler.map((s, i) => this.kartDugmesi(dugme(`kart-yanit-${a}-${i}`, div().min_w_0().child(s),
             (cx) => this.yanitGonder(cx, k, s, soruAdresi), { birincil: i === 0, kapali: this.mesgul.has(a) })).accessibility_label(s))
           : [this.kartDugmesi(dugme(`kart-yaz-${a}`, "Yanıt yaz", (cx) => this.sec(k, cx)))])))
@@ -697,45 +782,18 @@ export default class Gorevler {
         .when(!kartlar.length, (el) => el.child(div().px(4).py(8).text_size(13).text_color(t.muted).child("Kart yok"))));
   }
 
-  // Açılır seçim alanı: kapalıyken tek satır, açıkken altında seçenekler.
-  secici(id, ad, secenekler, secili, sec, { kapali = false, bos = "Seç" } = {}) {
-    const t = renk();
-    const acik = this.acilir === id && !kapali;
-    const metin = secenekler.find(([deger]) => deger === secili)?.[1] ?? bos;
-    return v_flex().w_full().min_w_0().gap(4)
-      .child(Button.new(id).accessibility_label(`${ad}: ${metin}`)
-        .flex().items_center().gap(8).w_full().h(36).px(12).rounded(OLCU.kose).border_1().border_color(t.border)
-        .bg(t.raised).text_size(14).text_color(t.foreground)
-        .when(!kapali, (el) => el.cursor_pointer().hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.accent))
-          .on_click((_e, cx) => {
-            this.acilir = acik ? null : id;
-            cx.notify();
-          }))
-        .when(kapali, (el) => el.disabled(true).opacity(0.45))
-        .child(div().flex_1().min_w_0().truncate().child(metin))
-        .child(ikon("down").text_color(t.muted)))
-      .when(acik, (el) => el.child(v_flex().p(4).rounded(OLCU.kose).border_1().border_color(t.border).bg(t.popover)
-        .children(secenekler.map(([deger, adi], i) => Button.new(`${id}-${i}`)
-          .flex().items_center().w_full().min_h(32).px(8).rounded(4).cursor_pointer()
-          .border_1().border_color("#00000000").text_color(t.foreground)
-          .when(deger === secili, (el) => el.bg(t.selected))
-          .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.accent))
-          .on_click((_e, cx) => {
-            this.acilir = null;
-            sec(deger, cx);
-            cx.notify();
-          })
-          .child(div().min_w_0().child(adi))))));
+  secici(id, ad, secenekler, secili, sec, secenek) {
+    return this.secimKutusu.ciz(id, ad, secenekler, secili, sec, secenek);
   }
 
   adimlarListesi(gorev) {
     const t = renk();
     const soruyor = gorev.asama === "bekliyor";
     const onceki = gorev.oncekiAsama ?? "denetim";
-    // Denetimden gelen soru onay sorusudur: sıra "Onaylayan"da.
-    const n = !soruyor ? ADIM[gorev.asama] : onceki === "denetim" ? 3 : ADIM[onceki];
+    // Onay isteğinde sıra "Onaylayan"da; ara soruda sorulduğu aşamada kalır.
+    const n = !soruyor ? ADIM[gorev.asama] : onayBekliyor(gorev) ? 3 : ADIM[onceki];
     const adimlar = [["Planlayan", "Yönetici"], ["Yazan", aracAdi(gorev.yazan)], ["Denetleyen", aracAdi(gorev.denetleyen)], ["Onaylayan", "Sen"]];
-    return v_flex().pt(8).pb(16).children(adimlar.map(([rol, kim], i) => {
+    return v_flex().pt(8).pb(32).children(adimlar.map(([rol, kim], i) => {
       const bitti = i < n;
       const simdi = i === n;
       const c = bitti ? t.done : simdi ? (soruyor ? t.blocked : t.accent) : t.muted;
@@ -804,7 +862,7 @@ export default class Gorevler {
         .children(gorev.olcut.map((o, i) => Button.new(`olcut-${i}`)
           .flex().flex_none().items_start().gap(8).py(4).rounded(4).cursor_pointer()
           .border_1().border_color("#00000000").text_color(t.foreground)
-          .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.accent))
+          .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
           .accessibility_label(`${o.ad}, ${o.tamam ? "tamam" : "tamam değil"}`)
           .on_click((_e, cx) => this.degistir(cx, k, "olcutIsaretle", i, o.ad, !o.tamam))
           .child(ikon(o.tamam ? "ok" : "box", 18).text_color(o.tamam ? t.done : t.foreground))
@@ -860,15 +918,12 @@ export default class Gorevler {
       secenek(`form-${alanAdi}-${x}`, ARAC_AD[x], form[alanAdi] === x, (cx) => { sec(x); cx.notify(); }, { arac: x })));
     const kapali = this.mesgul.has("form") || form.yukleniyor || Boolean(form.ayarHata);
     return v_flex().id("gorev-form").flex_none().gap(8).pb(16)
-      .child(h_flex().items_start().gap(8)
-        .child(this.alan(Input.new(this.ad)).flex_1().min_w_0())
-        // Hedef proje her zaman görünür: süzgeç form açıkken değişebilir.
-        .child(div().w(200).flex_none().child(this.secici("form-proje", "Proje", projeler().map((p) => [p.yol, p.ad]), form.yol, (yol, cx) => {
-          form.yol = yol;
-          form.bagimli = [];
-          form.hata = null;
-          this.formAyari(cx, form);
-        })))
+      .child(h_flex().items_start().flex_wrap().gap(8)
+        // Dar alanda ad kendi satırına yayılır.
+        .child(this.alan(Input.new(this.ad)).flex_1().min_w(240))
+        // Hedef, seçili projeyse gizlenir; süzgeç form açıkken değişirse görünür.
+        .when(seciliProje()?.yol !== form.yol, (el) => el.child(div().w(150).flex_none()
+          .child(this.secici("form-proje", "Proje", projeler().map((p) => [p.yol, p.ad]), form.yol, (yol, cx) => this.formProjeSec(cx, form, yol)))))
         .child(dugme("form-ekle", this.mesgul.has("form") ? "Bekle…" : "Plana ekle", (cx) => this.formKaydet(cx), { birincil: true, kapali }))
         .child(dugme("form-vazgec", "Vazgeç", (cx) => { this.form = null; cx.notify(); }))
         .child(dugme("form-ayrinti", "Ayrıntı", (cx) => { this.ayrintiAcik = !this.ayrintiAcik; cx.notify(); })
@@ -911,7 +966,7 @@ export default class Gorevler {
       .border_1().border_dashed().border_color(t.muted).text_size(13)
       .child("Göreve bağlı değil")
       .children(liste.map((ajan) => ajanCipi(`serbest-${ajan.address}`, {
-        arac: programAraci(ajan.program), ad: ajanAdi(ajan, this.dizin.terminaller), durum: ajan.status,
+        arac: programAraci(ajan.program), ad: ajanAdi(ajan, this.dizin.terminaller), durum: this.soranlar.has(ajan.address) ? "blocked" : ajan.status,
         bas: (e) => { this.tasima = { ajan: ajan.address, x: e.position.x, y: e.position.y, aktif: false, kart: null }; },
       }).flex_none().on_click((_e, cx) => {
         if (this.suruklendi) this.suruklendi = false;
@@ -930,7 +985,9 @@ export default class Gorevler {
         eylem: dugme("gorev-proje", "Yeni proje ekle", () => yeniProjeAc(), { birincil: true }),
       });
     const boy = globalThis.window.viewport_size().height / settings().zoom;
-    return h_flex().id("pano").w_full().min_w_0().items_stretch().gap(12).pb(8).min_h(Math.round(Math.min(560, boy * 0.64)))
+    return h_flex().id("pano").w_full().min_w_0().gap(12).pb(8)
+      // Pano'da sütunlar eşit boydadır; Bölünmüş'te her biri kendi içeriği kadar.
+      .when(terminalAcik(), (el) => el.items_start()).when(!terminalAcik(), (el) => el.items_stretch()).min_h(Math.round(terminalAcik() ? 248 : Math.min(560, boy * 0.64)) + 8)
       .overflow_x_scroll()
       .children(SUTUNLAR.map((s) => this.sutun(s, veri.gorevler.filter((k) => k.gorev.asama === s[0]), !secili)));
   }
@@ -966,7 +1023,7 @@ export default class Gorevler {
       .on_window_mouse_up("left", (_e, cx) => this.birak(cx))
       .on_key_down((e, cx) => {
         if (e.key !== "escape") return;
-        if (this.acilir) this.acilir = null;
+        if (this.secimKutusu.acik) this.secimKutusu.kapat();
         else if (this.form) this.form = null;
         else if (this.secim) this.secim = null;
         else return;
@@ -974,6 +1031,8 @@ export default class Gorevler {
         cx.notify();
       })
       .child(v_flex().id("gorev-kaydir").size_full().overflow_y_scrollbar().p(OLCU.bosluk)
+        .child(v_flex().flex_none().w_full()
+          .on_size_change(({ height }) => { this.icerikBoyu = Math.round(height / (settings().zoom ?? 1)); })
         .when(veri.durum === "dolu" && veri.hatalar.length > 0, (el) => el.child(mesaj("Bir pano açılamadı",
           veri.hatalar.map((h) => h.mesaj).join(" "), { hata: true }).flex_none().mb(16)))
         .when(Boolean(this.form), (el) => el.child(this.formSatiri()))
@@ -981,6 +1040,6 @@ export default class Gorevler {
           const serit = this.serbestSerit(veri);
           return serit ? el.child(serit) : el;
         })
-        .child(icerik));
+        .child(icerik)));
   }
 }

@@ -1,6 +1,6 @@
-import { readTextFile, openOverlay, shared, setShared } from "herdr";
+import { hc, readTextFile, openOverlay, run, settings, shared, setShared, spaces } from "herdr";
 import { ayarlariCoz } from "../cekirdek/ayarlar.js";
-import { anahtarYol } from "./proje.js";
+import { anahtarYol, ekranaGit, menuEni, projeSec, projeler, seciliProje } from "./proje.js";
 import { nodeCalistir } from "./kota.js";
 
 export const ayarDosyasi = (yol) => `${yol.replace(/[\\/]+$/, "")}/.herdr/ayarlar.json`;
@@ -26,3 +26,80 @@ export const ayarAc = (yol) =>
 const ONAY = "kokpit.talimatOnayi";
 export const onayGerekli = (yol, talimat) => Boolean(talimat && shared(ONAY)?.[anahtarYol(yol)] !== talimat);
 export const talimatOnayla = (yol, talimat) => setShared(ONAY, { ...shared(ONAY), [anahtarYol(yol)]: talimat });
+
+/** Kokpit ayarları. Ofis ekranı "ofisHareket"i buradan okur. */
+export const kokpitAyar = () => ({ acilis: "son", bildirim: true, ofisHareket: true, ...shared("kokpit.ayar") });
+export const kokpitAyarYaz = (degisiklik) => setShared("kokpit.ayar", { ...kokpitAyar(), ...degisiklik });
+
+// Boy proje sayısına göre: üç seçici ve her proje 40 px.
+export const kokpitAyarAc = () => openOverlay({ mod: "kokpit", kind: "dialog", width: 440,
+  height: Math.min(600, 348 + 40 * Math.max(1, projeler().length)), props: { parca: "kokpit-ayar" } });
+
+// Tema penceresi menünün yanında, alta dayalı açılır.
+export function temaAc() {
+  const zoom = settings().zoom ?? 1;
+  const boy = globalThis.window.viewport_size().height;
+  // Herdr açılır pencereyi içeriğe göre boylar; alttan hizalamak için boy sabit verilir.
+  const height = Math.max(1, Math.min(492, Math.floor(boy / zoom) - 24));
+  openOverlay({ mod: "kokpit", kind: "popup", at: { x: (menuEni() + 8) * zoom, y: boy - (height + 12) * zoom },
+    width: 340, height, props: { parca: "tema-menu", boy: height } });
+}
+
+export const MAKINE_SATIR_BOYU = 32;
+export const MAKINE_DUGME_BOYU = 36;
+export const MENU_ALT_PAYI = 12;
+export const etkinMakine = () => spaces().find((s) => s.active)?.machine ?? null;
+export const makineAdi = (ad) => ad ?? "Bu bilgisayar";
+export const makineSimgesi = (ad) => ad === null ? "monitor" : "machine";
+
+export function makineListesi(cekirdek) {
+  // UI listesindeki geçici makineleri göstermemek için kalıcı çekirdek kaydını kullan.
+  const kalici = new Set(cekirdek.filter((m) => !m?.temporary && typeof m?.name === "string" && m.name).map((m) => m.name));
+  return [null, ...[...kalici].sort((a, b) => a.localeCompare(b, "tr"))];
+}
+
+export function makineSec(ad) {
+  const alanlar = spaces().filter((s) => (s.machine ?? null) === ad);
+  const alan = alanlar.find((s) => s.active) ?? alanlar[0];
+  const proje = seciliProje();
+  if (proje && !proje.spaceler.includes(alan?.id)) projeSec(null);
+  if (alan) run("space.select", { id: alan.id });
+  else run("space.new", { machine: ad ?? "" });
+  ekranaGit("terminal");
+}
+
+let makineMenuNesli = 0;
+export function makineMenuAc(cx, once) {
+  const nesil = ++makineMenuNesli;
+  cx.spawn(async () => {
+    let cekirdek = [];
+    let hata = null;
+    try {
+      const sonuc = await hc(["machine", "ls", "--json"]);
+      if (sonuc.code !== 0) throw new Error("Makine listesi okunamadı.");
+      cekirdek = JSON.parse(sonuc.stdout).machines;
+      if (!Array.isArray(cekirdek)) throw new Error("Makine listesi okunamadı.");
+    } catch {
+      hata = "Makineler okunamadı. Menüyü yeniden aç.";
+    }
+    if (nesil !== makineMenuNesli) return;
+    const adlar = makineListesi(Array.isArray(cekirdek) ? cekirdek : []);
+    const zoom = settings().zoom ?? 1;
+    const boy = globalThis.window.viewport_size().height;
+    const alt = MENU_ALT_PAYI + MAKINE_DUGME_BOYU + 4;
+    const icerik = (adlar.length + 2) * MAKINE_SATIR_BOYU + 27 + (hata ? 40 : 0);
+    const height = Math.max(1, Math.min(320, icerik, Math.floor(boy / zoom) - alt - 4));
+    once?.();
+    openOverlay({ mod: "kokpit", kind: "popup", frame: "none",
+      at: { x: MENU_ALT_PAYI * zoom, y: Math.max(0, boy - (alt + height) * zoom) },
+      width: 220, height, props: { parca: "makine-menu", boy: height, adlar, hata } });
+  });
+}
+
+/** Sol menünün alt grubu; aramada da aynı liste. [kimlik, ad, simge, aç] */
+export const MENU_ALT = [
+  ["herdr-ayar", "Herdr ayarları", "gear", () => run("app.settings", { section: "look" })],
+  ["kokpit-ayar", "Kokpit ayarları", "sliders", kokpitAyarAc],
+  ["tema", "Tema", "palette", temaAc],
+  ["makineler", "Makineler", "machine", makineMenuAc],
+];

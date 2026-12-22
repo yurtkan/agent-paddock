@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { calistir, claudeNode, herdrAdaylari, yollar } from "../kurulum/kur.mjs";
+import { temaDuzeni } from "../paket/mods/kokpit/cekirdek/temalar.js";
 
 const kurulum = new URL("../kurulum/kur.mjs", import.meta.url);
 const depo = fileURLToPath(new URL("../", import.meta.url));
@@ -110,6 +111,140 @@ test("yeniden kurulum günceller ve kaldırma çakışan ilk dosyayı geri koyar
   assert.equal(o.herdr.duzenOku(), "terminals");
   assert.equal(fs.readFileSync(o.duzen, "utf8"), "önceden vardı");
   for (const yol of [o.betik, o.konum.claude, o.manifest]) assert.equal(fs.existsSync(yol), false);
+});
+
+function duzenliOrtam(t) {
+  const o = ortam(t);
+  const paketDuzeni = path.join(o.paketKoku, duzenDosyasi);
+  fs.writeFileSync(paketDuzeni, JSON.stringify({
+    id: "root", type: "row", ui_font: "Geist", font_size: 13.5, terminal_line_height: 1.23, resizable: false,
+    children: [
+      { id: "ekranlar", type: "stack", active: "genel", children: [
+        { id: "genel", type: "block", content: { mod: "kokpit", props: { active: "özel", size: { px: 24 }, font_size: 14 } } },
+        { id: "ofis", type: "block" },
+      ] },
+      { id: "main", type: "block", size: { px: 200 }, content: { tab: "active", pane: { lone: false, focus_lone: false } } },
+    ],
+  }));
+  return { ...o, paketDuzeni };
+}
+
+function duzenOku(yol) {
+  return JSON.parse(fs.readFileSync(yol, "utf8"));
+}
+
+// Herdr'ın layout.set ile yazdığı gibi: tema renkleri, tıklamalar, farklı anahtar sırası.
+function temaliYaz(o) {
+  const duzen = temaDuzeni(duzenOku(o.duzen), { tema: "orman", zemin: "cam", vurgu: "#f0a6c8" });
+  const { children, ...kok } = duzen;
+  children[0].active = "ofis";
+  children[1].hidden = true;
+  children[1].size = { px: 245 };
+  delete children[1].content.pane.lone;
+  fs.writeFileSync(o.duzen, JSON.stringify({ children, ...kok, terminal_line_height: Math.fround(kok.terminal_line_height) }));
+}
+
+test("temayla değişen düzen güncellemeyi ve kaldırmayı bozmaz", (t) => {
+  for (const onceden of [false, true]) {
+    const o = duzenliOrtam(t);
+    if (onceden) {
+      fs.mkdirSync(path.dirname(o.duzen), { recursive: true });
+      fs.writeFileSync(o.duzen, "önceden vardı");
+    }
+    o.calis();
+    const ilk = o.kayitOku().dosyalar[duzenDosyasi];
+    temaliYaz(o);
+    const temali = fs.readFileSync(o.duzen);
+    o.calis();
+    assert.deepEqual(fs.readFileSync(o.duzen), fs.readFileSync(o.paketDuzeni));
+    assert.equal(o.kayitOku().dosyalar[duzenDosyasi].yedek, ilk.yedek);
+    const yedekler = path.join(o.konum.app, ".kokpit-yedekler");
+    assert.ok(fs.readdirSync(yedekler).some((ad) => fs.readFileSync(path.join(yedekler, ad, duzenDosyasi)).equals(temali)));
+    temaliYaz(o);
+    o.calis({ kaldir: true });
+    if (onceden) assert.equal(fs.readFileSync(o.duzen, "utf8"), "önceden vardı");
+    else assert.equal(fs.existsSync(o.duzen), false);
+  }
+});
+
+test("elle düzenlenen alanlar güncellemede yedeklenir, kaldırmada yerinde kalır", (t) => {
+  const degisiklikler = {
+    "kök yazı tipi": (d) => { d.ui_font = "Menlo"; },
+    "kök yazı boyutu": (d) => { d.font_size = 15; },
+    "yeniden boyutlandırma": (d) => { delete d.resizable; },
+    "özel renk": (d) => { d.colors.accent = "#ab7831"; },
+    "düğüm zemini": (d) => { d.children[0].children[1].background = "#123456"; },
+    "elle eklenen düğüm": (d) => { d.children.push({ id: "ozel", type: "block" }); },
+    "kök boyutu": (d) => { d.size = { px: 80 }; },
+    "yığın dışındaki active": (d) => { d.children[1].active = "ofis"; },
+    "geçersiz yığın seçimi": (d) => { d.children[0].active = "olmayan"; },
+    "yığın çocuğuna eklenen boyut": (d) => { d.children[0].children[1].size = { px: 60 }; },
+    "mod özelliğindeki size": (d) => { d.children[0].children[0].content.props.size = { px: 100 }; },
+    "başka bir bölme seçeneği": (d) => { delete d.children[1].content.pane.focus_lone; },
+    "küçük fakat gerçek satır yüksekliği değişikliği": (d) => { d.terminal_line_height = 1.23001; },
+  };
+  for (const [ad, degistir] of Object.entries(degisiklikler)) {
+    const o = duzenliOrtam(t);
+    o.calis();
+    temaliYaz(o);
+    const d = duzenOku(o.duzen);
+    degistir(d);
+    const duzenleme = JSON.stringify(d);
+    fs.writeFileSync(o.duzen, duzenleme);
+    o.calis();
+    const { yedek } = o.kayitOku().dosyalar[duzenDosyasi];
+    assert.ok(yedek, ad);
+    assert.equal(fs.readFileSync(path.join(o.konum.app, yedek), "utf8"), duzenleme, ad);
+    assert.deepEqual(fs.readFileSync(o.duzen), fs.readFileSync(o.paketDuzeni), ad);
+
+    fs.writeFileSync(o.duzen, duzenleme);
+    o.calis({ kaldir: true });
+    assert.equal(fs.readFileSync(o.duzen, "utf8"), duzenleme, ad);
+  }
+});
+
+test("Herdr'ın f32 karşılığı ve bölmenin lone varsayılanı kullanıcı düzenlemesi sayılmaz", (t) => {
+  const o = duzenliOrtam(t);
+  o.calis();
+  const d = duzenOku(o.duzen);
+  d.terminal_line_height = 1.2300000190734863;
+  delete d.children[1].content.pane.lone;
+  fs.writeFileSync(o.duzen, JSON.stringify(d));
+  o.calis({ kaldir: true });
+  assert.equal(fs.existsSync(o.duzen), false);
+});
+
+test("önceki paketin temalı düzeni kayıtlı paketle doğrulanır", (t) => {
+  for (const kaldir of [false, true]) {
+    const o = duzenliOrtam(t);
+    o.calis();
+    temaliYaz(o);
+    const yeni = duzenOku(o.paketDuzeni);
+    yeni.children.push({ id: "yeni", type: "block" });
+    fs.writeFileSync(o.paketDuzeni, JSON.stringify(yeni));
+    o.calis({ kaldir });
+    if (kaldir) assert.equal(fs.existsSync(o.duzen), false);
+    else {
+      assert.equal(o.kayitOku().dosyalar[duzenDosyasi].yedek, null);
+      assert.deepEqual(duzenOku(o.duzen), yeni);
+    }
+  }
+});
+
+test("eski kayıtta paket kopyası yoksa yalnızca özeti eşleşen eldeki paket kullanılır", (t) => {
+  for (const paketDegisti of [false, true]) {
+    const o = duzenliOrtam(t);
+    o.calis();
+    temaliYaz(o);
+    const temali = fs.readFileSync(o.duzen);
+    const kayit = o.kayitOku();
+    delete kayit.dosyalar[duzenDosyasi].paketDuzeni;
+    fs.writeFileSync(o.manifest, JSON.stringify(kayit));
+    if (paketDegisti) fs.appendFileSync(o.paketDuzeni, "\n");
+    o.calis({ kaldir: true });
+    if (paketDegisti) assert.deepEqual(fs.readFileSync(o.duzen), temali);
+    else assert.equal(fs.existsSync(o.duzen), false);
+  }
 });
 
 test("yabancı statusLine ve bozuk Claude JSON aynı baytlarla korunur", (t) => {
@@ -473,4 +608,17 @@ test("kaldırma eski kurucunun oluşturduğu tuş dosyasını siler", (t) => {
 
   o.calis({ kaldir: true });
   assert.equal(fs.existsSync(yol), false);
+});
+
+test("paket özeti kurulumla yazılır, paketle değişir ve kaldırmada silinir", (t) => {
+  const o = ortam(t);
+  const isaret = path.join(o.konum.app, "mods/kokpit/paket-ozeti.txt");
+  const beklenen = () => createHash("sha256").update(fs.readFileSync(path.join(o.paketKoku, duzenDosyasi))).digest("hex") + "\n";
+  o.calis();
+  assert.equal(fs.readFileSync(isaret, "utf8"), beklenen());
+  fs.writeFileSync(path.join(o.paketKoku, duzenDosyasi), '{"id":"root","type":"row","title":"Yeni"}\n');
+  o.calis();
+  assert.equal(fs.readFileSync(isaret, "utf8"), beklenen());
+  o.calis({ kaldir: true });
+  assert.equal(fs.existsSync(isaret), false);
 });

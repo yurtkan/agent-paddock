@@ -1,3 +1,4 @@
+import { onayBekliyor } from "../cekirdek/gorev-durum.js";
 // Genel bakış: seni bekleyenler, ajanlar, projeler; sağda kullanım ve yazan dağılımı.
 import { div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex, Button, InputState, Input } from "gpui-base";
@@ -36,8 +37,8 @@ function terminaleGit(ajan) {
   }
 }
 
-const bolum = (id, ad, sag = null) => v_flex().id(id).flex_none().min_w_0()
-  .child(h_flex().items_center().justify_between().gap(12).pb(12)
+const bolum = (id, ad, sag = null, boy = null) => v_flex().id(id).flex_none().min_w_0()
+  .child(h_flex().items_center().justify_between().gap(12).when(Boolean(boy), (el) => el.h(boy)).mb(12)
     .child(baslik(ad))
     .when(Boolean(sag), (el) => el.child(sag)));
 
@@ -56,7 +57,7 @@ function dugum(id, ajan, arac, ust, alt, bekliyor = false) {
     .border_color(t.border).text_size(13).text_color(t.muted).child(icerik);
   return Button.new(id).flex().flex_col().w_full().px(12).py(8).rounded(OLCU.kose).cursor_pointer()
     .bg(t.raised).border_1().border_color(bekliyor ? t.blocked : t.border).text_size(13).text_color(t.foreground)
-    .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.accent))
+    .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
     .accessibility_label(`${ust}, ${alt}, ${bekliyor ? DURUM_AD.blocked : DURUM_AD[ajan.status] ?? "Açık"}`)
     .on_click(() => terminaleGit(ajan))
     .child(icerik);
@@ -222,13 +223,13 @@ export default class Genel {
     const girdi = this.taslaklar.al(yol, gorev);
     this.cizilen.set(id, { k, adres });
     const aciklama = gorev.soru.aciklama;
-    return this.bekleyenKart(gorev.oncekiAsama === "denetim")
+    return this.bekleyenKart(onayBekliyor(gorev))
       .child(this.kartUstu(programAraci(ajan?.program) ?? gorev.yazan?.arac,
         ajan ? ajanAdi(ajan) : adres ?? "Ajan bağlı değil", projeAdi(yol), bekleme(simdi - gorev.soru.zaman)))
       .child(div().w_full().py(4).text_size(16).line_height("24px").font_medium().child(gorev.soru.metin))
       .when(Boolean(aciklama || ajan), (el) => el.child(h_flex().w_full().items_start().justify_between().gap(12)
         .child(kotaNotu(aciklama ?? "").flex_1().min_w_0())
-        .when(Boolean(ajan), (el) => el.child(baglanti(`genel-terminal-${id}`, "Terminali aç", () => terminaleGit(ajan))))))
+        .when(Boolean(ajan), (el) => el.child(baglanti(`genel-terminal-${id}`, "Terminali aç", () => terminaleGit(ajan)).h(20)))))
       .child(h_flex().flex_wrap().gap(8).pt(12)
         // Uzun seçenek kartı taşırmasın, satıra bölünsün.
         .children(gorev.soru.secenekler.map((s, i) => dugme(`genel-yanit-${id}-${i}`, div().min_w_0().child(s),
@@ -253,7 +254,7 @@ export default class Genel {
   }
 
   bekleyenBolumu(veri, liste, simdi) {
-    const el = bolum("genel-bekleyen", "Seni bekleyenler");
+    const el = bolum("genel-bekleyen", "Seni bekleyenler", null, 36);
     const durum = listeDurumu();
     if (durum === "loading" || veri.durum === "yukleniyor") return el.child(iskelet());
     if (durum === "unavailable") el.child(mesaj("Ajanlara ulaşılamadı", "Herdr çalışıyor mu, kontrol et.", { hata: true }));
@@ -263,7 +264,7 @@ export default class Genel {
         : el.child(mesaj("Seni bekleyen yok", "Bir ajan soru sorunca veya işi bitirince burada görünür."));
     }
     // Biten işin onayı, işi durduran soruların altına iner.
-    const onay = (b) => Number(b.tur === "soru" && b.gorev.oncekiAsama === "denetim");
+    const onay = (b) => Number(b.tur === "soru" && onayBekliyor(b.gorev));
     return el.child(v_flex().gap(8).children([...liste].sort((a, b) => onay(a) - onay(b)).map((b) => (b.tur === "soru" ? this.soruKarti(b, simdi) : this.ajanKarti(b.ajan, simdi)))));
   }
 
@@ -322,7 +323,8 @@ export default class Genel {
       const dal = denetim ? denetleyen : null;
       alan.child(yerlestir(denetleyenX, i * SATIR, SATIR, dugum(`denetleyen-${id}`, dal, programAraci(dal?.program),
         dal ? aracAdi(gorev.denetleyen) : ARAC_AD[gorev.denetleyen?.arac] ?? "Seçilmedi",
-        dal ? gorev.ad : denetim ? "Ajan bağlı değil" : "Sırada", dal ? this.durumu(dal) === "blocked" : false)));
+        dal ? gorev.ad : denetim ? "Ajan bağlı değil"
+          : onayBekliyor(gorev) ? "Denetim geçti" : "Sırada", dal ? this.durumu(dal) === "blocked" : false)));
     });
 
     return v_flex()
@@ -396,7 +398,7 @@ export default class Genel {
     const bitti = gorevler.filter((k) => k.gorev.asama === "bitti").length;
     return Button.new(`genel-proje-${p.yol}`).flex().flex_col().items_start().justify_start().flex_1().flex_basis(236).min_w(236)
       .p(16).rounded(12).bg(t.raised).border_1().border_color(t.border).cursor_pointer().text_color(t.foreground)
-      .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.accent))
+      .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
       .accessibility_label(`${p.ad} projesinin görevleri`)
       .on_click(() => {
         projeSec(p.yol);

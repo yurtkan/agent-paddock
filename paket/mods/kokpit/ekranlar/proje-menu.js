@@ -180,26 +180,29 @@ export default class ProjeMenu {
         }), k)));
   }
 
-  // Ayarlar ve ✕ satırın üstüne binen katmanda; üzerine gelince ya da odakta görünür.
+  // Ayar simgesi hep görünür; ✕ satırın üstüne binen katmanda, üzerine gelince ya da odakta.
   etkinSatir(k) { return this.ustunde === k || Boolean(this.odak.get(k)?.is_focused()); }
 
   projeSatiri(cx, proje, satir) {
     const t = renk();
     const k = anahtarYol(proje.yol);
     const gorunur = this.etkinSatir(k);
-    const ayar = dugme(`proje-ayar-${k}`, "Ayarlar", () => {
-      closeOverlay(props().overlay);
-      ayarAc(proje.yol);
-    }).h(28).px(8).text_size(13);
+    const ayar = Button.new(`proje-ayar-${k}`).accessibility_label(`${proje.ad} proje ayarları`).tooltip("Proje ayarları")
+      .flex().flex_none().items_center().justify_center().size(28).rounded(OLCU.kose).cursor_pointer()
+      .border_1().border_color("#00000000")
+      .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
+      .on_click(() => {
+        closeOverlay(props().overlay);
+        ayarAc(proje.yol);
+      })
+      .child(ikon("gear").text_color(t.muted));
     const kapat = Button.new(`proje-kapat-${k}`).accessibility_label(`${proje.ad} projesini kapat`)
       .flex().flex_none().items_center().justify_center().size(28).rounded(OLCU.kose).cursor_pointer()
       .border_1().border_color(t.border).bg(t.selected).text_size(12).text_color(t.foreground)
       .hover((s) => s.border_color(t.muted))
       .on_click((_e, cx) => this.kapatIste(proje, cx))
       .child("✕");
-    for (const el of [ayar, kapat]) {
-      el.when(!gorunur, (el) => el.opacity(0)).focus((s) => s.opacity(1).border_color(t.accent));
-    }
+    kapat.when(!gorunur, (el) => el.opacity(0)).focus((s) => s.opacity(1).border_color(t.odak));
     return div().id(`proje-satir-${k}`).relative().flex().flex_col().flex_none()
       .on_hover((ustunde, cx) => {
         if (ustunde) this.ustunde = k;
@@ -207,27 +210,28 @@ export default class ProjeMenu {
         cx.notify();
       })
       .child(satir)
-      .child(h_flex().absolute().top(10).right(8).gap(4).child(ayar).child(kapat));
+      .child(h_flex().absolute().top(10).right(8).gap(4).child(kapat).child(ayar));
   }
 
   satir(cx, anahtar, secili, ad, alt, bekleyen, rakam, tikla) {
     const t = renk();
-    // Ayarlar ve ✕ göründüğünde altında kalan sayı ve rakam gizlenir.
+    // ✕ göründüğünde altında kalan sayı ve rakam gizlenir. Sağdaki 36 px ayar simgesinindir.
     const gizli = anahtar !== "hepsi" && this.etkinSatir(anahtar);
     return this.izle(Button.new(`proje-${anahtar}`), anahtar)
-      .flex().flex_none().items_center().gap(12).h(48).px(12).rounded(OLCU.kose).cursor_pointer()
+      .flex().flex_none().items_center().gap(12).h(48).pl(12).pr(gizli ? 76 : 44).rounded(OLCU.kose).cursor_pointer()
       .border_1().border_color("#00000000")
       .when(secili, (el) => el.bg(t.selected))
-      .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.accent))
+      .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.odak))
       .accessibility_label([ad, alt, bekleyen ? `${bekleyen} bekliyor` : null].filter(Boolean).join(", "))
       .on_click(tikla)
       .child(v_flex().flex_1().min_w_0().line_height("20px")
         .child(div().truncate().font_medium().text_color(t.foreground).child(ad))
         .child(div().truncate().text_size(13).text_color(t.muted).child(alt)))
-      .child(h_flex().flex_none().items_center().gap(12).when(gizli, (el) => el.opacity(0))
+      .child(h_flex().flex_none().items_center().gap(12)
+        // ✕ göründüğünde sayı onun soluna kayar, rakam gizlenir.
         .when(bekleyen > 0, (el) => el.child(durumNoktasi("blocked", { metin: String(bekleyen) })))
-        .child(div().w(12).flex_none().text_right().text_size(12).font_family("JetBrains Mono")
-          .text_color(t.muted).child(rakam <= 9 ? String(rakam) : "")));
+        .when(!gizli, (el) => el.child(div().w(12).flex_none().text_right().text_size(12).font_family("JetBrains Mono")
+          .text_color(t.muted).child(rakam <= 9 ? String(rakam) : ""))));
   }
 
   satirlar(cx) {
@@ -261,13 +265,13 @@ export default class ProjeMenu {
     return v_flex().id("proje-menu").size_full().p(8).bg(t.popover).text_size(14).line_height("20px")
       .on_key_down((e, cx) => this.tus(e, cx))
       .child(v_flex().id("proje-liste").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.kaydir).children(this.satirlar(cx)))
-      .child(div().flex_none().h(1).my(4).bg(t.border))
+      .child(div().flex_none().h(1).my(8).bg(t.border))
       .child(this.izle(Button.new("proje-yeni"), "yeni")
-        .flex().flex_none().items_center().justify_start().gap(8).h(40).px(12).rounded(OLCU.kose).cursor_pointer()
+        .flex().flex_none().items_center().justify_start().gap(12).h(44).px(12).rounded(OLCU.kose).cursor_pointer()
         .border_1().border_color("#00000000").font_medium().text_color(t.accent)
-        .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.accent))
+        .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.odak))
         .on_click(() => this.yeni())
-        .child(ikon("plus").text_color(t.accent))
+        .child(ikon("plus", 18).text_color(t.accent))
         .child("Yeni proje ekle"));
   }
 }

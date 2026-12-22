@@ -139,7 +139,7 @@ export default class Bildirim {
         .h_auto().min_h(36).max_w_full().py(4).accessibility_label(s));
 
     const kart = v_flex().id("bildirim").w(width).max_h(azamiBoy).rounded(12).overflow_hidden()
-      .border_1().border_color("#ffb08a80").bg(t.popover).text_color(t.foreground).text_size(14).line_height("20px")
+      .border_1().border_color(t.blockKenar).bg(t.popover).text_color(t.foreground).text_size(14).line_height("20px")
       .when(olculuyor, (el) => el.opacity(0))
       .on_size_change(({ height }) => {
         const boy = Math.ceil(height / zoom);
@@ -156,22 +156,23 @@ export default class Bildirim {
     }
     return kart
       .child(v_flex().flex_none().px(16).py(12).child(ust))
-      // Sabit yükseklik: satırlar gelince kart yeniden boyutlanmasın.
-      .child(v_flex().id("bildirim-terminal").h(176).min_h(0).overflow_y_scrollbar().px(16).py(12).bg(t.zemin)
-        .font_family("JetBrains Mono").text_size(13)
-        .children((this.satirlar ?? ["Okunuyor…"]).map((s) => div().flex_none().w_full().min_w_0().truncate().child(s || " "))))
+      // Kesit içeriği kadar, en çok 176 px.
+      .child(v_flex().id("bildirim-terminal").max_h(176).min_h(0).overflow_y_scrollbar().px(16).py(12).bg(t.zemin)
+        .font_family("JetBrains Mono").text_size(13.5).line_height("22px")
+        .children((this.satirlar ?? ["Okunuyor…"]).map((s) => div().flex_none().w_full().min_w_0().whitespace_normal().child(s || " "))))
       .child(v_flex().flex_none().px(16).py(12).gap(8)
         .child(v_flex().id("bildirim-soru").max_h(120).overflow_y_scrollbar().child(soru))
         .when(Boolean(hata), (el) => el.child(hata))
         .when(this.hata === IZINDE, (el) => el.child(h_flex()
           .child(dugme("bildirim-izin", "Terminali aç", (cx) => this.terminal(cx)))))
-        .child(h_flex().flex_wrap().gap(8)
+        .child(h_flex().flex_wrap().gap(8).pt(4)
           .children(secenekler())
-          .when(!gorev, (el) => el.child(dugme("bildirim-ac", "Terminali aç", (cx) => this.ac(cx), { birincil: true, kapali }))))
-        .when(Boolean(gorev && this.yanit), (el) => el.child(h_flex().gap(8)
-          .child(h_flex().flex_1().min_w_0().min_h(36).px(12).items_center().rounded(8).border_1().border_color(t.border).bg(t.zemin)
-            .child(Input.new(this.yanit).flex_1().text_color(t.foreground)))
-          .child(dugme("bildirim-gonder", "Gönder", (cx) => this.serbestYanit(cx), { kapali }))))
+          .when(!gorev, (el) => el.child(dugme("bildirim-ac", "Terminali aç", (cx) => this.ac(cx), { birincil: true, kapali })))
+          // Yanıt alanı seçeneklerle aynı satırda; sığmazsa alta iner.
+          .when(Boolean(gorev && this.yanit), (el) => el.child(h_flex().flex_1().flex_basis(260).min_w(216).gap(8)
+            .child(h_flex().flex_1().min_w_0().h(36).px(12).items_center().rounded(8).border_1().border_color(t.border).bg(t.raised)
+              .child(Input.new(this.yanit).flex_1().text_color(t.foreground)))
+            .child(dugme("bildirim-gonder", "Gönder", (cx) => this.serbestYanit(cx), { kapali })))))
         .when(Boolean(gorev), (el) => el.child(h_flex().child(baglanti("bildirim-ac", "Görevi aç", (cx) => this.ac(cx))))));
   }
 }

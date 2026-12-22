@@ -10,6 +10,7 @@ import {
 } from "../ortak/proje.js";
 import { PanoErisim } from "../ortak/pano.js";
 import { soruYanitla } from "../ortak/yanit.js";
+import { uzakTerminalOku } from "./nobet.js";
 
 const SERIT = "terminal-soru";
 const gorunur = () => window()?.visible !== false && etkinEkran() === "terminal";
@@ -96,12 +97,12 @@ class TerminalSoru {
         if (!this.kayit) this.yukseklik(1);
       });
     }
-    if (!kayit || this.taslak !== id) return div().size_full().bg("#0a1416");
+    if (!kayit || this.taslak !== id) return div().size_full().bg(renk().terminal);
     const t = renk();
     const { soru } = kayit.gorev;
     const kapali = this.mesgul.has(id);
     return v_flex().id(SERIT).size_full().min_h(0).bg(t.blockbg).overflow_y_scrollbar()
-      .child(v_flex().flex_none().gap(8).px(20).py(16).border_t_1().border_color("#ffb08a4d")
+      .child(v_flex().flex_none().gap(12).px(20).py(16).border_t_1().border_color(t.blockCizgi)
         .on_size_change(({ height }, cx) => {
           const boy = Math.min(200, Math.ceil(height / settings().zoom));
           cx.spawn(async (cx) => {
@@ -114,7 +115,7 @@ class TerminalSoru {
           .children(soru.secenekler.map((s, i) => dugme(`terminal-yanit-${i}`, div().min_w_0().child(s),
             (cx) => this.gonder(cx, kayit, s), { birincil: i === 0, kapali })
             .h_auto().min_h(36).max_w_full().py(8).accessibility_label(s)))
-          .child(h_flex().flex_1().min_w(216).items_center().gap(8)
+          .child(h_flex().flex_1().flex_basis(180).min_w(180).items_center().gap(8)
             .child(h_flex().flex_1().min_w_0().h(36).px(12).items_center().rounded(8)
               .border_1().border_color(t.border).bg(t.raised)
               .child(Input.new(this.yanit).flex_1().min_w_0().accessibility_label("Ajan için yanıt")))
@@ -146,10 +147,16 @@ export default class TerminalBos {
   }
 
   icerik() {
+    const secili = seciliProje();
+    const uzak = uzakTerminalOku(secili);
+    if (uzak?.durum === "loading") return mesaj("Uzak makineye bağlanılıyor", `${uzak.makine} hazır olunca terminali burada görünür.`);
+    if (uzak?.durum === "unavailable") {
+      return mesaj("Uzak makineye ulaşılamıyor", `${uzak.makine} bağlantısını Makineler menüsünden kontrol et.`, { hata: true });
+    }
+    if (uzak && !uzak.alan) return mesaj("Bu makinede açık alan yok", `${uzak.makine} üzerinde bir terminal aç.`);
     const durum = listeDurumu();
     if (durum === "loading") return iskelet();
     if (durum === "unavailable") return mesaj("Açık terminaller okunamadı", "herdr-core'a ulaşılamıyor. Herdr'ı yeniden başlat.", { hata: true });
-    const secili = seciliProje();
     // Projenin space'i var ama henüz etkin değil: geçiş sürüyor.
     if (secili?.spaceler.length) return iskelet();
     if (secili) return mesaj("Bu projede açık terminal yok", `${secili.ad} klasöründe bir terminal aç ya da ajan başlat.`, {
@@ -157,7 +164,7 @@ export default class TerminalBos {
         .child(dugme("bos-terminal", "Terminal aç", (cx) => this.terminalAc(cx, secili.yol), { birincil: true }))
         .child(dugme("bos-ajan", "Ajan başlat", () => ajanMenusuAc())),
     });
-    if (yerelSpaceler().length) return mesaj("Uzak terminal gösterilmiyor", "Bu bilgisayardaki bir terminal için yukarıdan sekme seç.");
+    if (yerelSpaceler().length) return mesaj("Uzak terminal gösterilmiyor", "Bu bilgisayardaki bir terminal için Açık ajanlar'dan ya da proje menüsünden seç.");
     const var_ = projeler().length > 0;
     return mesaj("Açık terminal yok", var_ ? "Terminal açmak için bir proje seç." : "Başlamak için bir proje ekle.", {
       eylem: var_
@@ -167,6 +174,6 @@ export default class TerminalBos {
   }
 
   render(cx) {
-    return this.serit ? this.serit.render(cx) : div().size_full().p(20).bg("#0a1416").child(this.icerik());
+    return this.serit ? this.serit.render(cx) : div().size_full().p(20).bg(renk().terminal).child(this.icerik());
   }
 }

@@ -4,9 +4,11 @@
   "title": "Kokpit",
   "titlebar": "none",
   "traffic_lights": [20, 20],
-  "window_blur": true,
   "theme": "graphite",
   "ui_font": "Geist",
+  "font_size": 13.5,
+  "terminal_line_height": 1.23,
+  "terminal_padding": [20, 20],
   "colors": {
     "background": "#09121400",
     "surface": "#142123",
@@ -31,7 +33,7 @@
     "done": "#b3dd9c",
     "idle": "#a9bebb"
   },
-  "background": "#0d1a1cd9",
+  "background": { "image": "mods/kokpit/manzara.jpg", "fit": "cover" },
   "children": [
     { "id": "sidebar", "type": "block", "size": { "px": 200 }, "window_drag": true,
       "content": { "mod": "kokpit", "props": { "parca": "menu" } } },
@@ -46,15 +48,28 @@
             { "id": "ekranlar", "type": "stack", "active": "genel", "background": "#0e191b", "radius": 12, "border": { "width": 1, "color": "border" },
               "children": [
                 { "id": "genel", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "genel" } } },
-                { "id": "gorevler", "type": "column", "gap": 8,
+                { "id": "gorevler", "type": "column", "gap": 12,
                   "children": [
                     { "id": "gorev-pano", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "gorevler" } } },
-                    { "id": "gorev-terminal", "type": "column", "size": { "px": 292 }, "hidden": true, "resizable": false,
-                      "background": "#091214",
+                    { "id": "gorev-terminal", "type": "column", "size": { "px": 295 }, "hidden": true, "resizable": false,
                       "children": [
-                        { "id": "gorev-terminal-baslik", "type": "block", "size": { "px": 44 },
-                          "content": { "mod": "kokpit", "props": { "parca": "gorev-baslik" } } },
-                        { "id": "gorev-terminal-govde", "type": "block", "content": { "agent": "focused" } }
+                        { "id": "gorev-terminal-satir", "type": "row", "size": { "px": 271 }, "gap": 0, "resizable": false,
+                          "children": [
+                            { "id": "gorev-terminal-sol", "type": "block", "size": { "px": 23 }, "content": { "mod": "kokpit", "props": { "parca": "bosluk" } } },
+                            { "id": "gorev-terminal-kutu", "type": "column", "background": "#091214", "radius": 12,
+                              "border": { "width": 1, "color": "border" }, "terminal_padding": [16, 12],
+                              "children": [
+                                { "id": "gorev-terminal-baslik", "type": "block", "size": { "px": 53 },
+                                  "content": { "mod": "kokpit", "props": { "parca": "gorev-baslik" } } },
+                                { "id": "gorev-terminal-govde", "type": "stack", "active": "gorev-terminal-bos",
+                                  "children": [
+                                    { "id": "gorev-terminal-ajan", "type": "block", "content": { "agent": "focused" } },
+                                    { "id": "gorev-terminal-bos", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "gorev-bos" } } }
+                                  ] }
+                              ] },
+                            { "id": "gorev-terminal-sag", "type": "block", "size": { "px": 23 }, "content": { "mod": "kokpit", "props": { "parca": "bosluk" } } }
+                          ] },
+                        { "id": "gorev-terminal-alt", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "bosluk" } } }
                       ] }
                   ] },
                 { "id": "terminal", "type": "row", "gap": 0, "resizable": false,
@@ -64,7 +79,7 @@
                         { "id": "sekmeler", "type": "block", "size": { "px": 53 }, "content": { "mod": "kokpit", "props": { "parca": "sekmeler" } } },
                         { "id": "terminal-govde", "type": "stack", "active": "main",
                           "children": [
-                            { "id": "main", "type": "block", "padding": [20, 20], "background": "#0a1416",
+                            { "id": "main", "type": "block", "background": "#0a1416",
                               "content": { "tab": "active",
                                 "pane": { "gap": 8, "lone": false, "focus_lone": false, "background": "#0a1416",
                                   "border": { "width": 1, "color": "border" },

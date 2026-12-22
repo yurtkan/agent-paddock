@@ -4,7 +4,7 @@ import { settings, window as herdrPenceresi } from "herdr";
 import { bitenGorevGunleri, yazanSayaci } from "../cekirdek/kullanim.js";
 import { ARACLAR } from "../cekirdek/ozet.js";
 import { haftalikNoktalar, tahmin } from "../cekirdek/kota.js";
-import { kotaDurumu, olcumZamani, sinirDolu, sure, yenilenmeGecti } from "../cekirdek/sure.js";
+import { olcumZamani, sinirDolu, sure, yenilenmeGecti } from "../cekirdek/sure.js";
 import { kotaIzle, kotaVerisi } from "../ortak/kota-veri.js";
 import { kotaAltBaslik, kotaBasligi, kotaIcerigi, kotaKaydi, kotaNotu } from "../ortak/kota-gorunum.js";
 import { PanoErisim } from "../ortak/pano.js";
@@ -41,7 +41,7 @@ function haftalikGrafik(arac, hafta, gecmis, olcum, simdi, eski) {
   const gercek = PathBuilder.stroke(2).move_to(x(ilkZaman), y(ilkYuzde));
   for (const [zaman, yuzde] of noktalar.slice(1)) gercek.line_to(x(zaman), y(yuzde));
 
-  const cizgiRengi = kotaDurumu(hafta, olcum, simdi).uyari ? t.blocked : t.accent;
+  const cizgiRengi = ongoru?.asiyor ? t.blocked : t.accent;
   const grafik = div().relative().h(144).w_full()
     .accessibility_label(`Haftalık kullanım grafiği. Son ölçüm %${Math.round(hafta.yuzde)}. Sınır %100.`)
     .child(ciz(PathBuilder.stroke(2).move_to("0%", y(0)).line_to("100%", y(0)), t.track))
@@ -81,24 +81,24 @@ function aciklama(araclar, satir) {
       .child(kotaNotu(satir ? `${ARAC_AD[arac]} ${satir[arac]}` : ARAC_AD[arac]))));
 }
 
-function bitenGorevler(gorevler, simdi) {
+function bitenGorevler(gorevler, simdi, aralik) {
   const t = renk();
   const gunler = bitenGorevGunleri(gorevler, simdi);
   const enCok = Math.max(...gunler.map((g) => g.toplam));
   if (!enCok) return mesaj("Bu hafta biten görev yok", "Kartlar Bitti sütununa geçince sayılır.");
-  const grafik = h_flex().gap(24).h(232).w_full().max_w(880).items_end();
+  const grafik = h_flex().gap(aralik).h(232).w_full().max_w(880).items_end();
   for (const gun of gunler) {
     const ad = GUN_ADLARI[new Date(gun.zaman).getDay()];
     const sutun = v_flex().flex_1().min_w_0().gap(4)
       .accessibility_label(`${ad}, ${gun.toplam} görev. ${ARACLAR.map((a) => `${ARAC_AD[a]} ${gun.sayilar[a]}`).join(", ")}. Yazarı seçilmemiş ${gun.diger}.`)
-      .child(kotaNotu(String(gun.toplam)).text_center());
+      .child(kotaNotu(String(gun.toplam)).line_height("20px").text_center());
     if (gun.diger) sutun.child(div().rounded(4).w_full().h(160 * gun.diger / enCok).bg(t.muted));
     for (const arac of [...ARACLAR].reverse()) {
       if (gun.sayilar[arac]) sutun.child(div().rounded(4).w_full().h(160 * gun.sayilar[arac] / enCok).bg(t[arac]));
     }
-    grafik.child(sutun.child(kotaNotu(ad).text_center()));
+    grafik.child(sutun.child(kotaNotu(ad).line_height("20px").text_center()));
   }
-  return v_flex().gap(12).child(grafik).child(h_flex().flex_wrap().gap(16)
+  return v_flex().gap(8).child(grafik).child(h_flex().flex_wrap().gap(16)
     .child(aciklama(ARACLAR))
     .when(gunler.some((g) => g.diger), (el) => el.child(h_flex().items_center().gap(8)
       .child(aracKaresi(null)).child(kotaNotu("Yazarı seçilmemiş")))));
@@ -124,7 +124,7 @@ function projeDagilimi(projeler, gorevler, sutun) {
     } else {
       kart.child(kotaNotu("Yazanı seçilmiş görev yok."));
     }
-    liste.child(kart.when(sutun, (el) => el.w("30%")));
+    liste.child(kart.when(sutun, (el) => el.min_w(240).flex_1()));
   }
   return liste;
 }
@@ -157,20 +157,22 @@ export default class Kullanim {
   render(cx) {
     this.erisim.esitle(cx);
     const simdi = Date.now();
-    return v_flex().id("kullanim").size_full().overflow_y_scrollbar().gap(48).p(OLCU.bosluk)
+    return v_flex().id("kullanim").size_full().overflow_y_scrollbar().gap(32).p(OLCU.bosluk)
       .on_size_change(({ width }, cx) => {
         const en = width / settings().zoom;
         const sutun = en >= 832;
         const grafikSutun = en >= 600;
-        if (sutun === this.sutun && grafikSutun === this.grafikSutun) return;
+        const gunAraligi = Math.min(24, Math.max(8, Math.round(en * 0.02 / 4) * 4));
+        if (sutun === this.sutun && grafikSutun === this.grafikSutun && gunAraligi === this.gunAraligi) return;
+        this.gunAraligi = gunAraligi;
         this.sutun = sutun;
         this.grafikSutun = grafikSutun;
         cx.notify();
       })
-      .child(v_flex().gap(8).child(kotaBasligi("kullanim", "Kullanılan sınırlar"))
+      .child(v_flex().gap(12).child(kotaBasligi("kullanim", "Kullanılan sınırlar", simdi))
         .child(kotaIcerigi(simdi, false, this.sutun)))
       .child(haftalikTahmin(simdi, this.grafikSutun))
-      .child(this.panoBolumu("Son 7 günde biten görevler", (gorevler) => bitenGorevler(gorevler, simdi)))
+      .child(this.panoBolumu("Son 7 günde biten görevler", (gorevler) => bitenGorevler(gorevler, simdi, this.gunAraligi ?? 24)))
       .child(this.panoBolumu("Projelere göre yazan", (gorevler) => gorevler.length
         ? projeDagilimi(projeleriAl(), gorevler, this.sutun)
         : mesaj("Henüz görev yok", "İlk görevle birlikte görünür.")));

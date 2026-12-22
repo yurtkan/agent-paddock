@@ -1,20 +1,33 @@
 // Renk ve ölçülerin tek kaynağı. Tema renkleri düzendeki "colors" ile gelir;
 // temada karşılığı olmayan anlam, araç ve proje renkleri burada.
-import { theme } from "herdr";
+import { shared, theme } from "herdr";
+import { palet } from "../cekirdek/temalar.js";
+
+/** Tema penceresinin seçimi: { tema, vurgu, zemin }. */
+export const TEMA = "kokpit.tema";
 
 export function renk() {
+  const p = palet(shared(TEMA));
   return {
     ...theme(),
     // theme().background alfa 0 (cam için); opak zemin gereken yerde bu kullanılır.
-    zemin: "#091214",
-    blockbg: "#3a2a24",
+    zemin: p.zemin,
+    sayfa: p.sayfa,
+    terminal: p.terminal,
+    yan: p.yan,
+    // Birincil düğmenin zemini, yazısı ve üzerine gelmesi aynı paletten: karşıtlık korunur.
+    birincil: p.vurgu,
+    birincilYazi: p.vurguYazi,
+    accentUstu: p.vurguUstu,
+    odak: p.odak,
+    cipUstu: p.cip,
+    track: `${p.yazi}24`,
+    blockbg: p.blok,
+    blockKenar: "#ffb08a80",
     blockCizgi: "#ffb08a4d",
     sutunSira: "#ffb08a59",
     // Turuncu rozet ve etiketlerin üstündeki yazı.
     rozet: "#2b1206",
-    accentUstu: "#a9e8da",
-    cipUstu: "#33494b",
-    track: "#eaf3f124",
     camDugme: "#ffffff12",
     camSecili: "#ffffff24",
     claude: "#e58a67",

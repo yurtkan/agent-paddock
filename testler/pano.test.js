@@ -97,7 +97,7 @@ test("ajan bağlama, soru ve yanıt görev aşamasını korur", () => {
   assert.equal(bekleyen.gorevler[0].asama, "bekliyor");
   assert.equal(bekleyen.gorevler[0].oncekiAsama, "denetim");
   assert.deepEqual(bekleyen.gorevler[0].soru, {
-    metin: "Onaylıyor musun?", secenekler: ["Evet", "Hayır"], zaman: 4,
+    metin: "Onaylıyor musun?", secenekler: ["Evet", "Hayır"], zaman: 4, onay: false,
   });
   assert.equal(bekleyen.gorevler[0].denetleyenAjan, "t12");
   assert.equal(pano.gorevler[0].denetleyenAjan, null);

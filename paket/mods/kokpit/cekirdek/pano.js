@@ -18,6 +18,7 @@ function soruDogrula(soru) {
     Array.from(soru.secenekler).every(doluMetin) && dogal(soru.zaman) &&
     // Eski kayıtlarda "ajan" ve "aciklama" yoktur.
     (soru.aciklama === undefined || doluMetin(soru.aciklama)) &&
+    (soru.onay === undefined || typeof soru.onay === "boolean") &&
     (soru.ajan === undefined || soru.ajan === null || doluMetin(soru.ajan)), "Soru geçersiz");
 }
 
@@ -219,9 +220,10 @@ export function ayir(pano, no, rol, simdi) {
   return guncelle(pano, gorev, simdi);
 }
 
-export function sor(pano, no, metin, secenekler, simdi, ajan, aciklama) {
+export function sor(pano, no, metin, secenekler, simdi, ajan, aciklama, onay) {
   const gorev = bul(pano, no);
-  const soru = { metin, secenekler, zaman: simdi, ...(ajan !== undefined && { ajan }), ...(aciklama !== undefined && { aciklama }) };
+  const soru = { metin, secenekler, zaman: simdi, ...(ajan !== undefined && { ajan }), ...(aciklama !== undefined && { aciklama }),
+    onay: Boolean(onay) };
   soruDogrula(soru);
   asamayaIzinVer(pano, gorev, "bekliyor");
   return guncelle(pano, {

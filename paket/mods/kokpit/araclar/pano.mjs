@@ -24,7 +24,7 @@ const yardim = `Kullanım: node pano.mjs [--proje klasör] <komut>
   bagla 3 yazan [adres]
   oturum 3 yazan <oturum-kimliği>
   ayar-yaz '{"ayarlar":{},"onceki":null}'
-  sor 3 "soru" [--secenek "Evet"] [--secenek "Hayır"] [--aciklama "neden soruluyor"]
+  sor 3 "soru" [--secenek "Evet"] [--secenek "Hayır"] [--aciklama "neden soruluyor"] [--onay]
   yanitla 3
   sil 3
   islem '{"ad":"tasi","args":[3,"denetim"]}'
@@ -332,7 +332,7 @@ function ayristir(argumanlar) {
       konumlar.push(arguman);
       continue;
     }
-    if (arguman === "--json") {
+    if (arguman === "--json" || arguman === "--onay") {
       if (secimler.has(arguman)) throw new Error(`${arguman} bir kez kullanılabilir`);
       secimler.set(arguman, true);
       continue;
@@ -417,7 +417,7 @@ async function calistir(argumanlar) {
     ["ekle", [1, 1, "--yazan", "--denetleyen", "--bagimli", "--json"]],
     ["tasi", [2, 2]],
     ["bagla", [2, 3]],
-    ["sor", [2, 2, "--secenek", "--aciklama"]],
+    ["sor", [2, 2, "--secenek", "--aciklama", "--onay"]],
     ["yanitla", [1, 1]],
     ["sil", [1, 1]],
   ]);
@@ -485,7 +485,7 @@ async function calistir(argumanlar) {
     bagla: (pano, simdi) => bagla(pano, no, ikinci, ucuncu ?? process.env.HC_TERMINAL_ID, simdi),
     oturum: (pano, simdi) => oturumKaydet(pano, no, ikinci, ucuncu, simdi),
     sor: (pano, simdi) => sor(pano, no, ikinci, secimler.get("--secenek") ?? [], simdi, process.env.HC_TERMINAL_ID || null,
-      secimler.get("--aciklama")),
+      secimler.get("--aciklama"), secimler.has("--onay")),
     yanitla: (pano, simdi) => yanitla(pano, no, simdi),
     sil: (pano) => sil(pano, no),
   };

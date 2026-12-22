@@ -1,32 +1,41 @@
 // Yeni proje penceresi (openOverlay dialog): klasör aç, GitHub'dan indir, boş proje.
 // Pencere kapanınca iş kaybolmasın diye yalnızca isteği yazar; işi "ust" (nobet.js) yürütür.
+import { randomUUID } from "crypto";
 import { div } from "gpui-kit";
-import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { home, pickFolder, props, closeOverlay, shared, setShared, checking } from "herdr";
+import { h_flex, v_flex, Button, InputState, Input } from "gpui-base";
+import { exec, home, notify, pickFolder, closeOverlay, readTextFile, shared, setShared, checking, writeTextFile } from "herdr";
 import { renk, OLCU } from "../ortak/tema.js";
-import { dugme, anahtar, baslik, mesaj, iskelet } from "../ortak/parcalar.js";
-import { projeAdi, platform, anahtarYol, yeniKimlik } from "../ortak/proje.js";
+import { dugme, anahtar, baslik, ikon, mesaj, iskelet } from "../ortak/parcalar.js";
+import { klasorAdi, platform, anahtarYol, yeniKimlik } from "../ortak/proje.js";
 import { mutlakMi } from "../cekirdek/yol.js";
+import { bosPano, yaz } from "../cekirdek/pano.js";
 import { surenler } from "./nobet.js";
 
+const HAZIRLIK = "kokpit.yeniProjeHazirlik";
 const KAYNAKLAR = [["klasor", "Klasör aç"], ["github", "GitHub'dan indir"], ["bos", "Boş proje"]];
 const tamYol = (yol) => yol.trim().replace(/^~(?=$|[\\/])/, home());
-const depoAdi = (adres) => projeAdi(adres.trim().replace(/[\\/]+$/, "").replace(/\.git$/, "")).split(":").pop();
+const depoAdi = (adres) => klasorAdi(adres.trim().replace(/[\\/]+$/, "").replace(/\.git$/, "")).split(":").pop();
 
 export default class YeniProje {
-  constructor(view) {
-    this.view = view;
+  constructor(_view, props) {
+    this.p = props;
     this.kaynak = "klasor";
     this.hata = null;
+    this.pano = true;
   }
 
   get is() { return shared("kokpit.indirme") ?? null; }
-  get mesgul() { return surenler.includes(this.is?.durum); }
+  get hazirlaniyor() { return Boolean(sessionStorage.getItem(HAZIRLIK)); }
+  get mesgul() { return this.hazirlaniyor || surenler.includes(this.is?.durum); }
 
   init(cx) {
     this.adres = InputState.new({ placeholder: "https://github.com/kullanici/proje" });
     this.hedef = InputState.new({ placeholder: "~/Dev/yeni-proje" });
     this.klasor = InputState.new({ placeholder: "~/Dev/yeni-proje" });
+    this.yol = InputState.new({ placeholder: "~/Dev/yeni-proje" });
+    this.ad = InputState.new({ placeholder: "" });
+    this.yol.on("submit", (_e, cx) => this.ekle(cx));
+    this.ad.on("submit", (_e, cx) => this.ekle(cx));
     // Hedef klasör, kullanıcı elle değiştirmedikçe adresten önerilir.
     this.oneri = "";
     this.adres.on("change", (_e, cx) => {
@@ -41,20 +50,22 @@ export default class YeniProje {
     this.hedef.on("submit", (_e, cx) => this.indir(cx));
     this.klasor.on("submit", (_e, cx) => this.olustur(cx));
     if (checking()) return;
-    setShared("kokpit.pencere", props().overlay);
+    setShared("kokpit.pencere", this.p.overlay);
     // Süren ya da hatayla biten iş varsa onu göster.
     const is = this.is;
     if (is?.durum === "bitti") setShared("kokpit.indirme", null);
     else if (is) {
+      if (surenler.includes(is.durum)) this.isKimligi = is.kimlik;
       this.kaynak = is.tur;
       if (is.tur === "github") {
         this.adres.set_value(is.adres);
         this.oneri = is.hedef;
         this.hedef.set_value(is.hedef);
       } else if (is.tur === "bos") this.klasor.set_value(is.hedef);
+      else this.yol.set_value(is.hedef);
     }
     cx.timer.every(300, () => {
-      if (this.bekliyor && this.is?.durum === "bitti") {
+      if (this.is?.durum === "bitti" && this.is.kimlik === this.isKimligi) {
         setShared("kokpit.indirme", null);
         this.kapat();
       }
@@ -62,10 +73,16 @@ export default class YeniProje {
   }
 
   close() {
-    if (!checking()) setShared("kokpit.pencere", null);
+    if (checking()) return;
+    this.hazirligiBirak(this.hazirlik);
+    if (shared("kokpit.pencere") === this.p.overlay) setShared("kokpit.pencere", null);
   }
 
-  kapat() { closeOverlay(props().overlay); }
+  hazirligiBirak(kimlik) {
+    if (kimlik && sessionStorage.getItem(HAZIRLIK) === kimlik) sessionStorage.removeItem(HAZIRLIK);
+  }
+
+  kapat() { closeOverlay(this.p.overlay); }
 
   gerekliYol(girdi) {
     const yol = tamYol(girdi.value());
@@ -73,16 +90,20 @@ export default class YeniProje {
     return yol;
   }
 
+  isteYaz(tur, { adres = "", hedef }) {
+    const onceki = this.is;
+    // Klasör önceki denemede hazırlandıysa yalnızca açma adımı çalışır.
+    const hazir = tur === "klasor" || Boolean(onceki?.hazir && onceki.tur === tur && onceki.adres === adres && anahtarYol(onceki.hedef) === anahtarYol(hedef));
+    const kimlik = yeniKimlik();
+    setShared("kokpit.indirme", { tur, adres, hedef, hazir, kimlik, durum: "istek", hata: null });
+    this.isKimligi = kimlik;
+  }
+
   iste(cx, tur, hazirla) {
     if (this.mesgul) return;
     this.hata = null;
     try {
-      const { adres = "", hedef } = hazirla();
-      const onceki = this.is;
-      // Klasör önceki denemede hazırlandıysa yalnızca açma adımı çalışır.
-      const hazir = tur === "klasor" || Boolean(onceki?.hazir && onceki.tur === tur && onceki.adres === adres && anahtarYol(onceki.hedef) === anahtarYol(hedef));
-      this.bekliyor = true;
-      setShared("kokpit.indirme", { tur, adres, hedef, hazir, kimlik: yeniKimlik(), durum: "istek", hata: null });
+      this.isteYaz(tur, hazirla());
     } catch (e) {
       this.hata = String(e?.message ?? e);
     }
@@ -90,15 +111,62 @@ export default class YeniProje {
   }
 
   sec(cx) {
+    if (this.mesgul) return;
     cx.spawn(async (cx) => {
       try {
         const yol = await pickFolder({ prompt: "Projeyi aç" });
-        if (yol) this.iste(cx, "klasor", () => ({ hedef: yol }));
+        if (yol && !this.mesgul && this.kaynak === "klasor") this.yol.set_value(yol);
       } catch (e) {
         this.hata = `Klasör seçilemedi. Yeniden dene. (${e?.message ?? e})`;
+      }
+      cx.notify();
+    });
+  }
+
+  // "Klasör aç": klasör denetlenir, istenirse boş pano dosyası yazılır, sonra açma istenir.
+  ekle(cx) {
+    if (this.mesgul) return;
+    this.hata = null;
+    let hedef;
+    try {
+      hedef = this.gerekliYol(this.yol);
+    } catch (e) {
+      this.hata = String(e?.message ?? e);
+      cx.notify();
+      return;
+    }
+    const ad = this.ad.value().trim();
+    const pano = this.pano;
+    const kimlik = this.hazirlik = randomUUID();
+    sessionStorage.setItem(HAZIRLIK, kimlik);
+    const guncel = () => sessionStorage.getItem(HAZIRLIK) === kimlik;
+    cx.spawn(async (cx) => {
+      try {
+        const sonuc = await exec("git", ["-C", hedef, "version"]);
+        if (!guncel()) return;
+        if (sonuc.code !== 0) throw new Error("Klasör bulunamadı. Yolu denetle ya da “Klasör seç”i kullan.");
+        if (pano) await this.panoOlustur(hedef, guncel);
+        if (!guncel()) return;
+        if (ad) setShared("kokpit.adlar", { ...shared("kokpit.adlar"), [anahtarYol(hedef)]: ad });
+        this.isteYaz("klasor", { hedef });
+      } catch (e) {
+        if (guncel()) this.hata = String(e?.message ?? e);
+      } finally {
+        this.hazirligiBirak(kimlik);
         cx.notify();
       }
     });
+    cx.notify();
+  }
+
+  // Var olan panoya dokunulmaz. Yazılamazsa proje yine eklenir.
+  async panoOlustur(hedef, guncel) {
+    const dosya = `${hedef.replace(/[\\/]+$/, "")}/.herdr/pano.json`;
+    try {
+      if (await readTextFile(dosya) === null && guncel()) await writeTextFile(dosya, yaz(bosPano()), null);
+    } catch (e) {
+      if (guncel()) notify({ title: "Pano dosyası oluşturulamadı", body: `İlk görevde oluşur. (${e?.message ?? e})`, level: "warning" });
+    }
   }
 
   indir(cx) {
@@ -117,8 +185,8 @@ export default class YeniProje {
     const t = renk();
     return v_flex().gap(4)
       .child(div().text_size(13).text_color(t.muted).child(etiket))
-      .child(h_flex().h(40).px(12).items_center().rounded(OLCU.kose).border_1().border_color(t.border).bg(t.zemin)
-        .child(Input.new(durum).flex_1().text_color(t.foreground)));
+      .child(h_flex().h(40).px(12).items_center().rounded(OLCU.kose).border_1().border_color(t.border).bg(t.sayfa)
+        .child(Input.new(durum).flex_1().disabled(this.mesgul).text_color(t.foreground)));
   }
 
   form() {
@@ -127,34 +195,48 @@ export default class YeniProje {
       .child(this.alan("GitHub adresi", this.adres))
       .child(this.alan("Hedef klasör", this.hedef));
     if (this.kaynak === "bos") return this.alan("Oluşturulacak klasör", this.klasor);
-    return div().text_color(t.muted).child("Bilgisayarındaki bir klasörü proje olarak ekle.");
+    return v_flex().gap(12)
+      .child(h_flex().items_end().gap(8)
+        .child(this.alan("Klasör yolu", this.yol).flex_1().min_w_0())
+        .child(dugme("yeni-sec", "Klasör seç", (cx) => this.sec(cx), { kapali: this.mesgul }).h(40)))
+      .child(this.alan("Proje adı", this.ad))
+      .child(Button.new("yeni-pano").flex().flex_none().items_center().justify_start().w_full().gap(8).h(28).rounded(4).cursor_pointer()
+        .border_1().border_color("#00000000").focus((s) => s.border_color(t.odak))
+        .accessibility_label(`Pano dosyası oluştur, ${this.pano ? "seçili" : "seçili değil"}`)
+        .disabled(this.mesgul)
+        .on_click((_e, cx) => { if (!this.mesgul) { this.pano = !this.pano; cx.notify(); } })
+        .child(div().flex().flex_none().items_center().justify_center().size(16).rounded(4).border_1()
+          .border_color(this.pano ? t.accent : t.muted)
+          .when(this.pano, (el) => el.bg(t.accent).child(ikon("ok", 12).text_color(t.accent_foreground))))
+        .child(div().child("Proje klasöründe pano dosyası oluştur")));
   }
 
   render() {
     const t = renk();
-    // Pencere açıkken başlayan ya da süren iş bittiğinde pencere kapanır.
-    if (this.mesgul) this.bekliyor = true;
     const is = this.is;
     const hata = this.hata ?? (is?.durum === "hata" && is.tur === this.kaynak ? is.hata : null);
     const [etiket, eylem] = {
-      klasor: ["Klasör seç", (cx) => this.sec(cx)],
+      klasor: ["Projeyi ekle", (cx) => this.ekle(cx)],
       github: ["İndir ve aç", (cx) => this.indir(cx)],
       bos: ["Oluştur ve aç", (cx) => this.olustur(cx)],
     }[this.kaynak];
-    return v_flex().id("yeni-proje").size_full().p(20).gap(16).bg(t.popover).text_size(14).text_color(t.foreground)
+    const kutu = v_flex().id("yeni-proje").max_h_full().min_h(0).p(20).gap(16).rounded(12)
+      .border_1().border_color(t.border).bg(t.popover).text_size(14).text_color(t.foreground)
       .child(baslik("Yeni proje ekle"))
       .child(anahtar("kaynak", KAYNAKLAR, this.kaynak, (k, cx) => {
         if (this.mesgul) return;
         this.kaynak = k;
         this.hata = null;
         cx.notify();
-      }))
-      .child(v_flex().id("yeni-govde").flex_1().min_h(0).gap(12).overflow_y_scrollbar()
+      }, { sola: true }))
+      .child(v_flex().id("yeni-govde").flex_shrink(1).min_h(0).gap(12).overflow_y_scroll()
         .child(this.form())
         .when(this.mesgul && this.kaynak !== "klasor", (el) => el.child(iskelet()))
         .when(Boolean(hata), (el) => el.child(mesaj("Proje eklenemedi", hata, { hata: true }))))
       .child(h_flex().flex_none().gap(8)
         .child(dugme("yeni-tamam", this.mesgul ? "Bekle…" : etiket, eylem, { birincil: true, kapali: this.mesgul }))
         .child(dugme("yeni-vazgec", "Vazgeç", () => this.kapat())));
+    // Pencere dikeyde ortalandığı için boyu %76: kutu üstten %12'de durur.
+    return v_flex().size_full().child(kutu);
   }
 }

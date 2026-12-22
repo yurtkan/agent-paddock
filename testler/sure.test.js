@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gecenKotaYuzdesi, tahmin } from "../paket/mods/kokpit/cekirdek/kota.js";
-import { olcumYasi, olcumZamani, kotaDurumu, sinirDolu, sure, sureOnce, tahminSozu, yenilenmeSozu } from "../paket/mods/kokpit/cekirdek/sure.js";
+import { kullanimYenilenmeSozu, olcumYasi, olcumZamani, kotaDurumu, sinirDolu, sure, sureOnce, tahminSozu, yenilenmeSozu } from "../paket/mods/kokpit/cekirdek/sure.js";
 
 const dk = 60_000;
 const simdi = Date.UTC(2026, 11, 22);
@@ -20,6 +20,9 @@ test("yenilenme ve okuma bilinmeyen zamanları ayırır", () => {
   assert.equal(yenilenmeSozu(simdi + 130 * dk, simdi), "2 sa 10 dk sonra yenilenir.");
   assert.equal(yenilenmeSozu(simdi, simdi), "Yenilenme zamanı geçti.");
   assert.equal(yenilenmeSozu(null, simdi), "Yenilenme zamanı bilinmiyor.");
+  assert.equal(kullanimYenilenmeSozu(simdi + 120 * dk, simdi), "2 sa 0 dk sonra yenilenir");
+  assert.equal(kullanimYenilenmeSozu(simdi + 1440 * dk, simdi), "1 g 0 sa sonra yenilenir");
+  assert.equal(kullanimYenilenmeSozu(simdi, simdi), "Yenilenme zamanı geçti.");
   assert.equal(sureOnce(simdi - 3 * dk, simdi), "3 dk önce");
   assert.equal(sureOnce(null, simdi), null);
 });
@@ -62,9 +65,10 @@ test("tahmin ölçüm anına, çizgi ve kalan süre güncel saate göre hesaplan
   assert.equal(olcumZamani({ ...veri, veriZamani: simdi + dk }, simdi), simdi);
 });
 
-test("ölçüm yaşı yalnızca veri zamanı beş dakikayı aşınca gösterilir", () => {
-  assert.equal(olcumYasi(simdi - 12 * dk, simdi), "12 dk önce ölçüldü");
-  assert.equal(olcumYasi(simdi - 5 * dk, simdi), null);
+test("ölçüm yaşının satır eşiği 60 dakikadır, ipucu bu eşiği kullanmaz", () => {
+  assert.equal(olcumYasi(simdi - 61 * dk, simdi), "1 sa 1 dk önce ölçüldü");
+  assert.equal(olcumYasi(simdi - 60 * dk, simdi), null);
+  assert.equal(olcumYasi(simdi - 12 * dk, simdi, null), "12 dk önce ölçüldü");
   assert.equal(olcumYasi(null, simdi), null);
 });
 

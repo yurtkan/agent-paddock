@@ -3,18 +3,27 @@ import { v_flex, h_flex, InputState, Input, Button, ScrollHandle } from "gpui-ba
 import { checking } from "herdr";
 import { ara } from "../cekirdek/hiz.js";
 import { PanoErisim } from "../ortak/pano.js";
-import { EKRANLAR, ekranaGit, listeDurumu, projeSec, projeler } from "../ortak/proje.js";
+import { EKRANLAR, ekranaGit, listeDurumu, projeSec, projeler, seciliProje, yeniProjeAc } from "../ortak/proje.js";
+import { ayarAc, MENU_ALT } from "../ortak/ayarlar.js";
 import { yerelTumAjanlar } from "../ortak/yanit.js";
-import { ajanaGit, araKapandi, araKapat, goreveGit } from "../ortak/git.js";
-import { renk } from "../ortak/tema.js";
-import { baslik } from "../ortak/parcalar.js";
+import { ajanaGit, araCanli, araKapandi, araKapat, goreveGit } from "../ortak/git.js";
+import { DURUM_AD, renk } from "../ortak/tema.js";
+import { ajanAdi, ajanDurumu } from "../ortak/parcalar.js";
+
+const ASAMA_AD = { plan: "Plan", yapiliyor: "Yapılıyor", denetim: "Denetim", bekliyor: "Seni bekliyor", bitti: "Bitti" };
+
+// Aramadan seçilen proje Görevler'de açılır.
+const projeAc = (yol) => {
+  projeSec(yol);
+  ekranaGit("gorevler");
+};
 
 export default class Ara {
   constructor(_view, props) { this.p = props; }
 
   init(cx) {
     this.secili = 0;
-    this.girdi = InputState.new({ placeholder: "Ekran, proje, görev veya ajan ara" });
+    this.girdi = InputState.new({ placeholder: "Proje, ajan, görev veya ekran ara" });
     this.kaydir = ScrollHandle.new();
     this.odak = cx.focus_handle();
     this.erisim = new PanoErisim(() => listeDurumu() === "loading" ? null : projeler().map((p) => p.yol), () => true);
@@ -28,9 +37,15 @@ export default class Ara {
       this.git(liste[Math.min(this.secili, liste.length - 1)], cx);
     });
     if (checking()) return;
+    araCanli(this.p.overlay);
     this.erisim.esitle(cx);
     this.girdi.focus();
     cx.timer.after(0, () => this.girdi.focus());
+    // Ajan adları sonradan gelebiliyor.
+    cx.timer.every(500, (cx) => {
+      araCanli(this.p.overlay);
+      cx.notify();
+    });
   }
 
   close() {
@@ -40,32 +55,52 @@ export default class Ara {
 
   sonuclar() {
     const projelerListe = projeler();
+    const secili = seciliProje();
     const projeAdlari = new Map(projelerListe.map((p) => [p.yol, p.ad]));
     const spaceProjeleri = new Map(projelerListe.flatMap((p) => p.spaceler.map((id) => [id, p])));
-    return ara([
+    const liste = ara([
       ...EKRANLAR.map(([ekran, ad]) => ({ ad, alt: "Ekran", git: () => ekranaGit(ekran) })),
-      { ad: "Tüm projeler", alt: "Proje", git: () => projeSec(null) },
-      ...projelerListe.map(({ yol, ad }) => ({ ad, alt: "Proje", es: yol, git: () => projeSec(yol) })),
-      ...this.erisim.oku().gorevler.map(({ yol, gorev }) => ({
-        ad: `T-${gorev.no} ${gorev.ad}`, alt: `Görev · ${projeAdlari.get(yol) ?? yol}`,
-        es: `T${gorev.no} T ${gorev.no}`, git: () => goreveGit(yol, gorev.no),
-      })),
+      { ad: "Tüm projeler", alt: "Proje", git: () => projeAc(null) },
+      ...projelerListe.map(({ yol, ad }) => ({ ad, alt: "Proje", es: yol, git: () => projeAc(yol) })),
       ...yerelTumAjanlar().map((a) => {
         const p = spaceProjeleri.get(a.space);
+        const durum = ajanDurumu(a.address, a.status);
         return {
-          ad: a.pane_name || a.title || a.name || a.program?.name || a.address,
-          alt: `Ajan · ${p?.ad ?? a.space_name ?? "Terminal"} · ${a.address}`,
-          es: a.program?.name, git: () => ajanaGit(p?.yol ?? null, a.address),
+          bekliyor: durum === "blocked",
+          ad: ajanAdi(a),
+          alt: `Ajan, ${DURUM_AD[durum] ?? "Açık"}`, proje: p?.ad ?? a.space_name ?? "Terminal",
+          es: `${a.program?.name ?? ""} ${a.address} ${p?.ad ?? ""}`, git: () => ajanaGit(p?.yol ?? null, a.address),
         };
       }),
+      ...this.erisim.oku().gorevler.map(({ yol, gorev }) => ({
+        ad: `T-${gorev.no} ${gorev.ad}`,
+        alt: `Görev, ${ASAMA_AD[gorev.asama] ?? gorev.asama}`, bekliyor: gorev.asama === "bekliyor",
+        proje: projeAdlari.get(yol) ?? yol,
+        es: `T${gorev.no} T ${gorev.no} ${projeAdlari.get(yol) ?? yol}`, git: () => goreveGit(yol, gorev.no),
+      })),
+      // Açılan pencere arama penceresinin üstünde kalmasın diye önce arama kapanır (once).
+      { ad: "Yeni proje ekle", alt: "İşlem", once: true, git: () => yeniProjeAc() },
+      ...MENU_ALT.map(([id, ad, , git]) => ({ ad, alt: "İşlem", once: true, git, erteli: id === "makineler" })),
+      // "Tüm projeler"de her proje için ayrı satır.
+      ...(secili ? [secili] : projelerListe).map((p) => ({
+        ad: "Proje ayarları", alt: `İşlem · ${p.ad}`, es: p.yol, once: true, git: () => ayarAc(p.yol),
+      })),
     ], this.girdi.value());
+    // Aynı adlı iki sonuç projesiyle ayrılır.
+    const adet = new Map();
+    for (const { ad } of liste) adet.set(ad, (adet.get(ad) ?? 0) + 1);
+    for (const s of liste) if (s.proje && adet.get(s.ad) > 1) s.alt += ` · ${s.proje}`;
+    // Sorgu yokken seni bekleyenler üstte.
+    return this.girdi.value().trim() ? liste : liste.sort((a, b) => Number(Boolean(b.bekliyor)) - Number(Boolean(a.bekliyor)));
   }
 
   git(sonuc, cx) {
     if (!sonuc) return;
     try {
+      if (sonuc.erteli) return sonuc.git(cx, () => araKapat(this.p.overlay));
+      if (sonuc.once) araKapat(this.p.overlay);
       sonuc.git();
-      araKapat(this.p.overlay);
+      if (!sonuc.once) araKapat(this.p.overlay);
     } catch (e) {
       this.hata = String(e?.message ?? e);
       cx.notify();
@@ -91,19 +126,24 @@ export default class Ara {
     const t = renk();
     const sonuclar = this.sonuclar();
     const { durum, hatalar } = this.erisim.oku();
-    return v_flex().id("ara").track_focus(this.odak).size_full().p(16).gap(8).bg(t.popover).text_color(t.foreground)
+    const kutu = v_flex().id("ara").track_focus(this.odak).h(450).min_h(0).p(8).rounded(12)
+      .border_1().border_color(t.border).bg(t.popover).text_color(t.foreground)
+      .text_size(14).line_height("20px")
       .on_key_down((e, cx) => this.tus(e, cx))
-      .child(baslik("Ara ve git"))
-      .child(div().px(8).py(4).rounded(4).border_1().border_color(t.border).child(Input.new(this.girdi).w_full()))
+      .child(h_flex().flex_none().h(44).px(12).mb(8).items_center().rounded(8).border_1().border_color(t.border).bg(t.popover)
+        .child(Input.new(this.girdi).w_full().text_size(16)))
       .child(v_flex().id("ara-sonuclar").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.kaydir)
-        .children(sonuclar.map((s, i) => Button.new(`ara-${i}`).h(36).flex().flex_none().items_center().gap(8).px(8).rounded(4)
-          .bg(i === this.secili ? t.selected : t.popover).hover((el) => el.bg(t.hover))
+        .children(sonuclar.map((s, i) => Button.new(`ara-${i}`).h(40).flex().flex_none().items_center().gap(12).px(12).rounded(8)
+          .bg(i === this.secili ? t.selected : t.popover).hover((el) => el.bg(t.hover)).cursor_pointer()
           .on_click((_e, cx) => this.git(s, cx))
-          .child(div().flex_1().truncate().child(s.ad))
-          .child(div().max_w(200).truncate().text_size(13).text_color(t.muted).child(s.alt))))
-        .when(!sonuclar.length, (el) => el.child(div().p(8).text_color(t.muted)
-          .child(durum === "yukleniyor" ? "Panolar okunuyor…" : "Eşleşme bulunamadı."))))
-      .when(Boolean(this.hata || hatalar.length), (el) => el.child(div().text_color(t.blocked)
+          .child(div().flex_1().min_w_0().truncate().child(s.ad))
+          .child(div().max_w(240).truncate().text_size(13).text_color(t.muted).child(s.alt))))
+        .when(!sonuclar.length, (el) => el.child(div().px(4).py(8).text_size(13).text_color(t.muted)
+          .child(durum === "yukleniyor" ? "Panolar okunuyor…" : "Sonuç yok. Daha kısa bir kelime dene."))))
+      .when(Boolean(this.hata || hatalar.length), (el) => el.child(div().px(4).text_color(t.blocked)
         .child(this.hata ?? hatalar[0].mesaj)));
+    // Pencere dikeyde ortalandığı için boyu %76: kutu üstten %12'de durur.
+    return v_flex().size_full().child(kutu)
+      .child(div().flex_1().on_mouse_down("left", () => araKapat(this.p.overlay)));
   }
 }

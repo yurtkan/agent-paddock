@@ -32,6 +32,13 @@ export class Bildirimler {
       return;
     }
     this.erisim.esitle(cx);
+    // Kokpit ayarlarında kartlar kapalıysa açık olan da kapanır; menü rozeti ayrıca sayar.
+    if (shared("kokpit.ayar")?.bildirim === false) {
+      if (this.acik) closeOverlay(this.acik.id);
+      this.acik = null;
+      return;
+    }
+    // Süresi dolan Ara kaydı burada da temizlenir; ilk bildirim için yeniden tıklama gerekmez.
     if (araAcik()) return;
     const { durum, gorevler } = this.erisim.oku();
     if (durum === "yukleniyor") return;

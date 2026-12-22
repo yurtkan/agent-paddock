@@ -1,7 +1,8 @@
 // Tek mod, çok parça: düzen her bloğa props.parca verir. Modlar birbirinden kod
 // alamadığı için bütün ekranlar bu klasörde yaşar.
 import { View, div } from "gpui-kit";
-import { props, nextCommand, checking } from "herdr";
+import { props, nextCommand, checking, setShared } from "herdr";
+import { kokpitAyar } from "./ortak/ayarlar.js";
 import Menu from "./ekranlar/menu.js";
 import Ust from "./ekranlar/ust.js";
 import Sekmeler from "./ekranlar/sekmeler.js";
@@ -19,7 +20,10 @@ import Ofis from "./ekranlar/ofis.js";
 import Ara from "./ekranlar/ara.js";
 import Ayarlar from "./ekranlar/ayarlar.js";
 import Bildirim from "./ekranlar/bildirim.js";
-import GorevBaslik from "./ekranlar/gorev-baslik.js";
+import GorevBaslik, { GorevBos } from "./ekranlar/gorev-baslik.js";
+import TemaMenu from "./ekranlar/tema-menu.js";
+import KokpitAyar from "./ekranlar/kokpit-ayar.js";
+import MakineMenu from "./ekranlar/makine-menu.js";
 
 // Düzende boşluk tutan blok.
 class Bosluk { render() { return div(); } }
@@ -28,11 +32,17 @@ const PARCALAR = {
   menu: Menu, ust: Ust, sekmeler: Sekmeler, "proje-menu": ProjeMenu, "yeni-proje": YeniProje,
   "terminal-bos": TerminalBos, onay: Onay, bolme: Bolme, "baslat-menu": BaslatMenu,
   genel: Genel, gorevler: Gorevler, yan: Yan, kullanim: Kullanim, ofis: Ofis, ara: Ara, ayarlar: Ayarlar, bildirim: Bildirim, "gorev-baslik": GorevBaslik, bosluk: Bosluk,
+  "gorev-bos": GorevBos, "tema-menu": TemaMenu, "kokpit-ayar": KokpitAyar, "makine-menu": MakineMenu,
 };
 
 export default class Kokpit extends View {
   init(_props, cx) {
     const p = props() ?? {};
+    // "Açılışta: Genel bakış": "ust" son ekranı geri yüklemeden önce, oturumda bir kez.
+    if (p.parca === "ust" && !checking() && !sessionStorage.getItem("kokpit.acildi")) {
+      sessionStorage.setItem("kokpit.acildi", "1");
+      if (kokpitAyar().acilis === "genel") setShared("kokpit.ekran", "genel");
+    }
     const Parca = PARCALAR[p.parca ?? "genel"];
     this.parca = Parca ? new Parca(this, p) : null;
     this.parca?.init?.(cx);

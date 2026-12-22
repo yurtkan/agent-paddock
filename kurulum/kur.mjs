@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { renkGecerli, TEMALAR, temaDuzeni, ZEMINLER } from "../paket/mods/kokpit/cekirdek/temalar.js";
 
 const depo = fileURLToPath(new URL("../", import.meta.url));
 const kokpit = "mods/kokpit/";
@@ -15,6 +16,65 @@ const kayitAdi = ".kokpit-kurulum.json";
 const yedekDeseni = /^\.kokpit-yedekler\/\d{8}T\d{9}Z-[a-f\d-]{36}\//;
 const json = (deger) => Buffer.from(JSON.stringify(deger, null, 2) + "\n");
 const ozet = (veri) => createHash("sha256").update(veri).digest("hex");
+
+const DUZEN_TURLERI = new Set(["row", "column", "stack", "block"]);
+const boyutGecerli = (size) => nesne(size) && Object.keys(size).length === 1 && (
+  (Number.isFinite(size.px) && size.px >= 0) || (Number.isFinite(size.weight) && size.weight > 0)
+);
+
+// Yalnızca Herdr'ın düzen ağacına yazdığı tıklama durumu ve bilinen bölme varsayılanı.
+function duzenIskeleti(dugum, ustTur = null) {
+  if (!nesne(dugum) || !DUZEN_TURLERI.has(dugum.type)) return dugum;
+  const kopya = { ...dugum };
+  if (Array.isArray(dugum.children) && dugum.type !== "block") {
+    kopya.children = dugum.children.map((c) => duzenIskeleti(c, dugum.type));
+    if (dugum.type === "stack" && typeof dugum.active === "string" &&
+        dugum.children.some((c) => c?.id === dugum.active)) delete kopya.active;
+  }
+  if (ustTur !== null && typeof dugum.hidden === "boolean") delete kopya.hidden;
+  if ((ustTur === "row" || ustTur === "column") && boyutGecerli(dugum.size)) delete kopya.size;
+  const icerik = dugum.content;
+  if (dugum.type === "block" && nesne(icerik) && (Object.hasOwn(icerik, "tab") || Object.hasOwn(icerik, "agent")) &&
+      nesne(icerik.pane) && icerik.pane.lone === false) {
+    const { lone, ...pane } = icerik.pane;
+    kopya.content = { ...icerik, pane };
+  }
+  return kopya;
+}
+
+function duzenEslesir(mevcut, temel) {
+  // Rust f32'den JSON'a yazılan tam karşılık. Ondalık basamak yuvarlamak yakın kullanıcı değerlerini de ezer.
+  if (Number.isFinite(temel.terminal_line_height) && mevcut.terminal_line_height === Math.fround(temel.terminal_line_height)) {
+    mevcut.terminal_line_height = temel.terminal_line_height;
+  }
+  if (isDeepStrictEqual(mevcut, duzenIskeleti(temel))) return true;
+
+  const renk = mevcut.colors?.accent;
+  const vurgular = renkGecerli(renk) ? [null, renk] : [null];
+  for (const { id: tema } of TEMALAR) {
+    for (const [zemin] of ZEMINLER) {
+      for (const vurgu of vurgular) {
+        if (isDeepStrictEqual(mevcut, duzenIskeleti(temaDuzeni(temel, { tema, zemin, vurgu })))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function bizimDosya(ad, dosya, eski, paketDuzeni) {
+  if (!eski) return false;
+  if (ozet(dosya.veri) === eski.ozet) return true;
+  if (ad !== duzen) return false;
+  try {
+    // Eski kaydın gevşek "yalin" özeti sahiplik kanıtı değildir. Ancak bugün eldeki paket eski
+    // özete uyuyorsa ya da kayıtta eski paketin kendisi varsa tema sonucu yeniden üretilebilir.
+    const paket = typeof eski.paketDuzeni === "string" ? { veri: Buffer.from(eski.paketDuzeni) } : paketDuzeni();
+    return Boolean(paket && ozet(paket.veri) === eski.ozet &&
+      duzenEslesir(duzenIskeleti(nesneOku(dosya)), nesneOku(paket)));
+  } catch {
+    return false;
+  }
+}
 
 function evYolu(env, platform) {
   return (platform === "win32" ? env.USERPROFILE || env.HOME : env.HOME) || homedir();
@@ -579,16 +639,24 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
     ...paketDosyalari(path.resolve(kaynak, kokpit), kokpit),
   ]);
   if (!kaldir && !dosyalar.get(duzen).veri) throw new Error("Paket içinde Kokpit düzeni bulunamadı.");
+  // Mod, kurulumun yeni bir düzen yazdığını bu özetten anlar; kaldırmada diğer dosyalarla silinir.
+  if (!kaldir) dosyalar.set(kokpit + "paket-ozeti.txt", { veri: Buffer.from(ozet(dosyalar.get(duzen).veri) + "\n"), kip: 0o644 });
 
+  const paketDuzeni = () => dosyalar.get(duzen) ?? oku(path.join(kaynak, duzen));
   for (const [ad, yeni] of dosyalar) {
     if (!paketYolu(ad)) throw new Error(`Paket dosyasının adı geçersiz: ${ad}`);
     const yol = path.join(konum.app, ad);
     const once = oku(yol);
     const eski = kayit.dosyalar[ad];
     let yedek = eski?.yedek ?? null;
-    if (once && ozet(once.veri) !== eski?.ozet) yedek = yedekle(ad, once);
+    if (once && !bizimDosya(ad, once, eski, paketDuzeni)) yedek = yedekle(ad, once);
+    // Temayla değişmiş düzenin de kopyası kalsın; kurulumdan önceki yedek korunur.
+    else if (once && ozet(once.veri) !== eski.ozet) yedekle(ad, once);
     planla(yol, once, yeni, once ? "Güncellenecek" : "Kopyalanacak");
-    kayit.dosyalar[ad] = { ozet: ozet(yeni.veri), yedek };
+    kayit.dosyalar[ad] = {
+      ozet: ozet(yeni.veri), yedek,
+      ...(ad === duzen && { paketDuzeni: yeni.veri.toString("utf8") }),
+    };
   }
   const claudeKalacak = claudePlanla({ kaldir, kota, kayit, konum, planla, yedekle, yazdir });
   if (kaldir && !claudeKalacak) kayit.claude = null;
@@ -598,7 +666,9 @@ function hazirla({ kaldir, kota, konum, herdr, yazdir, kaynak }) {
     const yol = path.join(konum.app, ad);
     const once = oku(yol);
     const yedek = eski.yedek && path.join(konum.app, eski.yedek);
-    if (!once || ozet(once.veri) !== eski.ozet) {
+    const bizim = once && bizimDosya(ad, once, eski, paketDuzeni);
+    if (bizim && ozet(once.veri) !== eski.ozet) yedekle(ad, once);
+    if (!bizim) {
       if (once) yazdir(`Değişmiş dosya korundu: ${yol}`);
       if (yedek) yazdir(`Önceki dosyanın yedeği: ${yedek}`);
     } else if (yedek) {

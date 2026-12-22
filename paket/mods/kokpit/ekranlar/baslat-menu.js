@@ -91,7 +91,7 @@ export default class BaslatMenu {
     return Button.new(`baslat-${anahtar}`).track_focus(this.odak.get(anahtar))
       .flex().flex_none().items_center().justify_start().gap(12).h(32).px(12).rounded(OLCU.kose).cursor_pointer()
       .border_1().border_color("#00000000").text_color(t.foreground)
-      .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.accent))
+      .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.odak))
       .on_click((_e, cx) => this.baslat(cx, ajan))
       .child(simge)
       .child(div().flex_1().truncate().child(ad));

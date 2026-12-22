@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  bosMasa, durumSayilari, konum, KORIDOR_Y, odaBolgesi, ofisAjanlari, olcek, sonOkuyucu, taslakAnahtari,
+  bosMasa, durumSayilari, karakterGorunumu, konum, KORIDOR_Y, odaBolgesi, ofisAjanlari, ofisBalonu, olcek, ortakOdaEni, sonOkuyucu, taslakAnahtari,
   taslakTemizlenir, tasanlar, yerlestir, yuruyusYolu,
 } from "../paket/mods/kokpit/cekirdek/ofis-plan.js";
 
@@ -128,10 +128,44 @@ test("sırada bekleyen okuma, ekran gizlendiyse ya da seçim değiştiyse başla
   assert.deepEqual(baslayan, ["t1", "t2"]);
 });
 
-test("az projede odalar ortalanır; kat 4, 3 ya da 2", () => {
-  assert.equal(konum({ bolge: odaBolgesi("/a"), yer: 0 }, ["/a"]).x, 128 + 36);
-  assert.equal(olcek(384, 1600, 1000), 4);
-  assert.equal(olcek(384, 1200, 700), 3);
-  assert.equal(olcek(384, 1000, 700), 2);
+test("proje odası solda ve sahne sığan en büyük hazır katta", () => {
+  assert.equal(konum({ bolge: odaBolgesi("/a"), yer: 0 }, ["/a"]).x, 36);
+  assert.equal(olcek(384, 1558, 996), 4);
+  assert.equal(olcek(384, 1558 - 356, 996), 3);
+  assert.equal(olcek(384, 1400, 800), 3.5);
+  assert.equal(olcek(384, 1000, 700), 2.5);
   assert.equal(olcek(640, 1200, 700), 2);
+});
+
+test("ortak alan yerleri prototipteki aralıkları kullanır, taşan ajanlar listede kalır", () => {
+  assert.deepEqual(konum({ bolge: "denetim", yer: 1 }, []), { x: 76, y: 184 });
+  assert.deepEqual(konum({ bolge: "karsilama", yer: 1 }, []), { x: 200, y: 208 });
+  assert.deepEqual(konum({ bolge: "mola", yer: 1 }, []), { x: 318, y: 190 });
+  const yerler = yerlestir(["t1", "t2", "t3", "t4", "t5"].map((a) => x(a, "denetim")));
+  assert.deepEqual(tasanlar(yerler, "denetim"), ["t5"]);
+  assert.deepEqual(konum(yerler.get("t3"), []), { x: 28, y: 209 });
+});
+
+test("saç ve ten görünümü görünen ajan adından hesaplanır", () => {
+  assert.deepEqual(karakterGorunumu("yonetici"), { sac: 1, ten: 0, percem: 0 });
+  assert.deepEqual(karakterGorunumu("kod-2"), { sac: 4, ten: 2, percem: 1 });
+});
+
+test("onay balonu yalnızca denetimden gelen açık bekleme sorusuna çıkar", () => {
+  const onay = kayit({ asama: "bekliyor", oncekiAsama: "denetim", soru: { ajan: "t1", secenekler: ["Onayla", "Geri gönder"] } });
+  const [kisi] = ofisAjanlari([ajan("t1", "idle")], [onay], PROJELER);
+  assert.equal(ofisBalonu(kisi), "balon-bitti");
+  for (const degisiklik of [{ oncekiAsama: "yapiliyor" }, { asama: "yapiliyor" }, { soru: null }]) {
+    assert.equal(ofisBalonu({ ...kisi, soru: { gorev: { ...onay.gorev, ...degisiklik } } }), "balon-soru");
+  }
+  assert.equal(ofisBalonu({ ...kisi, ajan: ajan("t1", "done"), soru: null }), "balon-soru");
+  assert.equal(ofisBalonu({ durum: "done", soru: null }), null);
+});
+
+test("geniş sahnede üç ortak alanın yerleri sahnenin üçte birini izler", () => {
+  const odalar = ["/a", "/b", "/c", "/d"];
+  assert.equal(ortakOdaEni(odalar.length), 512 / 3);
+  assert.deepEqual(konum({ bolge: "denetim", yer: 2 }, odalar), { x: 124, y: 184 });
+  assert.deepEqual(konum({ bolge: "karsilama", yer: 0 }, odalar), { x: 199, y: 208 });
+  assert.deepEqual(konum({ bolge: "mola", yer: 0 }, odalar), { x: 373, y: 190 });
 });

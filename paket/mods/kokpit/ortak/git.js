@@ -4,10 +4,37 @@ import { yerelTumAjanlar } from "./yanit.js";
 
 const ARA_PENCERESI = "kokpit.araPenceresi";
 
-export const araAcik = () => sessionStorage.getItem(ARA_PENCERESI);
+// Herdr, tek bir overlay kimliğini sorgulayan bir çağrı sunmuyor. Açılan Ara görünümü
+// kaydı tazeler; eski biçimdeki veya artık tazelenmeyen kayıt pencere sayılmaz.
+const ARA_CANLI_MS = 1500;
+
+function araKaydi() {
+  const metin = sessionStorage.getItem(ARA_PENCERESI);
+  if (metin === null) return null;
+  try {
+    return JSON.parse(metin);
+  } catch {
+    return null;
+  }
+}
+
+export function araAcik(simdi = Date.now()) {
+  const kayit = araKaydi();
+  if (typeof kayit?.id === "string" && kayit.id && kayit.son > simdi) return kayit.id;
+  if (sessionStorage.getItem(ARA_PENCERESI) !== null) sessionStorage.removeItem(ARA_PENCERESI);
+  return null;
+}
+
+export function araCanli(id, simdi = Date.now()) {
+  if (id && araKaydi()?.id === id) araKaydet(id, simdi);
+}
+
+function araKaydet(id, simdi = Date.now()) {
+  sessionStorage.setItem(ARA_PENCERESI, JSON.stringify({ id, son: simdi + ARA_CANLI_MS }));
+}
 
 export function araKapandi(id) {
-  if (araAcik() === id) sessionStorage.removeItem(ARA_PENCERESI);
+  if (araKaydi()?.id === id) sessionStorage.removeItem(ARA_PENCERESI);
 }
 
 export function araKapat(id) {
@@ -21,8 +48,8 @@ export function araKapat(id) {
 export function araAc() {
   const acik = araAcik();
   if (acik) return araKapat(acik);
-  const id = openOverlay({ mod: "kokpit", kind: "dialog", width: 560, height: 428, props: { parca: "ara" } });
-  sessionStorage.setItem(ARA_PENCERESI, id);
+  const id = openOverlay({ mod: "kokpit", kind: "dialog", width: 600, height: 0.76, frame: "none", props: { parca: "ara" } });
+  araKaydet(id);
 }
 
 export function goreveGit(yol, no) {

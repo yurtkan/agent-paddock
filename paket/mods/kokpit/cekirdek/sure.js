@@ -18,9 +18,19 @@ export function sureOnce(zaman, simdi) {
 
 export const olcumZamani = (veri, simdi) => Math.min(veri.veriZamani ?? veri.okundu, simdi);
 
-export function olcumYasi(veriZamani, simdi) {
-  return Number.isFinite(veriZamani) && simdi - veriZamani > 5 * DAKIKA
+export function olcumYasi(veriZamani, simdi, esikDk = 60) {
+  return Number.isFinite(veriZamani) && (esikDk === null || simdi - veriZamani > esikDk * DAKIKA)
     ? `${sureOnce(veriZamani, simdi)} ölçüldü` : null;
+}
+
+export function kullanimYenilenmeSozu(zaman, simdi) {
+  if (!Number.isFinite(zaman) || zaman <= simdi) return yenilenmeSozu(zaman, simdi);
+  const kalan = zaman - simdi;
+  const dk = Math.round(kalan / DAKIKA);
+  const saat = Math.floor(kalan / (60 * DAKIKA));
+  const zamanSozu = saat >= 24 ? `${Math.floor(saat / 24)} g ${saat % 24} sa`
+    : dk >= 60 ? `${Math.floor(dk / 60)} sa ${dk % 60} dk` : `${dk} dk`;
+  return `${zamanSozu} sonra yenilenir`;
 }
 
 export const sinirDolu = (yuzde) => Math.round(yuzde) >= 100;

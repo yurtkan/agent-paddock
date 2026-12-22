@@ -4,7 +4,7 @@ import { div, svg, image } from "gpui-kit";
 import { h_flex, Button } from "gpui-base";
 import { panes, run, home } from "herdr";
 import { renk } from "../ortak/tema.js";
-import { ajanAdi, ikon, durumNoktasi } from "../ortak/parcalar.js";
+import { ajanAdi, ajanDurumu, ikon, durumNoktasi } from "../ortak/parcalar.js";
 import { kapatIste } from "../ortak/kapat.js";
 
 function kisaKlasor(cwd) {
@@ -18,7 +18,7 @@ function dugme(pane, simge, ad, tikla) {
   return Button.new(`bolme-${simge}-${pane}`).accessibility_label(ad)
     .flex().flex_none().items_center().justify_center().size(24).rounded(4).cursor_pointer()
     .border_1().border_color("#00000000")
-    .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.accent))
+    .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
     .on_click((_e, cx) => {
       cx.stop_propagation();
       tikla();
@@ -55,7 +55,7 @@ export default class Bolme {
       .when(Boolean(resim), (el) => el.child(resim))
       .child(div().flex_none().truncate().max_w(240).font_medium().text_color(t.foreground).child(ad))
       .child(div().flex_1().min_w_0().truncate().text_color(t.muted).child(kisaKlasor(p.cwd)))
-      .when(Boolean(p.status), (el) => el.child(durumNoktasi(p.status, { yazili: true })))
+      .when(Boolean(p.status), (el) => el.child(durumNoktasi(ajanDurumu(p.terminal, p.status), { yazili: true })))
       .children(bolmeDugmeleri(p));
   }
 }

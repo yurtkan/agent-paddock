@@ -1,8 +1,9 @@
 // Ekranların ortak küçük parçaları.
 import { div, svg } from "gpui-kit";
-import { h_flex, v_flex, Button } from "gpui-base";
-import { agents, terminals } from "herdr";
+import { h_flex, v_flex, Button, Popover, ScrollHandle } from "gpui-base";
+import { agents, settings, shared, terminals } from "herdr";
 import { programAraci } from "../cekirdek/ozet.js";
+import { listede, vurguTasi } from "../cekirdek/secim.js";
 import { renk, ARAC_AD, DURUM_AD, OLCU } from "./tema.js";
 
 export const ikon = (ad, boyut = 16) => svg(`mods/kokpit/ekranlar/ikon/${ad}.svg`).size(boyut).flex_none();
@@ -15,8 +16,8 @@ export function dugme(id, metin, tikla, { birincil = false, kapali = false } = {
   return suruklemesiz(Button.new(id))
     .flex().items_center().justify_center().gap(8).h(OLCU.dugme).px(12).rounded(OLCU.kose).flex_none()
     .border_1().border_color(birincil ? "#00000000" : t.border)
-    .bg(birincil ? t.accent : t.selected)
-    .text_color(birincil ? t.accent_foreground : t.foreground)
+    .bg(birincil ? t.birincil : t.selected)
+    .text_color(birincil ? t.birincilYazi : t.foreground)
     .text_size(14).line_height("20px").font_medium()
     .when(!kapali, (el) => el.cursor_pointer()
       .hover((s) => (birincil ? s.bg(t.accentUstu) : s.border_color(t.muted)))
@@ -25,6 +26,9 @@ export function dugme(id, metin, tikla, { birincil = false, kapali = false } = {
     .when(kapali, (el) => el.disabled(true).opacity(0.45))
     .child(metin);
 }
+
+// Panoda sorusu bekleyen ajan, bildirdiği durum ne olursa olsun "seni bekliyor"dur. Listeyi "ust" yayınlar.
+export const ajanDurumu = (adres, durum) => (shared("kokpit.soranlar")?.includes(adres) ? "blocked" : durum);
 
 // Boşta: içi boş halka. metin verilirse adın yerine o yazılır ("2 çalışıyor").
 export function durumNoktasi(durum, { yazili = false, metin = null } = {}) {
@@ -76,7 +80,7 @@ export function ajanCipi(id, { arac, ad, durum, etiket, ipucu, bas = null }) {
     .flex().items_center().gap(8).min_w_0().h(28).px(8).rounded(4).cursor_pointer()
     .border_1().border_color("#00000000").text_size(13).line_height("20px").text_color(t.foreground)
     .bg(bekliyor ? t.blockbg : t.selected)
-    .hover((s) => s.bg(t.cipUstu)).focus((s) => s.border_color(t.accent))
+    .hover((s) => s.bg(t.cipUstu)).focus((s) => s.border_color(t.odak))
     .accessibility_label(etiket ?? `${ARAC_AD[arac] ?? "Ajan"}, ${ad}, ${DURUM_AD[durum] ?? "Açık"}${ipucu ? `, ${ipucu}` : ""}`)
     .when(Boolean(ipucu), (el) => el.tooltip(ipucu))
     .child(aracKaresi(arac))
@@ -89,7 +93,7 @@ export function baglanti(id, metin, tikla) {
   const t = renk();
   return suruklemesiz(Button.new(id)).flex().flex_none().cursor_pointer().rounded(4).underline()
     .border_1().border_color("#00000000").text_size(13).line_height("20px").text_color(t.muted)
-    .hover((s) => s.text_color(t.foreground)).focus((s) => s.border_color(t.accent))
+    .hover((s) => s.text_color(t.foreground)).focus((s) => s.border_color(t.odak))
     .on_click((_e, cx) => tikla(cx)).child(metin);
 }
 
@@ -112,18 +116,116 @@ export function iskelet() {
 }
 
 // secenekler: [[deger, ad]]
-export function anahtar(id, secenekler, secili, sec) {
+export function anahtar(id, secenekler, secili, sec, { sola = false } = {}) {
   const t = renk();
   return h_flex().id(id).gap(4).p(4).rounded(OLCU.kose).bg(t.surface)
     .children(secenekler.map(([deger, ad]) =>
       suruklemesiz(Button.new(`${id}-${deger}`))
-        .flex().flex_1().items_center().justify_center().h(28).px(12).rounded(4).cursor_pointer()
+        .flex().flex_1().items_center().when(sola, (el) => el.justify_start()).when(!sola, (el) => el.justify_center()).h(28).px(12).rounded(4).cursor_pointer()
         .text_size(13).line_height("20px").text_color(deger === secili ? t.foreground : t.muted)
         .when(deger === secili, (el) => el.bg(t.selected))
         .border_1().border_color("#00000000")
-        .hover((s) => s.text_color(t.foreground)).focus((s) => s.border_color(t.accent))
+        .hover((s) => s.text_color(t.foreground)).focus((s) => s.border_color(t.odak))
         .on_click((_e, cx) => sec(deger, cx))
         .child(ad)));
+}
+
+const SATIR = 32;
+const LISTE_BOYU = 280;
+
+/** Açılır seçim alanı: liste sayfayı itmez, üstünde açılır. Aynı anda biri açıktır.
+ *  Görünüm init()'te bir tane kurar, render'da ciz() ile çizer. */
+export class Secici {
+  constructor(cx) {
+    this.acik = null;
+    this.vurgu = null;
+    this.guncel = [];
+    this.yukari = false;
+    // Tetiğin son ölçülen alt kenarı; klavyeyle açılışta da kullanılır.
+    this.alt = new Map();
+    this.eni = new Map();
+    this.odak = cx.focus_handle();
+    this.kaydir = ScrollHandle.new();
+  }
+
+  kapat() { this.acik = null; }
+
+  ac(id, secenekler, secili, cx) {
+    // Altında yer yoksa yukarı açılır; tetik hiç ölçülmediyse aşağı.
+    const boy = Math.min(LISTE_BOYU, secenekler.length * SATIR + 10) + 4;
+    const pencere = globalThis.window.viewport_size().height / (settings().zoom ?? 1);
+    this.yukari = this.alt.has(id) && pencere - this.alt.get(id) < boy;
+    this.acik = id;
+    this.guncel = secenekler;
+    this.vurgu = listede(secenekler, secili) ? secili : secenekler[0]?.[0];
+    this.kaydir.scroll_to_item(Math.max(0, secenekler.findIndex(([deger]) => deger === this.vurgu)));
+    cx.notify();
+  }
+
+  // Seçilen değer güncel listede yoksa yalnızca kapanır.
+  sec(deger, sec, cx) {
+    this.kapat();
+    if (listede(this.guncel, deger)) sec(deger, cx);
+    cx.notify();
+  }
+
+  tus(e, cx, sec) {
+    if (e.key === "escape") this.kapat();
+    else if (e.key === "enter") this.sec(this.vurgu, sec, cx);
+    else {
+      const yeni = vurguTasi(this.guncel, this.vurgu, e.key);
+      if (yeni === undefined) return;
+      this.vurgu = yeni;
+      this.kaydir.scroll_to_item(this.guncel.findIndex(([deger]) => deger === yeni));
+    }
+    cx.stop_propagation();
+    cx.notify();
+  }
+
+  ciz(id, ad, secenekler, secili, sec, { kapali = false, bos = "Seç" } = {}) {
+    const t = renk();
+    const metin = secenekler.find(([deger]) => deger === secili)?.[1] ?? bos;
+    const tetik = Button.new(id).accessibility_label(`${ad}: ${metin}`)
+      .flex().items_center().gap(8).w_full().h(36).px(12).rounded(OLCU.kose).border_1().border_color(t.border)
+      .bg(t.raised).text_size(14).text_color(t.foreground)
+      .when(!kapali, (el) => el.cursor_pointer().hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak)))
+      .when(kapali, (el) => el.disabled(true).opacity(0.45))
+      .child(div().flex_1().min_w_0().truncate().child(metin))
+      .child(ikon("down").text_color(t.muted));
+    const kutu = v_flex().w_full().min_w_0()
+      .on_size_change(({ width }) => this.eni.set(id, Math.round(width / (settings().zoom ?? 1))));
+    if (kapali) return kutu.child(tetik);
+    const acik = this.acik === id;
+    if (acik) this.guncel = secenekler;
+    const liste = v_flex().id(`${id}-liste`).track_focus(this.odak).w(this.eni.get(id) ?? 240).max_h(LISTE_BOYU)
+      .overflow_y_scroll().track_scroll(this.kaydir).p(4).rounded(OLCU.kose).border_1().border_color(t.border).bg(t.popover)
+      .text_size(14).line_height("20px").text_color(t.foreground)
+      .on_key_down((e, cx) => this.tus(e, cx, sec))
+      .children(secenekler.map(([deger, adi], i) => Button.new(`${id}-${i}`)
+        .flex().flex_none().items_center().justify_start().w_full().h(SATIR).px(8).rounded(4).cursor_pointer()
+        .accessibility_label(deger === secili ? `${adi}, seçili` : adi)
+        .border_1().border_color(deger === this.vurgu ? t.odak : "#00000000")
+        .when(deger === secili, (el) => el.bg(t.selected))
+        .hover((s) => s.bg(t.selected))
+        .on_click((_e, cx) => this.sec(deger, sec, cx))
+        .child(div().min_w_0().truncate().child(adi))));
+    return kutu
+      .on_mouse_down("left", (e) => { if (e.bounds) this.alt.set(id, (e.bounds.y + e.bounds.height) / (settings().zoom ?? 1)); })
+      .on_key_down((e, cx) => {
+        if (this.acik === id || !["enter", "space", "down"].includes(e.key)) return;
+        cx.stop_propagation();
+        this.ac(id, secenekler, secili, cx);
+      })
+      .child(Popover.new(`${id}-acilir`).anchor(this.yukari ? "bottom_left" : "top_left")
+        .open(acik).track_focus(this.odak)
+        .on_open_change((acilsin, cx) => {
+          if (acilsin) return this.ac(id, secenekler, secili, cx);
+          if (this.acik === id) this.kapat();
+          cx.notify();
+        })
+        .trigger(tetik)
+        .content(div().when(this.yukari, (el) => el.pb(4)).when(!this.yukari, (el) => el.pt(4)).child(liste)));
+  }
 }
 
 // Henüz yazılmamış ekranların boş hali.

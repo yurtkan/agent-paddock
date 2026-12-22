@@ -1,8 +1,10 @@
 // Proje = klasör. Liste: açık space klasörleri ile elle eklenenlerin birleşimi.
-import { spaces, panes, agents, machines, layout, run, shared, setShared, window, openOverlay, terminals } from "herdr";
+import { spaces, panes, agents, machines, layout, run, shared, setShared, window, openOverlay, terminals, settings, appHome, readTextFile, writeTextFile } from "herdr";
 import { yolAnahtari } from "../cekirdek/yol.js";
 import { altTerminaller } from "../cekirdek/alt.js";
-import { OLCU } from "./tema.js";
+import { OLCU, TEMA } from "./tema.js";
+import { secimCoz } from "../cekirdek/temalar.js";
+import { secimBellegi, temaYazari } from "../cekirdek/tema-yazim.js";
 
 export const EKRANLAR = [
   ["genel", "Genel bakış", "home"],
@@ -12,7 +14,9 @@ export const EKRANLAR = [
   ["ofis", "Ofis", "office"],
 ];
 
-export const projeAdi = (yol) => yol.split(/[\\/]/).filter(Boolean).pop() ?? yol;
+export const klasorAdi = (yol) => yol.split(/[\\/]/).filter(Boolean).pop() ?? yol;
+// Proje eklerken ad verilmişse o görünür.
+export const projeAdi = (yol) => shared("kokpit.adlar")?.[anahtarYol(yol)] || klasorAdi(yol);
 export const platform = () => window()?.platform ?? "macos";
 export const anahtarYol = (yol) => yolAnahtari(yol, platform());
 
@@ -116,12 +120,16 @@ export function projeKapat({ yol, spaceler }) {
 }
 
 export const yeniProjeAc = () =>
-  openOverlay({ mod: "kokpit", kind: "dialog", modal: true, width: 520, height: 520, props: { parca: "yeni-proje" } });
+  openOverlay({ mod: "kokpit", kind: "dialog", modal: true, width: 600, height: 0.76, frame: "none", props: { parca: "yeni-proje" } });
+
+/** 860 px ve altında menü simgelere iner. */
+export const darMi = () => globalThis.window.viewport_size().width / (settings().zoom ?? 1) <= 860;
+export const menuEni = () => (darMi() ? 56 : OLCU.menu);
 
 export function projeMenuAc() {
   // Satır 48 px; "Tüm projeler", ayraç, "Yeni proje ekle" ve iç boşluklar.
-  const yukseklik = Math.min(480, Math.max(1, projeler().length) * 48 + 48 + 9 + 40 + 18);
-  openOverlay({ mod: "kokpit", kind: "popup", at: { x: OLCU.menu + 8, y: OLCU.ust - 4 }, width: 360, height: yukseklik, props: { parca: "proje-menu" } });
+  const yukseklik = Math.min(480, Math.max(1, projeler().length) * 48 + 48 + 17 + 44 + 18);
+  openOverlay({ mod: "kokpit", kind: "popup", at: { x: menuEni() + 8, y: OLCU.ust - 4 }, width: 360, height: yukseklik, props: { parca: "proje-menu" } });
 }
 
 export const ajanMenusuAc = () =>
@@ -146,6 +154,47 @@ export const etkinEkran = () => duzendekiEkran() ?? shared("kokpit.ekran") ?? "g
 export function ekranaGit(ekran) {
   run("layout.select", { stack: "ekranlar", child: ekran });
   setShared("kokpit.ekran", ekran);
+}
+
+export const TEMA_ISTEK = "kokpit.temaIstek";
+export const TEMA_HATA = "kokpit.temaHata";
+const TEMA_KAYIT = "kokpit.temaKayit";
+const TEMA_ISLENEN = "kokpit.temaIslenen";
+
+const bellek = secimBellegi(() => secimCoz(shared(TEMA)), (secim) => setShared(TEMA, secim));
+export const temaSecimi = () => bellek.al();
+
+const duzenDosyasi = () => `${appHome()}/layouts/kokpit.json`;
+const yazar = temaYazari({
+  oku: () => readTextFile(duzenDosyasi()),
+  yaz: (metin, beklenen) => writeTextFile(duzenDosyasi(), metin, beklenen),
+  secim: temaSecimi,
+  acik: () => layout(),
+  // Kurucu yazar; yoksa (deneme kopyası) açılışta dosyaya dokunulmaz.
+  paket: async () => (await readTextFile(`${appHome()}/mods/kokpit/paket-ozeti.txt`))?.trim() || null,
+  sonKayit: () => shared(TEMA_KAYIT) ?? null,
+  kayitYaz: (kayit) => setShared(TEMA_KAYIT, kayit),
+});
+
+/** Seçili temayı düzen dosyasına yazar. Yalnız menü çağırır: tek yazar. Kokpit düzeni açık
+ *  değilse ya da dosya zaten uyuyorsa bir şey yazmaz. */
+export async function temaUygula() {
+  if (shared("layout") !== "kokpit") return;
+  // Yeni bir seçim yoksa bu açılıştaki kendiliğinden uygulamadır: elle düzenlenmiş dosya korunur.
+  const istek = shared(TEMA_ISTEK) ?? null;
+  const acilis = istek === (shared(TEMA_ISLENEN) ?? null);
+  setShared(TEMA_ISLENEN, istek);
+  try {
+    await yazar({ acilis });
+    setShared(TEMA_HATA, null);
+  } catch (e) {
+    setShared(TEMA_HATA, `Tema uygulanamadı. ${e?.message ?? e}`);
+  }
+}
+
+export function temaSec(degisiklik) {
+  bellek.sec(degisiklik);
+  setShared(TEMA_ISTEK, yeniKimlik());
 }
 
 /** Kullanıcı istediğinde: gerekirse space açar, projeyi listeye ekler ve seçer.
