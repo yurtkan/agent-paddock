@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as bekle } from "node:timers/promises";
@@ -147,7 +147,8 @@ async function kilitle(klasor, ad, gecici, islem) {
   }
 }
 
-async function panoyuDegistir(klasor, yol, islem) {
+// sonra(sonuc): pano yazıldıktan sonra, aynı kilit altında çalışır; hata vermemelidir.
+async function panoyuDegistir(klasor, yol, islem, sonra) {
   mkdirSync(klasor, { recursive: true });
   for (;;) {
     const kimlik = randomUUID();
@@ -172,7 +173,10 @@ async function panoyuDegistir(klasor, yol, islem) {
             renameSync(geciciPano, yol);
             return true;
           });
-          if (yazildi) return sonuc;
+          if (yazildi) {
+            sonra?.(sonuc);
+            return sonuc;
+          }
         }
         return false;
       } finally {
@@ -190,19 +194,42 @@ const GERI_SINIRI = 20;
 const ozetle = (metin) => createHash("sha256").update(metin).digest("hex");
 const geriKlasoru = () => join(homedir(), ".kokpit", "geri");
 const geriYolu = (kimlik) => join(geriKlasoru(), `${kimlik}.json`);
-// Sonuç özeti sonNo'yu saymaz: geri alma sonNo'yu düşürmediği halde bir önceki adım eşleşsin.
-const icerikOzeti = (metin) => ozetle(JSON.stringify({ ...coz(metin), sonNo: 0 }));
+const icerikOzeti = (metin) => ozetle(JSON.stringify(coz(metin)));
 
-function geriSakla(kayit) {
+function geriYaz(dosya, kayit) {
+  const gecici = `${dosya}.tmp`;
+  writeFileSync(gecici, JSON.stringify(kayit));
+  dosyaIslemi(() => renameSync(gecici, dosya));
+}
+
+/** Bu panonun geri alma kayıtları, yeniden eskiye. Okunamayan kayıt atlanır. */
+function geriKayitlari(yol) {
   const klasor = geriKlasoru();
+  return readdirSync(klasor).filter((ad) => ad.endsWith(".json")).flatMap((ad) => {
+    const dosya = join(klasor, ad);
+    try {
+      const kayit = JSON.parse(readFileSync(dosya, "utf8"));
+      return kayit.yol === yol ? [{ dosya, kayit, zaman: statSync(dosya).mtimeMs }] : [];
+    } catch {
+      return [];
+    }
+  }).sort((a, b) => b.zaman - a.zaman);
+}
+
+/** Pano yazıldıktan sonra çağrılır. Kayıt yazılamazsa kimlik dönmez: pano işlemi yine başarılıdır. */
+function geriSakla(kayit) {
   const kimlik = randomUUID();
-  mkdirSync(klasor, { recursive: true });
-  writeFileSync(geriYolu(kimlik), JSON.stringify(kayit));
-  const eskiler = readdirSync(klasor).filter((ad) => ad.endsWith(".json"))
-    .map((ad) => join(klasor, ad))
-    .map((dosya) => ({ dosya, zaman: varsa(() => statSync(dosya))?.mtimeMs ?? 0 }))
-    .sort((a, b) => b.zaman - a.zaman);
-  for (const { dosya } of eskiler.slice(GERI_SINIRI)) kaldir(dosya);
+  try {
+    mkdirSync(geriKlasoru(), { recursive: true });
+    geriYaz(geriYolu(kimlik), kayit);
+  } catch {
+    return undefined;
+  }
+  try {
+    for (const { dosya } of geriKayitlari(kayit.yol).slice(GERI_SINIRI)) kaldir(dosya);
+  } catch {
+    // Budama sonraki yazımda yeniden denenir.
+  }
   return kimlik;
 }
 
@@ -222,15 +249,17 @@ async function islemUygula(klasor, yol, json) {
   if (panoMetni(yol) === null) uygula(bosPano(), Date.now());
 
   let ozet;
+  let onceki;
   let kimlik;
   const sonuc = await panoyuDegistir(klasor, yol, (pano, simdi, metin) => {
     const yeni = uygula(pano, simdi);
     const yeniMetin = yaz(yeni);
     ozet = icerikOzeti(yeniMetin);
     // Gönderilmiş yanıt geri alınamaz: kaydı tutulmaz.
-    kimlik = yeniMetin === metin || istek.ad === "yanitlaSoru"
-      ? undefined : geriSakla({ yol, ozet, onceki: metin ?? yaz(bosPano()) });
+    onceki = yeniMetin === metin || istek.ad === "yanitlaSoru" ? undefined : metin ?? yaz(bosPano());
     return yeni;
+  }, () => {
+    if (onceki !== undefined) kimlik = geriSakla({ yol, ozet, onceki });
   });
   return { ozet, kimlik, ...(istek.ad === "ekle" ? { no: sonuc.sonNo } : {}) };
 }
@@ -238,19 +267,44 @@ async function islemUygula(klasor, yol, json) {
 /** Pano hâlâ kaydın sonuç halindeyse önceki metni geri yükler; sonNo düşmez. */
 async function geriAl(klasor, yol, kimlik) {
   if (!/^[0-9a-f-]{36}$/.test(kimlik)) throw new Error("Geri alma kimliği geçersiz");
-  const saklanan = panoMetni(geriYolu(kimlik));
-  if (saklanan === null) throw new Error("Geri alınacak kayıt kalmadı");
-  const kayit = JSON.parse(saklanan);
-  if (kayit.yol !== yol) throw new Error("Geri alma kaydı bu panoya ait değil");
+  const kaydiOku = () => {
+    const saklanan = panoMetni(geriYolu(kimlik));
+    if (saklanan === null) throw new Error("Bu adım artık geri alınamıyor");
+    const kayit = JSON.parse(saklanan);
+    if (kayit.yol !== yol) throw new Error("Geri alma kaydı bu panoya ait değil");
+    return kayit;
+  };
+  // Geçersiz istek .herdr klasörü açmasın.
+  kaydiOku();
+  let kayit;
   let ozet;
   await panoyuDegistir(klasor, yol, (pano, simdi, metin) => {
+    // Kilit altında yeniden okunur: beklerken budanmış ya da özeti güncellenmiş olabilir.
+    kayit = kaydiOku();
     if (metin === null || icerikOzeti(metin) !== kayit.ozet) throw new Error("Pano bu arada değişti");
     const eski = coz(kayit.onceki);
     const sonuc = { ...eski, sonNo: Math.max(eski.sonNo, pano.sonNo) };
     ozet = icerikOzeti(yaz(sonuc));
     return sonuc;
+  }, () => {
+    // Pano geri yüklendi: bundan sonrası başarısız olsa da komut başarılıdır.
+    try {
+      // Önceki adımın beklediği özet yükselen sonNo'ya göre güncellenir; budama sırası korunur.
+      const oncekiOzet = icerikOzeti(kayit.onceki);
+      for (const k of geriKayitlari(yol)) {
+        if (k.dosya === geriYolu(kimlik) || k.kayit.ozet !== oncekiOzet) continue;
+        geriYaz(k.dosya, { ...k.kayit, ozet });
+        utimesSync(k.dosya, new Date(k.zaman), new Date(k.zaman));
+      }
+    } catch {
+      // Güncellenemeyen adım "Pano bu arada değişti" ile reddedilir.
+    }
+    try {
+      kaldir(geriYolu(kimlik));
+    } catch {
+      // Kalan kayıt panoyla eşleşmez; budanır.
+    }
   });
-  kaldir(geriYolu(kimlik));
   return { ozet };
 }
 

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   ajanTablosu, baglisizAjanlar, bekleme, bekleyenListesi, commitYok, GIT_DURUM, GIT_LOG, gitCoz, gitHatasi, gitKomutu, gitTemizle,
-  programAraci, semaSatirlari, tumAjanlar, yazanDagilimi,
+  depoVar, programAraci, semaSatirlari, tumAjanlar, yazanDagilimi,
 } from "../paket/mods/kokpit/cekirdek/ozet.js";
 
 const ajan = (address, key, status) => ({ address, program: { key }, status });
@@ -118,4 +118,16 @@ test("git yerel ayarı sabitlenerek çağrılır; bulunamayan git satırı gizle
   assert.deepEqual(gitKomutu("macos", ["log"]), ["env", ["LC_ALL=C", "LANGUAGE=C", "git", "log"]]);
   assert.deepEqual(gitKomutu("windows", ["log"]), ["git", ["log"]]);
   assert.equal(gitHatasi("env: git: No such file or directory", 127), null);
+});
+
+test("depo, üst klasörlerdeki .git ile anlaşılır; okunamayan .git de depodur", async () => {
+  const oku = (dosyalar) => async (p) => {
+    if (dosyalar[p] === Error) throw new Error("okunamadı");
+    return dosyalar[p] ?? null;
+  };
+  assert.equal(await depoVar("C:\\a\\b", oku({})), false);
+  // Sondaki ayraç yok sayılır; sürücü köküne kadar çıkılır.
+  assert.equal(await depoVar("C:\\a\\b\\", oku({ "C:/.git/HEAD": "ref" })), true);
+  assert.equal(await depoVar("/a/b", oku({ "/a/.git": "gitdir: x" })), true);
+  assert.equal(await depoVar("/a/b", oku({ "/a/b/.git/HEAD": Error })), true);
 });

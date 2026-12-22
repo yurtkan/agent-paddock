@@ -21,9 +21,11 @@ async function panoKomutu(yol, komut, deger) {
 }
 
 export class PanoErisim {
-  /** yollar(): gösterilecek proje klasörleri; null = proje listesi henüz yükleniyor. */
-  constructor(yollar) {
+  /** yollar(): gösterilecek proje klasörleri; null = proje listesi henüz yükleniyor.
+   *  gorunur(): ekran ve pencere görünür mü? */
+  constructor(yollar, gorunur) {
     this.yollar = yollar;
+    this.gorunur = gorunur;
     this.kayitlar = new Map();
   }
 
@@ -38,7 +40,8 @@ export class PanoErisim {
     cx.spawn(async (cx) => {
       await cx.sleep(0);
       this.sirada = false;
-      this.uygula(cx);
+      // Beklerken ekran ya da pencere gizlendiyse izleme açılmaz.
+      if (this.gorunur()) this.uygula(cx);
     });
   }
 

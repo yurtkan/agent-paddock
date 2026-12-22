@@ -1,17 +1,28 @@
 // Panodaki sorunun yanıtlanması (Görevler ve Genel bakış). Soru, ancak yanıt bağlı ajana
 // ulaştıysa silinir. Yanıt asla bir kabuğa yazılmaz.
+import { randomUUID } from "crypto";
 import { agents, hc, panes, setShared, shared, spaces, terminals } from "herdr";
 import { ajanTerminali } from "../cekirdek/alt.js";
-import { programAraci, tumAjanlar } from "../cekirdek/ozet.js";
+import { programAraci, projede, tumAjanlar } from "../cekirdek/ozet.js";
 import { panoOku } from "./pano.js";
 import { projeBul, yerelSpaceler } from "./proje.js";
 
 // Gönderilmiş ama panoya işlenememiş yanıtlar. İki ekran ortak görür.
 const GONDERILEN = "kokpit.gonderilen";
 
-// Süren gönderimler: { anahtar: başlangıç zamanı }. Kayıt kalıcı olduğundan eskisi yok sayılır.
+// Süren gönderimler: { anahtar: { sahip, zaman } }. Yalnızca sahibi bırakır. Kayıt kalıcı olduğundan,
+// uygulama gönderim sürerken kapanırsa kilit süresi dolunca geçersiz sayılır.
 const KILIT = "kokpit.yanitKilidi";
-const KILIT_SINIRI = 60_000;
+const KILIT_SURESI = 90_000;
+// "hc send" yarım taslağı bekleyebilir; kilit süresinden kısa olmalı.
+const GONDERIM_SINIRI = 30_000;
+
+// Zaman aşımına uğrayan gönderimler: { anahtar: "uyar" | "gonder" }.
+const BELIRSIZ = "kokpit.yanitBelirsiz";
+const belirsizYaz = (anahtar, durum) => {
+  const { [anahtar]: _, ...kalan } = shared(BELIRSIZ) ?? {};
+  setShared(BELIRSIZ, durum ? { ...kalan, [anahtar]: durum } : kalan);
+};
 
 /** Bu bilgisayarın bütün ajanları, bölmesiz alt ajanlar dahil. space: zincirdeki ilk yerleşik
  *  (bölmesi olan) terminalinki. */
@@ -21,8 +32,6 @@ export function yerelTumAjanlar() {
   const yerel = new Set(yerelSpaceler().map((s) => s.id));
   return tumAjanlar(agents(), terminals(), bolmeler).filter((a) => yerel.has(a.space));
 }
-
-const projede = (ajan, yol) => Boolean(projeBul(yol)?.spaceler.includes(ajan.space));
 
 // agents() bölmesiz alt ajanları saymaz; canlılık terminals()'tan okunur, adlar varsa agents()'tan.
 const kayit = (t) => agents().find((a) => a.address === t.address)
@@ -36,12 +45,15 @@ export function ajanBul(adres) {
 
 /** Projenin canlı ajanları, alt ajanlar dahil. */
 export const projeAjanTerminalleri = (yol) =>
-  yerelTumAjanlar().filter((a) => projede(a, yol) && ajanBul(a.address));
+  yerelTumAjanlar().filter((a) => projede(a, projeBul(yol)?.spaceler) && ajanBul(a.address));
+
+/** Bu adresteki canlı ajan, yalnızca bu projedeyse; yoksa null. */
+export const projeAjani = (yol, adres) =>
+  (adres && projeAjanTerminalleri(yol).some((a) => a.address === adres) ? ajanBul(adres) : null);
 
 function hedefUygun(adres, yol, gorev) {
-  const arac = programAraci(ajanBul(adres)?.program);
-  return Boolean(arac) && (arac === gorev.yazan?.arac || arac === gorev.denetleyen?.arac) &&
-    yerelTumAjanlar().some((a) => a.address === adres && projede(a, yol));
+  const arac = programAraci(projeAjani(yol, adres)?.program);
+  return Boolean(arac) && (arac === gorev.yazan?.arac || arac === gorev.denetleyen?.arac);
 }
 
 /**
@@ -52,13 +64,14 @@ function hedefUygun(adres, yol, gorev) {
 export async function soruYanitla(cx, erisim, yol, gorev, metin) {
   const anahtar = JSON.stringify([yol, gorev.no, gorev.soru.zaman]);
   // Kilit ilk await'ten önce, eşzamanlı alınır.
-  if (Date.now() - (shared(KILIT)?.[anahtar] ?? -Infinity) < KILIT_SINIRI) throw new Error("Bu soruya yanıt zaten gönderiliyor.");
-  setShared(KILIT, { ...shared(KILIT), [anahtar]: Date.now() });
+  if (Date.now() - (shared(KILIT)?.[anahtar]?.zaman ?? -Infinity) < KILIT_SURESI) throw new Error("Bu soruya yanıt zaten gönderiliyor.");
+  const sahip = randomUUID();
+  setShared(KILIT, { ...shared(KILIT), [anahtar]: { sahip, zaman: Date.now() } });
   try {
     return await gonder(cx, erisim, yol, gorev, metin, anahtar);
   } finally {
-    const { [anahtar]: _, ...kalan } = shared(KILIT) ?? {};
-    setShared(KILIT, kalan);
+    const { [anahtar]: tutan, ...kalan } = shared(KILIT) ?? {};
+    if (tutan?.sahip === sahip) setShared(KILIT, kalan);
   }
 }
 
@@ -70,14 +83,23 @@ async function gonder(cx, erisim, yol, gorev, metin, anahtar) {
 
   let adres = shared(GONDERILEN)?.[anahtar];
   if (!adres) {
+    if (shared(BELIRSIZ)?.[anahtar] === "uyar") {
+      belirsizYaz(anahtar, "gonder");
+      throw new Error("Yanıt gitmiş olabilir. Yine de göndermek için yeniden tıkla.");
+    }
     adres = guncel.soru.ajan ?? guncel.yazanAjan;
     if (!hedefUygun(adres, yol, guncel)) throw new Error("Ajan artık açık değil. Yanıt gönderilmedi.");
     // "--": "-" ile başlayan yanıt seçenek sanılmasın.
-    const sonuc = await hc(["send", "--", adres, metin]);
+    const sonuc = await Promise.race([hc(["send", "--", adres, metin]), cx.sleep(GONDERIM_SINIRI).then(() => null)]);
+    if (!sonuc) {
+      belirsizYaz(anahtar, "uyar");
+      throw new Error("Yanıt gitmiş olabilir, terminali kontrol et.");
+    }
     if (sonuc.code !== 0) {
       throw new Error(`Yanıt gönderilemedi (${sonuc.stderr.trim() || `hc ${sonuc.code}`}). Ajanı kontrol edip yeniden dene.`);
     }
     setShared(GONDERILEN, { ...shared(GONDERILEN), [anahtar]: adres });
+    belirsizYaz(anahtar, null);
   }
 
   let adim;

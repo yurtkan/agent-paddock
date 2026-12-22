@@ -10,7 +10,7 @@ import { PanoErisim, panoOku } from "../ortak/pano.js";
 import {
   anahtarYol, duzendekiEkran, etkinEkran, listeDurumu, platform, projeAdi, projeler, seciliProje, yeniProjeAc, yerelSpaceler,
 } from "../ortak/proje.js";
-import { ajanBul, projeAjanTerminalleri, soruYanitla } from "../ortak/yanit.js";
+import { ajanBul, projeAjani, projeAjanTerminalleri, soruYanitla } from "../ortak/yanit.js";
 import { aracKaresi, baslik, dugme, iskelet, mesaj, suruklemesiz } from "../ortak/parcalar.js";
 import { ARAC_AD, OLCU, renk } from "../ortak/tema.js";
 
@@ -22,6 +22,8 @@ const BASLAMA_SINIRI = 60_000;
 const TERMINAL = "gorev-terminal";
 
 const anahtarGorev = (yol, no) => `${yol}#${no}`;
+// Sütun değişince kart yeni tutamaç alır.
+const anahtarOdak = (yol, no, asama) => `${anahtarGorev(yol, no)}@${asama}`;
 const aracAdi = (a) => (a ? `${ARAC_AD[a.arac]}${a.model === VARSAYILAN ? "" : ` ${a.model}`}` : "Seçilmedi");
 const kilit = (pano, gorev) => (gorev.asama === "bitti" ? undefined
   : gorev.bagimli.find((no) => pano.gorevler.find((g) => g.no === no)?.asama !== "bitti"));
@@ -78,6 +80,8 @@ export default class Gorevler {
     this.kartHata = new Map();
     this.mesgul = new Set();
     this.odak = new Map();
+    // Klavyeyle taşınan kartın eski tutamacı: odak aktarılana kadar bırakılmaz.
+    this.tutulan = new Set();
     this.tasima = null;
     this.baslayan = new Map();
     this.yanit = InputState.new({ placeholder: "Başka bir yanıt yaz" });
@@ -91,7 +95,7 @@ export default class Gorevler {
       const secili = seciliProje();
       if (secili) return [secili.yol];
       return listeDurumu() === "loading" ? null : projeler().map((p) => p.yol);
-    });
+    }, gorunur);
     if (checking()) return;
     cx.timer.after(0, (cx) => this.yokla(cx));
     cx.timer.every(250, (cx) => this.yokla(cx));
@@ -116,15 +120,15 @@ export default class Gorevler {
     // Kilit, bağlanan yeni ajan canlı görünene ya da süre dolana kadar kalır.
     for (const [a, { yol, no, eski, zaman }] of this.baslayan) {
       const adres = this.bul({ yol, no })?.gorev.yazanAjan;
-      if ((adres !== eski && ajanBul(adres)) || Date.now() - zaman >= BASLAMA_SINIRI) {
+      if ((adres !== eski && projeAjani(yol, adres)) || Date.now() - zaman >= BASLAMA_SINIRI) {
         this.baslayan.delete(a);
         degisti = true;
       }
     }
-    const anahtarlar = new Set(veri.gorevler.map((k) => anahtarGorev(k.yol, k.gorev.no)));
+    const anahtarlar = new Set(veri.gorevler.map((k) => anahtarOdak(k.yol, k.gorev.no, k.gorev.asama)));
     for (const [a, odak] of this.odak) {
       if (anahtarlar.has(a)) continue;
-      odak.release();
+      if (!this.tutulan.has(odak)) odak.release();
       this.odak.delete(a);
     }
     for (const a of anahtarlar) {
@@ -137,8 +141,9 @@ export default class Gorevler {
 
   close() {
     this.erisim.kapat();
-    for (const odak of this.odak.values()) odak.release();
+    for (const odak of new Set([...this.odak.values(), ...this.tutulan])) odak.release();
     this.odak.clear();
+    this.tutulan.clear();
   }
 
   bul(secim) {
@@ -229,7 +234,7 @@ export default class Gorevler {
         const bagliMi = async () => {
           const guncel = (await panoOku(yol))?.gorevler.find((g) => g.no === gorev.no);
           if (!guncel) throw new Error(`T-${gorev.no} artık panoda yok.`);
-          if (ajanBul(guncel.yazanAjan)) throw new Error(`Karta zaten açık bir ajan bağlı (${guncel.yazanAjan}).`);
+          if (projeAjani(yol, guncel.yazanAjan)) throw new Error(`Karta zaten açık bir ajan bağlı (${guncel.yazanAjan}).`);
         };
         const program = (await knownAgents()).find((p) => programAraci(p) === arac || p.run?.[0] === arac);
         if (!program?.installed) throw new Error(`${ARAC_AD[arac]} kurulu değil. "Devret" ile başka araç seç.`);
@@ -333,12 +338,34 @@ export default class Gorevler {
     cx.stop_propagation();
     const i = SUTUNLAR.findIndex(([a]) => a === k.gorev.asama) + (e.key === "left" ? -1 : 1);
     if (!SUTUNLAR[i]) return;
-    this.tasi(cx, k, SUTUNLAR[i][0]);
-    const a = anahtarGorev(k.yol, k.gorev.no);
-    cx.spawn(async (cx) => {
-      await cx.sleep(100);
-      this.odak.get(a)?.focus();
+    const { yol, gorev } = k;
+    const hedef = SUTUNLAR[i][0];
+    const a = anahtarGorev(yol, gorev.no);
+    if (this.mesgul.has(a)) return;
+    const eski = this.odak.get(anahtarOdak(yol, gorev.no, gorev.asama));
+    if (!eski) return this.tasi(cx, k, hedef);
+    this.tutulan.add(eski);
+    this.is(cx, a, async (cx) => {
+      let tasindi = false;
+      try {
+        await this.yaz(cx, yol, "tasi", gorev.no, hedef);
+        tasindi = true;
+      } finally {
+        cx.spawn((cx) => this.odakAktar(cx, eski, anahtarOdak(yol, gorev.no, hedef), tasindi));
+      }
     });
+  }
+
+  // Odak yalnızca taşıma başarılıysa, ekran görünürse ve hâlâ o karttaysa yeni tutamaca geçer.
+  async odakAktar(cx, eski, yeni, tasindi) {
+    if (tasindi) {
+      // Yeni sütundaki tutamaç bakim'da oluşur, sonra çizilir.
+      for (let n = 0; n < 30 && !this.odak.has(yeni); n++) await cx.sleep(100);
+      await cx.sleep(100);
+      if (this.tutulan.has(eski) && gorunur() && eski.is_focused()) this.odak.get(yeni)?.focus();
+    }
+    // close() bıraktıysa kümede yoktur.
+    if (this.tutulan.delete(eski) && ![...this.odak.values()].includes(eski)) eski.release();
   }
 
   surukle(e, cx) {
@@ -389,7 +416,8 @@ export default class Gorevler {
         if (this.suruklendi) this.suruklendi = false;
         else this.sec(k, cx);
       });
-    if (this.odak.has(a)) ac = ac.track_focus(this.odak.get(a));
+    const odak = this.odak.get(anahtarOdak(yol, gorev.no, gorev.asama));
+    if (odak) ac = ac.track_focus(odak);
     return v_flex().id(`kart-${a}`).flex_none().gap(8).p(12).rounded(OLCU.kose).bg(t.raised)
       .border_1().border_color(secili ? t.accent : t.border)
       .hover((s) => s.border_color(secili ? t.accent : t.muted))
@@ -471,8 +499,8 @@ export default class Gorevler {
     const a = anahtarGorev(yol, gorev.no);
     const mesgul = this.mesgul.has(a);
     const ajanlar = projeAjanTerminalleri(yol);
-    const yazan = ajanBul(gorev.yazanAjan);
-    const bagli = yazan ?? ajanBul(gorev.denetleyenAjan);
+    const yazan = projeAjani(yol, gorev.yazanAjan);
+    const bagli = yazan ?? projeAjani(yol, gorev.denetleyenAjan);
     const devralabilir = ajanlar.filter((x) => programAraci(x.program) && x.address !== gorev.yazanAjan);
     const bekleyen = kilit(pano, gorev);
     return v_flex().id("gorev-ayrinti").gap(16)
@@ -513,7 +541,7 @@ export default class Gorevler {
         .child(sira().children(SUTUNLAR.map(([asama, ad]) =>
           secenek(`asama-${asama}`, ad, gorev.asama === asama, (cx) => this.tasi(cx, k, asama), { kapali: mesgul })))))
       .child(v_flex().gap(8)
-        .child(etiket(yazan ? `Yazan ajan: ${ajanAdi(yazan)}` : gorev.yazanAjan ? `Yazan ajan ${gorev.yazanAjan} açık değil` : "Yazan ajan bağlı değil"))
+        .child(etiket(yazan ? `Yazan ajan: ${ajanAdi(yazan)}` : gorev.yazanAjan && !ajanBul(gorev.yazanAjan) ? `Yazan ajan ${gorev.yazanAjan} açık değil` : "Yazan ajan bağlı değil"))
         .child(sira()
           .when(!yazan && Boolean(gorev.yazan) && gorev.asama !== "bitti", (el) => el.child(
             dugme("ajan-baslat", this.baslayan.has(a) ? "Başlıyor…" : mesgul ? "Bekle…" : "Ajan başlat", (cx) => this.ajanBaslat(cx, k),

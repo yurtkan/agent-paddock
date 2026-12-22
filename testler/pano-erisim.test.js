@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { kabukYolu } from "../paket/mods/kokpit/cekirdek/kabuk.js";
 import { ayir, bagla, bosPano, coz, devret, ekle, olcutIsaretle, sor, yanitlaSoru, yaz } from "../paket/mods/kokpit/cekirdek/pano.js";
@@ -22,6 +22,12 @@ async function ortam(t) {
   const metin = () => readFile(join(proje, ".herdr", "pano.json"), "utf8");
   return {
     proje, ev, komut, metin,
+    // Komutun tek bir dosya çağrısını bozar: kod, node:fs'i saran modül gövdesidir.
+    bozuk: async (kod, argumanlar) => {
+      const dosya = join(ev, "bozuk.mjs");
+      await writeFile(dosya, `import fs from "node:fs";\nimport { syncBuiltinESMExports } from "node:module";\n${kod}\nsyncBuiltinESMExports();\n`);
+      return komut(argumanlar, { NODE_OPTIONS: `--import ${pathToFileURL(dosya)}` });
+    },
     islem: async (ad, ...args) => JSON.parse((await komut(["islem", JSON.stringify({ ad, args })])).stdout),
     geriAl: async (kimlik) => JSON.parse((await komut(["geri-al", kimlik])).stdout),
     pano: async () => coz(await metin()),
@@ -93,10 +99,80 @@ test("yanitlaSoru geri alma kaydı yazmaz", async (t) => {
   assert.deepEqual(await geriDosyalari(o), []);
 });
 
-test("geri alma kaydı en çok 20 dosya tutar", async (t) => {
+test("geri alma sınırı proje başına 20; budanan adım ayrı iletiyle reddedilir", async (t) => {
   const o = await ortam(t);
-  for (let i = 0; i < 23; i++) await o.islem("ekle", { ad: `G${i}` });
-  assert.equal((await readdir(join(o.ev, ".kokpit", "geri"))).length, 20);
+  const ilk = await o.islem("ekle", { ad: "İlk" });
+  for (let i = 0; i < 22; i++) await o.islem("ekle", { ad: `G${i}` });
+  assert.equal((await geriDosyalari(o)).length, 20);
+  await assert.rejects(o.geriAl(ilk.kimlik), hata("Bu adım artık geri alınamıyor"));
+  // Aynı ev klasörünü paylaşan ikinci proje ilkinin kayıtlarını budamaz.
+  const ikinci = await ortam(t);
+  const env = { HOME: o.ev, USERPROFILE: o.ev };
+  await ikinci.komut(["islem", JSON.stringify({ ad: "ekle", args: [{ ad: "Başka" }] })], env);
+  assert.equal((await geriDosyalari(o)).length, 21);
+});
+
+test("yalnızca sonNo değiştiyse geri alma reddedilir", async (t) => {
+  const o = await ortam(t);
+  const bir = await o.islem("ekle", { ad: "Bir" });
+  await o.komut(["ekle", "Geçici"]);
+  await o.komut(["sil", "2"]);
+  await assert.rejects(o.geriAl(bir.kimlik), hata("Pano bu arada değişti"));
+});
+
+test("geri almadan sonra yeni işlem ve art arda geri alma çalışır", async (t) => {
+  const o = await ortam(t);
+  const bir = await o.islem("ekle", { ad: "Bir" });
+  const iki = await o.islem("ekle", { ad: "İki" });
+  await o.geriAl(iki.kimlik);
+  const uc = await o.islem("ekle", { ad: "Üç" });
+  await o.geriAl(uc.kimlik);
+  await o.geriAl(bir.kimlik);
+  assert.deepEqual(await adlar(o), []);
+});
+
+test("aynı anda iki işlem ve geri alma sonrasında zincir sonuna kadar geri alınır", async (t) => {
+  for (let tur = 0; tur < 3; tur++) {
+    const o = await ortam(t);
+    const bir = await o.islem("ekle", { ad: "Bir" });
+    const [iki, uc, geri] = await Promise.allSettled([
+      o.islem("ekle", { ad: "İki" }), o.islem("ekle", { ad: "Üç" }), o.geriAl(bir.kimlik),
+    ]);
+    if (geri.status === "rejected") assert.ok(geri.reason.stderr.includes("Pano bu arada değişti"), geri.reason.stderr);
+    const kimlikler = { İki: iki.value.kimlik, Üç: uc.value.kimlik };
+    for (const ad of (await adlar(o)).reverse()) await o.geriAl(kimlikler[ad] ?? bir.kimlik);
+    assert.deepEqual(await adlar(o), []);
+    assert.deepEqual(await geriDosyalari(o), []);
+  }
+});
+
+test("geri alma kaydı yazılamazsa işlem yine başarılıdır", async (t) => {
+  const o = await ortam(t);
+  await mkdir(join(o.ev, ".kokpit"));
+  await writeFile(join(o.ev, ".kokpit", "geri"), "klasör değil");
+  const sonuc = await o.islem("ekle", { ad: "Bir" });
+  assert.equal(sonuc.kimlik, undefined);
+  assert.deepEqual(await adlar(o), ["Bir"]);
+});
+
+test("başarısız pano yazımı geri alma kaydı bırakmaz ve budamaz", async (t) => {
+  const o = await ortam(t);
+  for (let i = 0; i < 20; i++) await o.islem("ekle", { ad: `G${i}` });
+  const once = (await geriDosyalari(o)).sort();
+  await assert.rejects(o.bozuk(`const asil = fs.renameSync;
+fs.renameSync = (a, b) => { if (String(b).endsWith("pano.json")) throw Object.assign(new Error("x"), { code: "EIO" }); return asil(a, b); };`,
+  ["islem", JSON.stringify({ ad: "ekle", args: [{ ad: "Yazılamaz" }] })]), hata("EIO"));
+  assert.deepEqual((await geriDosyalari(o)).sort(), once);
+});
+
+test("geri alma, kayıt silinemese de başarılıdır", async (t) => {
+  const o = await ortam(t);
+  const bir = await o.islem("ekle", { ad: "Bir" });
+  await o.bozuk(`const asil = fs.unlinkSync;
+fs.unlinkSync = (a) => { if (String(a).endsWith("${bir.kimlik}.json")) throw Object.assign(new Error("x"), { code: "EIO" }); return asil(a); };`,
+  ["geri-al", bir.kimlik]);
+  assert.deepEqual(await adlar(o), []);
+  assert.equal((await geriDosyalari(o)).length, 1);
 });
 
 test("iki yazıcı aynı anda yazınca hiçbir değişiklik kaybolmaz", async (t) => {

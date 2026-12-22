@@ -1,9 +1,9 @@
 // Genel bakış: seni bekleyenler, ajanlar, projeler ve kota özeti.
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Button } from "gpui-base";
-import { agents, checking, exec, notify, panes, run, settings, spaces, terminals, window } from "herdr";
+import { agents, checking, exec, notify, panes, readTextFile, run, settings, spaces, terminals, window } from "herdr";
 import {
-  acikGorevler, ajanTablosu, baglisizAjanlar, bekleme, bekleyenListesi, commitYok, DURUMLAR, GIT_DURUM, GIT_LOG,
+  acikGorevler, ajanTablosu, baglisizAjanlar, bekleme, bekleyenListesi, commitYok, depoVar, DURUMLAR, GIT_DURUM, GIT_LOG,
   gitCoz, gitHatasi, gitKomutu, gitTemizle, programAraci, semaSatirlari, yazanDagilimi,
 } from "../cekirdek/ozet.js";
 import { sureOnce } from "../cekirdek/sure.js";
@@ -98,7 +98,7 @@ export default class Genel {
       const secili = seciliProje();
       if (secili) return [secili.yol];
       return listeDurumu() === "loading" ? null : projeler().map((p) => p.yol);
-    });
+    }, gorunur);
     this.sonVeri = null;
     kotaIzle(cx, "genel");
     if (checking()) return;
@@ -150,16 +150,24 @@ export default class Genel {
     }
   }
 
+  // Windows'ta metne güvenilmez. rev-parse sahiplik reddinde de 128 döner: "depo yok" demek için
+  // üst klasörlerde .git de bulunmamalı.
+  async gitBasarisiz(yol, git, sonuc) {
+    if (platform() !== "windows") return gitHatasi(sonuc.stderr, sonuc.code);
+    const depo = (await git(["rev-parse", "--git-dir"])).code === 0 || await depoVar(yol, readTextFile);
+    return depo ? { hata: true } : null;
+  }
+
   // null: git yok ya da depo değil; { hata }: okunamadı; undefined: ekran ya da seçim değişti.
   async gitOku(yol) {
     const git = (args) => exec(...gitKomutu(platform(), ["--no-optional-locks", "-C", yol, ...args]), { timeout: 10_000 });
     try {
       const durum = await git(GIT_DURUM);
-      if (durum.code !== 0) return gitHatasi(durum.stderr, durum.code);
+      if (durum.code !== 0) return await this.gitBasarisiz(yol, git, durum);
       if (commitYok(durum.stdout)) return gitCoz(durum.stdout, "");
       if (!gorunur() || !this.gosterilen().some((p) => p.yol === yol)) return undefined;
       const log = await git(GIT_LOG);
-      return log.code === 0 ? gitCoz(durum.stdout, log.stdout) : gitHatasi(log.stderr, log.code);
+      return log.code === 0 ? gitCoz(durum.stdout, log.stdout) : await this.gitBasarisiz(yol, git, log);
     } catch (e) {
       return gitHatasi(String(e?.message ?? e));
     }

@@ -19,14 +19,17 @@ export class Gecmis {
 
   sonYol() { return this.adimlar.at(-1)?.yol; }
 
-  /** uygula(adim) hata verirse geçmiş durur; yalnızca pano değiştiyse o projenin adımları silinir. */
+  /** uygula(adim) hata verirse geçmiş durur. Pano değiştiyse o projenin adımları,
+   *  kayıt budandıysa yalnızca o adım silinir. */
   async geriAl(yol, uygula) {
     const adim = this.adimlar.findLast((a) => a.yol === yol);
     if (!adim) return false;
     try {
       await uygula(adim);
     } catch (e) {
-      if (String(e?.message ?? e).includes("Pano bu arada değişti")) this.adimlar = this.adimlar.filter((a) => a.yol !== yol);
+      const ileti = String(e?.message ?? e);
+      if (ileti.includes("Pano bu arada değişti")) this.adimlar = this.adimlar.filter((a) => a.yol !== yol);
+      else if (ileti.includes("Bu adım artık geri alınamıyor")) this.adimlar = this.adimlar.filter((a) => a !== adim);
       throw e;
     }
     this.adimlar = this.adimlar.filter((a) => a !== adim);

@@ -32,3 +32,10 @@ test("geçici hata geçmişi silmez; yalnızca pano değiştiyse o projenin adı
   assert.deepEqual(kimlikler(), ["2"]);
   assert.equal(await gecmis.geriAl("/p", async () => assert.fail()), false);
 });
+
+test("budanan kayıtta yalnızca o adım geçmişten çıkar", async () => {
+  const gecmis = new Gecmis();
+  for (const kimlik of ["1", "2"]) gecmis.ekle({ yol: "/p", kimlik });
+  await assert.rejects(gecmis.geriAl("/p", async () => { throw new Error("Bu adım artık geri alınamıyor"); }));
+  assert.deepEqual(gecmis.adimlar.map((a) => a.kimlik), ["1"]);
+});

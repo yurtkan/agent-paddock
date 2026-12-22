@@ -32,13 +32,14 @@ export function tumAjanlar(ajanlar, terminaller, bolmeler) {
   return [...liste.values()];
 }
 
-const projede = (ajan, yol, projeSpaceleri) => Boolean(projeSpaceleri.get(yol)?.includes(ajan.space));
+/** Ajan bu projede mi? spaceler: projenin space kimlikleri. Bütün ekranlar bunu kullanır. */
+export const projede = (ajan, spaceler) => Boolean(spaceler?.includes(ajan.space));
 
 /** Sorulu görevler ve soranı olmadıkları blocked ajanlar. projeSpaceleri: yol → space kimlikleri. */
 export function bekleyenListesi(kayitlar, ajanlar, projeSpaceleri) {
   const sorular = kayitlar.filter((k) => k.gorev.soru).sort((a, b) => a.gorev.soru.zaman - b.gorev.soru.zaman);
   const soran = (ajan) => sorular.some((k) =>
-    (k.gorev.soru.ajan ?? k.gorev.yazanAjan) === ajan.address && projede(ajan, k.yol, projeSpaceleri));
+    (k.gorev.soru.ajan ?? k.gorev.yazanAjan) === ajan.address && projede(ajan, projeSpaceleri.get(k.yol)));
   return [
     ...sorular.map((k) => ({ tur: "soru", ...k })),
     ...ajanlar.filter((a) => a.status === "blocked" && !soran(a)).map((ajan) => ({ tur: "ajan", ajan })),
@@ -50,7 +51,7 @@ export function bekleyenListesi(kayitlar, ajanlar, projeSpaceleri) {
 export function semaSatirlari(kayitlar, ajanlar, projeSpaceleri) {
   return acikGorevler(kayitlar).map(({ yol, gorev }) => {
     const bul = (adres) => (adres
-      ? ajanlar.find((a) => a.address === adres && projede(a, yol, projeSpaceleri)) ?? null : null);
+      ? ajanlar.find((a) => a.address === adres && projede(a, projeSpaceleri.get(yol))) ?? null : null);
     const yazan = bul(gorev.yazanAjan);
     const denetleyen = bul(gorev.denetleyenAjan);
     return { yol, gorev, yazan, denetleyen, yonetici: bul(yazan?.parent) ?? bul(denetleyen?.parent) };
@@ -92,6 +93,18 @@ export const commitYok = (durum) => /^## (No commits yet|Initial commit) on /.te
 /** Komut başarısızsa: null = depo ya da git yok (satır gizli), { hata } = "Git okunamadı". */
 export const gitHatasi = (metin, kod) =>
   (kod === 127 || /not a git repository|os error 2\b|command not found|program not found/i.test(metin) ? null : { hata: true });
+
+/** yol ya da üst klasörlerinden birinde .git var mı? oku: readTextFile (yoksa null). Klasör okunamaz
+ *  hatası da "var" demektir. */
+export async function depoVar(yol, oku) {
+  const varMi = (p) => oku(p).then((metin) => metin !== null, () => true);
+  let klasor = yol.replace(/[\\/]+$/, "");
+  while (klasor) {
+    if (await varMi(`${klasor}/.git/HEAD`) || await varMi(`${klasor}/.git`)) return true;
+    klasor = klasor.slice(0, Math.max(0, klasor.lastIndexOf("/"), klasor.lastIndexOf("\\"))).replace(/[\\/]+$/, "");
+  }
+  return false;
+}
 
 /** Hata metni İngilizce gelsin diye yerel ayar sabitlenir. exec ortam değişkeni alamaz; Windows'ta
  *  env yoktur, Git for Windows çeviri içermez. */

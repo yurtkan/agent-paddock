@@ -21,6 +21,8 @@ const { bosPano, ekle, sor, yaz } = await import("../paket/mods/kokpit/cekirdek/
 let pano = ekle(bosPano(), { ad: "İş", yazan: { arac: "claude", model: "varsayılan" } }, 1);
 pano = sor(pano, 1, "Hazır mı?", [], 2, "t1");
 const gorev = pano.gorevler[0];
+// Süre sınırı hiç dolmayan bağlam.
+const cx = { sleep: () => new Promise(() => {}) };
 
 const ajan = (address, parent) => ({ address, parent, state: "live", status: "idle", program: { key: "claude" } });
 const spaces = [{ id: "s1", tabs: [{ id: "a" }] }, { id: "s2", tabs: [{ id: "b" }] }];
@@ -41,16 +43,16 @@ Object.assign(h, {
 
 test("aynı soruya aynı anda iki yanıt tek gönderim yapar; hatada kilit bırakılır", async () => {
   const erisim = { degistir: async () => ({}) };
-  const sonuclar = await Promise.allSettled([1, 2].map(() => soruYanitla(null, erisim, "/p", gorev, "Evet")));
+  const sonuclar = await Promise.allSettled([1, 2].map(() => soruYanitla(cx, erisim, "/p", gorev, "Evet")));
   assert.deepEqual(sonuclar.map((s) => s.status), ["fulfilled", "rejected"]);
   assert.match(sonuclar[1].reason.message, /zaten gönderiliyor/);
   assert.equal(gonderilen.length, 1);
 
   const hc = h.hc;
   h.hc = async () => ({ code: 1, stderr: "olmadı" });
-  await assert.rejects(soruYanitla(null, erisim, "/p", gorev, "Evet"), /olmadı/);
+  await assert.rejects(soruYanitla(cx, erisim, "/p", gorev, "Evet"), /olmadı/);
   h.hc = hc;
-  await soruYanitla(null, erisim, "/p", gorev, "Evet");
+  await soruYanitla(cx, erisim, "/p", gorev, "Evet");
   assert.equal(gonderilen.length, 2);
 });
 
@@ -59,4 +61,52 @@ test("projeye aitlik zincirdeki ilk yerleşik terminalin space'ine göredir", ()
   h.panes = () => [{ terminal: "t1", tab: "a" }, { terminal: "t2", tab: "b" }];
   h.terminals = () => [ajan("t1"), ajan("t2", "t1"), ajan("t3", "t2"), ajan("t4", "t1")];
   assert.deepEqual(projeAjanTerminalleri("/p").map((a) => a.address), ["t1", "t4"]);
+});
+
+test("kilit 90 sn geçerlidir ve yalnızca sahibi bırakır", async (t) => {
+  h.panes = () => [{ terminal: "t1", tab: "a" }];
+  h.terminals = () => [ajan("t1")];
+  const erisim = { degistir: async () => ({}) };
+  const anahtar = JSON.stringify(["/p", gorev.no, gorev.soru.zaman]);
+  const hc = h.hc;
+  t.after(() => { h.hc = hc; depo.clear(); });
+  let simdi = 1_000_000;
+  t.mock.method(Date, "now", () => simdi);
+  let bitir;
+  h.hc = () => new Promise((r) => { bitir = r; });
+  const ilk = soruYanitla(cx, erisim, "/p", gorev, "Evet");
+  while (!bitir) await new Promise(setImmediate);
+  simdi += 89_000;
+  await assert.rejects(soruYanitla(cx, erisim, "/p", gorev, "Evet"), /zaten gönderiliyor/);
+  // Süre dolunca yeni gönderim kilidi alır; eskisi onu bırakamaz.
+  const yeni = { sahip: "baskasi", zaman: simdi };
+  depo.set("kokpit.yanitKilidi", { [anahtar]: yeni });
+  bitir({ code: 0, stderr: "" });
+  await ilk;
+  assert.deepEqual(depo.get("kokpit.yanitKilidi"), { [anahtar]: yeni });
+  // Uygulama kapanmış gibi kalan kilit 90 sn sonra engellemez.
+  simdi += 90_000;
+  h.hc = hc;
+  await soruYanitla(cx, erisim, "/p", gorev, "Evet");
+});
+
+test("zaman aşımından sonra ilk tıklama yalnızca uyarır, ikincisi gönderir", async (t) => {
+  const hc = h.hc;
+  t.after(() => { h.hc = hc; depo.clear(); });
+  depo.clear();
+  let gonderim = 0;
+  h.hc = () => { gonderim++; return new Promise(() => {}); };
+  const erisim = { degistir: async () => ({}) };
+  const asim = { sleep: async () => {} };
+  const yanitla = (baglam) => soruYanitla(baglam, erisim, "/p", gorev, "Evet");
+  await assert.rejects(yanitla(asim), /terminali kontrol et/);
+  await assert.rejects(yanitla(cx), /Yine de göndermek için yeniden tıkla/);
+  assert.equal(gonderim, 1);
+  // İkinci gönderim de aşarsa yine önce uyarılır.
+  await assert.rejects(yanitla(asim), /terminali kontrol et/);
+  await assert.rejects(yanitla(cx), /yeniden tıkla/);
+  h.hc = async () => { gonderim++; return { code: 0, stderr: "" }; };
+  await yanitla(cx);
+  assert.equal(gonderim, 3);
+  assert.deepEqual(depo.get("kokpit.yanitBelirsiz"), {});
 });
