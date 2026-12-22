@@ -21,8 +21,6 @@ I run several coding agents at once: one plans, others write, another reviews. H
 
 Agent Paddock is the Herdr interface I built for exactly that, shaped entirely around my own workflow. It is a personal project, not a product. You are welcome to use it, copy it or take it apart, but its defaults and priorities follow how I work.
 
-The name comes from the paddock at a race track, the area behind the garages where teams get ready. In the logo, three agents stand in the garages of the two Ds and the O.
-
 > Unofficial; not affiliated with Herdr, Anthropic, OpenAI or Google.
 
 ## How I work with it

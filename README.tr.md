@@ -19,8 +19,6 @@ Aynı anda birkaç kodlama ajanı çalıştırıyorum: biri planlıyor, diğerle
 
 Agent Paddock, tam olarak bunun için, tamamen kendi iş akışıma göre geliştirdiğim Herdr arayüzü. Bir ürün değil, kişisel bir proje. Kullanabilir, kopyalayabilir, parçalarını alabilirsiniz; ama varsayılanları ve öncelikleri benim çalışma biçimime göre.
 
-Adı, yarış pistlerinde takımların hazırlandığı, garajların arkasındaki alandan (paddock) geliyor. Logoda iki D ile O'nun içindeki garajlarda üç ajan duruyor.
-
 > Resmî değildir; Herdr, Anthropic, OpenAI ya da Google ile bağlantısı yoktur.
 
 ## Nasıl çalışıyorum
