@@ -1,0 +1,309 @@
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { setTimeout as bekle } from "node:timers/promises";
+import { bagla, bosPano, coz, ekle, sil, sor, tasi, yanitla, yaz } from "../cekirdek/pano.js";
+
+const kilitOneki = "pano.json.lock-";
+const kilitSuresi = 30_000;
+const klasorAdi = ".herdr";
+const dosyaAdi = "pano.json";
+const kodCozucu = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const beklemeAlani = new Int32Array(new SharedArrayBuffer(4));
+
+const yardim = `Kullanım: node pano.mjs [--proje klasör] <komut>
+  liste [--json]
+  ekle "ad" [--yazan claude:sonnet] [--denetleyen codex:gpt-6.2-sol] [--bagimli 1,2] [--json]
+  tasi 3 denetim
+  bagla 3 yazan [adres]
+  sor 3 "soru" [--secenek "Evet"] [--secenek "Hayır"]
+  yanitla 3
+  sil 3
+  yardim`;
+
+function dosyaIslemi(islem) {
+  for (let deneme = 0; ; deneme++) {
+    try {
+      return islem();
+    } catch (hata) {
+      if (deneme === 4 || !["EPERM", "EBUSY", "EACCES"].includes(hata.code)) throw hata;
+      Atomics.wait(beklemeAlani, 0, 0, 15 * (deneme + 1));
+    }
+  }
+}
+
+function varsa(islem) {
+  try {
+    return dosyaIslemi(islem);
+  } catch (hata) {
+    if (hata.code !== "ENOENT") throw hata;
+    return null;
+  }
+}
+
+function oku(yol) {
+  return varsa(() => readFileSync(yol));
+}
+
+function panoMetni(yol) {
+  const veri = oku(yol);
+  if (veri === null) return null;
+  try {
+    return kodCozucu.decode(veri);
+  } catch (hata) {
+    if (hata.code !== "ERR_ENCODING_INVALID_ENCODED_DATA") throw hata;
+    throw new Error("Pano dosyasında geçersiz UTF-8 var");
+  }
+}
+
+function kaldir(yol) {
+  varsa(() => unlinkSync(yol));
+}
+
+function temizle(yollar, kaydedildi) {
+  let ilkHata;
+  for (const yol of yollar) {
+    try {
+      kaldir(yol);
+    } catch (hata) {
+      ilkHata ??= hata;
+    }
+  }
+  if (ilkHata && !kaydedildi) throw ilkHata;
+}
+
+function kilitCoz(veri) {
+  try {
+    const kilit = JSON.parse(kodCozucu.decode(veri));
+    if (Number.isSafeInteger(kilit?.zaman) && kilit.zaman > 0 &&
+      (kilit.bilet === null || (Number.isSafeInteger(kilit.bilet) && kilit.bilet > 0))) {
+      return kilit;
+    }
+  } catch {
+    // Eksik veya bozuk kilitler dosyanın değiştirilme zamanına göre devralınır.
+  }
+  return null;
+}
+
+function kilitleriOku(klasor) {
+  const kilitler = [];
+  for (const ad of dosyaIslemi(() => readdirSync(klasor))) {
+    if (!ad.startsWith(kilitOneki)) continue;
+    const yol = join(klasor, ad);
+    const veri = oku(yol);
+    if (veri === null) continue;
+
+    const kilit = kilitCoz(veri);
+    const zaman = kilit?.zaman ?? varsa(() => statSync(yol))?.mtimeMs;
+    if (zaman === undefined) continue;
+    if (Date.now() - zaman >= kilitSuresi) {
+      if (oku(yol)?.equals(veri)) kaldir(yol);
+    } else {
+      kilitler.push({ bilet: kilit?.bilet ?? null, ad });
+    }
+  }
+  return kilitler;
+}
+
+async function kilitle(klasor, ad, gecici, islem) {
+  const yol = join(klasor, ad);
+  const zaman = Date.now();
+  const yayinla = (bilet) => {
+    writeFileSync(gecici, JSON.stringify({ bilet, zaman }), { flag: "wx" });
+    dosyaIslemi(() => renameSync(gecici, yol));
+  };
+
+  let kaydedilen = false;
+  try {
+    // Her süreç kendi dosyasına yazar. Bilet seçen süreçler bitene kadar
+    // beklemek, aynı anda seçilen eşit biletleri dosya adıyla sıralamayı sağlar.
+    yayinla(null);
+    const bilet = kilitleriOku(klasor).reduce((enBuyuk, kilit) =>
+      Math.max(enBuyuk, kilit.bilet ?? 0), 0) + 1;
+    if (Date.now() - zaman >= kilitSuresi) return false;
+    yayinla(bilet);
+
+    while (Date.now() - zaman < kilitSuresi) {
+      const kilitler = kilitleriOku(klasor);
+      if (!kilitler.some((kilit) => kilit.ad === ad)) return false;
+      const onceki = kilitler.some((kilit) => kilit.ad !== ad &&
+        (kilit.bilet === null || kilit.bilet < bilet ||
+          (kilit.bilet === bilet && kilit.ad < ad)));
+      if (!onceki) {
+        kaydedilen = islem(() => Date.now() - zaman < kilitSuresi && oku(yol) !== null);
+        return kaydedilen;
+      }
+      await bekle(15);
+    }
+    return false;
+  } finally {
+    temizle([yol, gecici], kaydedilen);
+  }
+}
+
+async function panoyuDegistir(klasor, yol, islem) {
+  mkdirSync(klasor, { recursive: true });
+  for (;;) {
+    const kimlik = randomUUID();
+    const geciciKilit = join(klasor, `.pano-kilit-${kimlik}.tmp`);
+    const geciciPano = join(klasor, `.pano-${kimlik}.tmp`);
+    const kaydedilen = await kilitle(klasor, kilitOneki + kimlik, geciciKilit, (kilitGecerli) => {
+      let yazildi = false;
+      try {
+        while (kilitGecerli()) {
+          const metin = panoMetni(yol);
+          const pano = metin === null ? bosPano() : coz(metin);
+          let sonuc;
+          try {
+            sonuc = islem(pano, Date.now());
+          } catch (hata) {
+            if (panoMetni(yol) !== metin) continue;
+            throw hata;
+          }
+          writeFileSync(geciciPano, yaz(sonuc));
+          yazildi = dosyaIslemi(() => {
+            if (!kilitGecerli() || panoMetni(yol) !== metin) return false;
+            renameSync(geciciPano, yol);
+            return true;
+          });
+          if (yazildi) return sonuc;
+        }
+        return false;
+      } finally {
+        temizle([geciciPano], yazildi);
+      }
+    });
+    if (kaydedilen) return kaydedilen;
+  }
+}
+
+function ayristir(argumanlar) {
+  const konumlar = [];
+  const secimler = new Map();
+  for (let i = 0; i < argumanlar.length; i++) {
+    const arguman = argumanlar[i];
+    if (!arguman.startsWith("--")) {
+      konumlar.push(arguman);
+      continue;
+    }
+    if (arguman === "--json") {
+      if (secimler.has(arguman)) throw new Error(`${arguman} bir kez kullanılabilir`);
+      secimler.set(arguman, true);
+      continue;
+    }
+    if (!["--proje", "--yazan", "--denetleyen", "--bagimli", "--secenek"].includes(arguman)) {
+      throw new Error(`Bilinmeyen seçenek: ${arguman}`);
+    }
+    const deger = argumanlar[++i];
+    if (deger === undefined || deger.startsWith("--")) throw new Error(`${arguman} için değer gerekli`);
+    if (arguman === "--secenek") {
+      secimler.set(arguman, [...(secimler.get(arguman) ?? []), deger]);
+    } else {
+      if (secimler.has(arguman)) throw new Error(`${arguman} bir kez kullanılabilir`);
+      secimler.set(arguman, deger);
+    }
+  }
+  return { konumlar, secimler };
+}
+
+function numara(metin) {
+  if (!/^[1-9][0-9]*$/.test(metin) || !Number.isSafeInteger(Number(metin))) {
+    throw new Error("Görev numarası geçersiz");
+  }
+  return Number(metin);
+}
+
+function aracSecimi(deger) {
+  if (deger === undefined) return null;
+  const eslesme = /^(claude|codex|agy):(.+)$/.exec(deger);
+  if (!eslesme) throw new Error("Ajan seçimini araç:model biçiminde yazın");
+  return { arac: eslesme[1], model: eslesme[2] };
+}
+
+function projeKoku(proje) {
+  if (proje !== undefined) {
+    if (!proje.trim()) throw new Error("Proje klasörü boş olamaz");
+    return resolve(proje);
+  }
+  const git = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", windowsHide: true });
+  return git.status === 0 && git.stdout.trim() ? git.stdout.trim() : process.cwd();
+}
+
+async function calistir(argumanlar) {
+  const { konumlar: [komut = "yardim", ...degerler], secimler } = ayristir(argumanlar);
+  const bicimler = new Map([
+    ["yardim", [0, 0]],
+    ["liste", [0, 0, "--json"]],
+    ["ekle", [1, 1, "--yazan", "--denetleyen", "--bagimli", "--json"]],
+    ["tasi", [2, 2]],
+    ["bagla", [2, 3]],
+    ["sor", [2, 2, "--secenek"]],
+    ["yanitla", [1, 1]],
+    ["sil", [1, 1]],
+  ]);
+  if (!bicimler.has(komut)) throw new Error(`Bilinmeyen komut: ${komut}`);
+  const [enAz, enCok, ...izinler] = bicimler.get(komut);
+  if (degerler.length < enAz || degerler.length > enCok) {
+    throw new Error(`${komut} için parametre sayısı geçersiz. Kullanım için yardim komutunu çalıştırın`);
+  }
+  for (const secim of secimler.keys()) {
+    if (secim !== "--proje" && !izinler.includes(secim)) throw new Error(`${komut} için geçersiz seçenek: ${secim}`);
+  }
+  if (komut === "yardim") {
+    console.log(yardim);
+    return;
+  }
+
+  const klasor = join(projeKoku(secimler.get("--proje")), klasorAdi);
+  const yol = join(klasor, dosyaAdi);
+  if (komut === "liste") {
+    const metin = panoMetni(yol);
+    const pano = metin === null ? bosPano() : coz(metin);
+    if (secimler.has("--json")) {
+      process.stdout.write(yaz(pano));
+    } else if (pano.gorevler.length === 0) {
+      console.log("Panoda görev yok");
+    } else {
+      const asamalar = { plan: "Plan", yapiliyor: "Yapılıyor", denetim: "Denetim",
+        bekliyor: "Seni bekliyor", bitti: "Bitti" };
+      for (const gorev of pano.gorevler) {
+        console.log(`T-${gorev.no} [${asamalar[gorev.asama]}] ${gorev.ad.replace(/\s+/g, " ")}`);
+      }
+    }
+    return;
+  }
+
+  const [ilk, ikinci, ucuncu] = degerler;
+  if (komut === "ekle") {
+    const bagimli = secimler.get("--bagimli");
+    const alanlar = {
+      ad: ilk,
+      yazan: aracSecimi(secimler.get("--yazan")),
+      denetleyen: aracSecimi(secimler.get("--denetleyen")),
+      bagimli: bagimli === undefined ? [] : bagimli.split(",").map(numara),
+    };
+    const pano = await panoyuDegistir(klasor, yol, (pano, simdi) => ekle(pano, alanlar, simdi));
+    const gorev = pano.gorevler.at(-1);
+    process.stdout.write(secimler.has("--json") ? yaz(gorev) : `T-${gorev.no}\n`);
+    return;
+  }
+
+  const no = numara(ilk);
+  const islemler = {
+    tasi: (pano, simdi) => tasi(pano, no, ikinci, simdi),
+    bagla: (pano, simdi) => bagla(pano, no, ikinci, ucuncu ?? process.env.HC_TERMINAL_ID, simdi),
+    sor: (pano, simdi) => sor(pano, no, ikinci, secimler.get("--secenek") ?? [], simdi),
+    yanitla: (pano, simdi) => yanitla(pano, no, simdi),
+    sil: (pano) => sil(pano, no),
+  };
+  await panoyuDegistir(klasor, yol, islemler[komut]);
+}
+
+try {
+  await calistir(process.argv.slice(2));
+} catch (hata) {
+  const ileti = hata.code ? `Pano işlemi başarısız oldu (${hata.code})` : hata.message;
+  console.error(ileti.replace(/[\r\n\u2028\u2029]+/g, " "));
+  process.exitCode = 1;
+}
