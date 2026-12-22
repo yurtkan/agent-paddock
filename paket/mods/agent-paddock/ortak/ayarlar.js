@@ -4,6 +4,7 @@ import { ayarlariCoz } from "../cekirdek/ayarlar.js";
 import { kullanimAyarCoz } from "../cekirdek/kullanim-ayar.js";
 import { secimCoz } from "../cekirdek/temalar.js";
 import { anahtarYol, ekranaGit, menuEni, projeSec, projeler, seciliProje } from "./proje.js";
+import { OLCU } from "./tema.js";
 import { nodeCalistir } from "./kota.js";
 
 export const ayarDosyasi = (yol) => `${yol.replace(/[\\/]+$/, "")}/.herdr/ayarlar.json`;
@@ -60,13 +61,14 @@ export function temaAc() {
   // Herdr açılır pencereyi içeriğe göre boylar; alttan hizalamak için boy sabit verilir.
   // 680: Masaüstü/Görsel satırları ve uyarı dahil bütün gövde. Sığmazsa gövde kayar.
   const height = Math.max(1, Math.min(680, Math.floor(boy / zoom) - 24));
-  openOverlay({ mod: "agent-paddock", kind: "popup", at: { x: (menuEni() + 8) * zoom, y: boy - (height + 12) * zoom },
+  openOverlay({ mod: "agent-paddock", kind: "popup", at: { x: (menuEni() + OLCU.kenar) * zoom, y: boy - (height + 12) * zoom },
     width: 340, height, ...camCercevesi(), props: { parca: "tema-menu", boy: height } });
 }
 
 export const MAKINE_SATIR_BOYU = 32;
 export const MAKINE_DUGME_BOYU = 36;
-export const MENU_ALT_PAYI = 12;
+// Menü bloğunun alt ve sol payı: kenar 12 + panel dolgusu 8.
+export const MENU_ALT_PAYI = 20;
 export const etkinMakine = () => spaces().find((s) => s.active)?.machine ?? null;
 export const makineAdi = (ad) => ad ?? m("Bu bilgisayar");
 export const makineSimgesi = (ad) => ad === null ? "monitor" : "machine";

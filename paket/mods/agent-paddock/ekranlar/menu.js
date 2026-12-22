@@ -4,7 +4,7 @@ import { div } from "gpui-kit";
 import { v_flex, Button } from "gpui-base";
 import { appHome, checking, notify, setShared, settings, shared, window } from "herdr";
 import { renk, OLCU, TEMA, TEMA_GORSEL_HATA } from "../ortak/tema.js";
-import { camAcik, camSatir, camYuzey, ikon, kose, suruklemesiz } from "../ortak/parcalar.js";
+import { camAcik, camSatir, camYuzey, hap, ikon, kose, suruklemesiz } from "../ortak/parcalar.js";
 import { EKRANLAR, etkinEkran, ekranaGit, listeDurumu, projeler, seciliProje, temaUygula, temaSec, temaSecimi, darMi, TEMA_ISTEK } from "../ortak/proje.js";
 import { etkinMakine, makineAdi, makineSimgesi, MAKINE_DUGME_BOYU, MENU_ALT, MENU_ALT_PAYI } from "../ortak/ayarlar.js";
 import { secimGecerli } from "../cekirdek/temalar.js";
@@ -115,24 +115,25 @@ export default class Menu {
     const t = renk();
     const etkin = etkinEkran();
     const bekleyen = bekleyenler(this.erisim.oku().gorevler, projeler(), seciliProje()).length;
-    // macOS pencere düğmeleri menünün üstüne biner.
-    const ust = window()?.platform === "macos" ? 60 : 20;
+    // macOS pencere düğmeleri panelin üstüne biner (26..40); öğeler 16 px sonra başlar.
+    const ust = window()?.platform === "macos" ? 56 : 20;
     const dar = darMi();
-    // Üst boşluk dışında: beş ekran, ayraçlı alt grup ve aralar 413 px tutar.
-    const sigar = globalThis.window.viewport_size().height / (settings().zoom ?? 1) >= ust + 413;
+    // Üst boşluk dışında: beş ekran, ayraçlı alt grup ve aralar 421 px tutar.
+    const sigar = globalThis.window.viewport_size().height / (settings().zoom ?? 1) >= ust + 421;
     const cam = camAcik();
-    // Panel kenardan 8 px içeride (dar menüde 4); satırlar yatayda en çok 4 px içeri kayar.
-    const pay = dar ? 4 : 8;
-    return v_flex().id("menu").size_full().pt(ust).px(dar ? 8 : cam ? 16 : 12).pb(MENU_ALT_PAYI).gap(4).text_size(14).line_height("20px")
+    // Panel kenardan içeride, sağda bloğun sonuna dayanır. İç dolgu 8 (dar menüde 4).
+    const pay = OLCU.kenar;
+    const ic = dar ? 4 : 8;
+    return v_flex().id("menu").size_full().pt(ust).pl(pay + ic).pr(ic).pb(MENU_ALT_PAYI).gap(4).text_size(14).line_height("20px")
       .on_key_down((e, cx) => this.tus(e, cx))
       // İlk çocuk: satırların arkasında kalır, yerleşime katılmaz.
-      .when(cam, (el) => el.child(camYuzey(div().absolute().top(pay).bottom(pay).left(pay).right(pay), 20)))
+      .when(cam, (el) => el.child(camYuzey(div().absolute().top(pay).bottom(pay).left(pay).right(0))))
       .children(EKRANLAR.map(([kimlik, ad, simge], i) =>
         camSatir(suruklemesiz(Button.new(`menu-${kimlik}`))
           .track_focus(this.odak[i])
           .tab_index(i + 1)
           .accessibility_label(kimlik === "genel" && bekleyen ? m("{ad}, {n} bekleyen", { ad: m(ad), n: bekleyen }) : m(ad))
-          .flex().items_center().gap(12).flex_none().h(40).px(dar ? 0 : 12).rounded(OLCU.kose).relative().when(dar, (el) => el.tooltip(m(ad)).justify_center()).cursor_pointer()
+          .flex().items_center().gap(12).flex_none().h(40).px(dar ? 0 : 8).rounded(kose("satir")).relative().when(dar, (el) => el.tooltip(m(ad)).justify_center()).cursor_pointer()
           .border_1().border_color("#00000000")
           .text_color(kimlik === etkin ? t.foreground : t.muted)
           .when(kimlik === etkin, (el) => el.bg(t.camSecili).font_medium())
@@ -142,7 +143,7 @@ export default class Menu {
           .child(ikon(simge, 18).text_color(kimlik === etkin ? t.foreground : t.muted))
           .when(!dar, (el) => el.child(div().flex_1().child(m(ad))))
           .when(kimlik === "genel" && bekleyen > 0, (el) => el.child(
-            div().when(dar, (b) => b.absolute().top(0).right(0)).min_w(20).h(20).px(4).flex().items_center().justify_center().rounded(8)
+            div().when(dar, (b) => b.absolute().top(0).right(0)).min_w(20).h(20).px(4).flex().items_center().justify_center().rounded(hap(20))
               .bg(t.blocked).text_color(t.rozet).text_size(12).font_semibold().child(String(bekleyen)))), kimlik === etkin)))
       // Yer varken grup dibe yaslı durur; yalnız alçak pencerede kayar.
       .child(div().flex_1().min_h(8))

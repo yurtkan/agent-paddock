@@ -38,13 +38,13 @@ test("ilgili ekran bildirimi gizler, farklı proje ile terminaldeki başka ajan 
   assert.notEqual(soruKimligi("/bir", gorev), soruKimligi("/bir", { ...gorev, soru: { ...gorev.soru, zaman: 1235 } }));
 });
 
-test("bildirim genişliğini sınırlar ve içeriği sağ alt kenardan 16 px içeri alır", () => {
+test("bildirim genişliğini sınırlar ve içeriği sağ alt kenardan 12 px içeri alır", () => {
   assert.deepEqual(bildirimYerlesimi({ width: 1100, height: 700 }, 1, 140),
-    { width: 400, azamiBoy: 668, at: { x: 684, y: 544 } });
+    { width: 400, azamiBoy: 676, at: { x: 688, y: 548 } });
   assert.deepEqual(bildirimYerlesimi({ width: 360, height: 320 }, 1, 510),
-    { width: 328, azamiBoy: 288, at: { x: 16, y: 16 } });
-  assert.deepEqual(bildirimYerlesimi({ width: 1200, height: 900 }, 1.5, 200).at, { x: 576, y: 576 });
-  assert.equal(bildirimYerlesimi({ width: 32, height: 120 }, 1, 20), null);
+    { width: 336, azamiBoy: 296, at: { x: 12, y: 12 } });
+  assert.deepEqual(bildirimYerlesimi({ width: 1200, height: 900 }, 1.5, 200).at, { x: 582, y: 582 });
+  assert.equal(bildirimYerlesimi({ width: 24, height: 120 }, 1, 20), null);
 });
 
 test("son ekran korunur, kapanmış proje tüm projelere döner", () => {

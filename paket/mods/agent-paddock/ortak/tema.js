@@ -43,6 +43,6 @@ export function renk() {
 
 export const ARAC_AD = { claude: "Claude", codex: "Codex", agy: "Antigravity" };
 export const DURUM_AD = { working: "Çalışıyor", blocked: "Seni bekliyor", done: "Bitti", idle: "Boşta" };
-export const OLCU = { menu: 200, ust: 56, yan: 280, kose: 8, dugme: 36, bosluk: 24 };
+export const OLCU = { menu: 200, darMenu: 60, ust: 72, yan: 300, dugme: 36, kenar: 12 };
 
 export const KOTA_AD = { "5saat": "5 saatlik sınır", hafta: "Haftalık sınır" };

@@ -17,7 +17,7 @@ export class ProjelerSekmesi {
     return v_flex().flex_none().gap(4)
       .child(div().text_size(13).text_color(t.muted).child(m("Projeler")))
       .children(liste.map((p, i) => camSatir(Button.new(`ayar-proje-${i}`).accessibility_label(m("{ad} proje ayarları", { ad: p.ad }))
-        .flex().flex_none().items_center().gap(12).h(36).px(8).rounded(kose("dugme")).cursor_pointer()
+        .flex().flex_none().items_center().gap(12).h(36).px(8).rounded(kose("satir")).cursor_pointer()
         .border_1().border_color("#00000000")
         .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
         // Proje penceresi bunun üstünde kalmasın diye önce bu kapanır.

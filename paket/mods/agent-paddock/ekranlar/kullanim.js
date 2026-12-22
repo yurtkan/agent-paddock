@@ -11,7 +11,7 @@ import { kullanimAyari } from "../ortak/ayarlar.js";
 import { kotaIzle, kotaVerisi } from "../ortak/kota-veri.js";
 import { kotaAltBaslik, kotaBasligi, kotaIcerigi, kotaKaydi, kotaNotu, kritikYazi } from "../ortak/kota-gorunum.js";
 import { PanoErisim } from "../ortak/pano.js";
-import { aracKaresi, baslik, camAcik, camBolum, iskelet, mesaj } from "../ortak/parcalar.js";
+import { aracKaresi, baslik, camAcik, camBolum, iskelet, mesaj, sayfaDolgusu } from "../ortak/parcalar.js";
 import { etkinEkran, listeDurumu, projeler, seciliProje } from "../ortak/proje.js";
 import { ARAC_AD, OLCU, renk } from "../ortak/tema.js";
 
@@ -80,7 +80,7 @@ function haftalikTahmin(simdi, sutun, ayar) {
     if (veri.hata) return el.child(kotaNotu(m("Tahmin gösterilemiyor. Kota okunamadı."), true));
     return el.child(kotaNotu(veri.araclar ? m("Tahmin için veri yok.") : m("Kota okunuyor…")));
   }
-  return el.child((sutun ? h_flex().items_start() : v_flex()).gap(32).children(grafikler));
+  return el.child((sutun ? h_flex().items_start() : v_flex()).gap(24).children(grafikler));
 }
 
 function aciklama(araclar, satir) {
@@ -93,7 +93,7 @@ function bitenGorevler(gorevler, simdi, aralik) {
   const t = renk();
   const gunler = bitenGorevGunleri(gorevler, simdi);
   const enCok = Math.max(...gunler.map((g) => g.toplam));
-  if (!enCok) return mesaj(m("Bu hafta biten görev yok"), m("Kartlar Bitti sütununa geçince sayılır."));
+  if (!enCok) return mesaj(m("Bu hafta biten görev yok"), m("Kartlar Bitti sütununa geçince sayılır."), { tur: "icKart" });
   const grafik = h_flex().gap(aralik).h(232).w_full().max_w(880).items_end();
   for (const gun of gunler) {
     const ad = m(GUN_ADLARI[new Date(gun.zaman).getDay()]);
@@ -114,7 +114,7 @@ function bitenGorevler(gorevler, simdi, aralik) {
 
 function projeDagilimi(projeler, gorevler, sutun) {
   const t = renk();
-  const liste = (sutun ? h_flex().flex_wrap().items_start() : v_flex()).gap(32);
+  const liste = (sutun ? h_flex().flex_wrap().items_start() : v_flex()).gap(24);
   const sayilar = new Map(projeler.map((p) => [p.yol, yazanSayaci()]));
   for (const { yol, gorev } of gorevler) {
     const arac = gorev.yazan?.arac;
@@ -156,7 +156,7 @@ export default class Kullanim {
     const bolum = v_flex().gap(12).child(baslik(ad));
     if (durum === "yukleniyor") return bolum.child(iskelet());
     if (durum === "hata" || listeDurumu() === "unavailable") {
-      return bolum.child(mesaj(m("Geçmiş okunamadı"), hatalar.map((h) => h.mesaj).join(" ") || m("Proje listesi alınamadı."), { hata: true }));
+      return bolum.child(mesaj(m("Geçmiş okunamadı"), hatalar.map((h) => h.mesaj).join(" ") || m("Proje listesi alınamadı."), { hata: true, tur: "icKart" }));
     }
     if (hatalar.length) bolum.child(kotaNotu(hatalar.map((h) => h.mesaj).join(" "), true));
     return bolum.child(icerik(gorevler));
@@ -167,10 +167,10 @@ export default class Kullanim {
     const simdi = Date.now();
     const ayar = kullanimAyari();
     const cam = camAcik();
-    return v_flex().id("kullanim").size_full().overflow_y_scrollbar().gap(cam ? 16 : 32).p(OLCU.bosluk)
+    return v_flex().id("kullanim").size_full().overflow_y_scrollbar().gap(cam ? OLCU.kenar : 24).p(sayfaDolgusu())
       .on_size_change(({ width }, cx) => {
         // Eşikler bölümlerin iç enine göredir: cam kartın dolgusu düşülür.
-        const en = width / settings().zoom - (camAcik() ? 34 : 0);
+        const en = width / settings().zoom - (camAcik() ? 34 : 2 * sayfaDolgusu());
         const sutun = en >= 832;
         const grafikSutun = en >= 600;
         const gunAraligi = Math.min(24, Math.max(8, Math.round(en * 0.02 / 4) * 4));
@@ -187,6 +187,6 @@ export default class Kullanim {
       .child(camBolum(this.panoBolumu(m("Son 7 günde biten görevler"), (gorevler) => bitenGorevler(gorevler, simdi, this.gunAraligi ?? 24)).flex_none()))
       .child(camBolum(this.panoBolumu(m("Projelere göre yazan"), (gorevler) => gorevler.length
         ? projeDagilimi(projeleriAl(), gorevler, this.sutun)
-        : mesaj(m("Henüz görev yok"), m("İlk görevle birlikte görünür."))).flex_none()));
+        : mesaj(m("Henüz görev yok"), m("İlk görevle birlikte görünür."), { tur: "icKart" })).flex_none()));
   }
 }

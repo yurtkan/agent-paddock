@@ -125,12 +125,12 @@ export const yeniProjeAc = () =>
 
 /** 860 px ve altında menü simgelere iner. */
 export const darMi = () => globalThis.window.viewport_size().width / (settings().zoom ?? 1) <= 860;
-export const menuEni = () => (darMi() ? 56 : OLCU.menu);
+export const menuEni = () => (darMi() ? OLCU.darMenu : OLCU.menu);
 
 export function projeMenuAc() {
   // Satır 48 px; "Tüm projeler", ayraç, "Yeni proje ekle" ve iç boşluklar.
   const yukseklik = Math.min(480, Math.max(1, projeler().length) * 48 + 48 + 17 + 44 + 18);
-  openOverlay({ mod: "agent-paddock", kind: "popup", at: { x: menuEni() + 8, y: OLCU.ust - 4 }, width: 360, height: yukseklik,
+  openOverlay({ mod: "agent-paddock", kind: "popup", at: { x: menuEni() + OLCU.kenar, y: OLCU.ust - OLCU.kenar + 4 }, width: 360, height: yukseklik,
     ...(secimCoz(shared(TEMA)).cam && { frame: "none" }), props: { parca: "proje-menu" } });
 }
 

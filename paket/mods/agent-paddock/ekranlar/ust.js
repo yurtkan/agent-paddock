@@ -4,7 +4,7 @@ import { div } from "gpui-kit";
 import { h_flex, Button } from "gpui-base";
 import { run, window, checking, keys, setShared, shared } from "herdr";
 import { renk, OLCU } from "../ortak/tema.js";
-import { anahtar, camAcik, camEtiket, camGrup, dugme, ikon, kose, suruklemesiz } from "../ortak/parcalar.js";
+import { anahtar, camAcik, camEtiket, camGrup, dugme, hap, ikon, kose, suruklemesiz } from "../ortak/parcalar.js";
 import { EKRANLAR, ekranaGit, etkinEkran, seciliProje, yerelAjanlar, projeMenuAc, darMi, menuEni } from "../ortak/proje.js";
 import { araAc } from "../ortak/git.js";
 import { Bildirimler } from "../ortak/bildirimler.js";
@@ -57,7 +57,7 @@ export default class Ust {
   pencereDugmesi(id, ad, komut, simge) {
     const t = renk();
     return suruklemesiz(Button.new(id)).accessibility_label(ad)
-      .flex().items_center().justify_center().w(36).h(32).rounded(OLCU.kose).cursor_pointer()
+      .flex().items_center().justify_center().w(36).h(32).rounded(hap(32)).cursor_pointer()
       .border_1().border_color("#00000000")
       .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
       .on_click(() => run(komut))
@@ -132,9 +132,9 @@ export default class Ust {
     ];
     // Cam açıkken denetimler iki kapsülde toplanır; pencere düğmeleri dışarıda kalır.
     const kapsul = () => h_flex().h(48).px(6).items_center().gap(8).min_w_0().border_1();
-    const cubuk = h_flex().size_full().items_center().gap(12).pl(8).pr(16).text_size(14).line_height("20px");
+    const cubuk = h_flex().size_full().items_center().gap(12).pl(OLCU.kenar).pr(OLCU.kenar).text_size(14).line_height("20px");
     if (cam) {
-      cubuk.child(camGrup(kapsul().pl(18).gap(12).child(ad).child(secici)))
+      cubuk.child(camGrup(kapsul().pl(16).gap(12).child(ad).child(secici)))
         .child(h_flex().flex_1().min_w_0().when(Boolean(not), (el) => el.child(camEtiket(not))))
         .child(camGrup(kapsul().children(denetimler)));
     } else {

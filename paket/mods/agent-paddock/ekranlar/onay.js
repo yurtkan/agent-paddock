@@ -11,7 +11,7 @@ export default class Onay {
   render() {
     const t = renk();
     const p = props();
-    return camPencere(v_flex().id("onay").size_full().p(20).gap(16).bg(t.popover).text_size(14))
+    return camPencere(v_flex().id("onay").size_full().p(16).gap(16).bg(t.popover).text_size(14))
       .child(baslik(p.pane ? m("Bölme kapatılsın mı?") : m("Sekme kapatılsın mı?")))
       .child(div().flex_1().text_color(t.muted).child(p.metin))
       .child(h_flex().flex_none().justify_end().gap(8)

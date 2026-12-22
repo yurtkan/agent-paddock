@@ -22,9 +22,9 @@ export function bildirimGizli(ekran, secili, hedef, terminal) {
 export const soruKimligi = (yol, gorev) => JSON.stringify([yol, gorev.no, gorev.soru.zaman]);
 
 // Açılır pencerenin konumu Herdr pencere pikseli, içeriğin ölçüsü ve kenar boşluğu mantıksal piksel.
-// Kart 400 px, pencere kenarından 16 px içeride.
+// Kart 400 px, pencere kenarından 12 px içeride.
 const KART_EN = 400;
-export const KART_KENAR = 16;
+export const KART_KENAR = 12;
 
 export function bildirimYerlesimi({ width: en, height: boy }, yakinlastirma, icerikBoyu) {
   const kenar = KART_KENAR;

@@ -7,7 +7,7 @@ import { ARACLAR } from "../../cekirdek/ozet.js";
 import { renkGecerli } from "../../cekirdek/temalar.js";
 import { kullanimAyari, kullanimAyarYaz } from "../../ortak/ayarlar.js";
 import { halkaGrubu, kotaNotu, kotaSiniri } from "../../ortak/kota-gorunum.js";
-import { aracKaresi, dugme, camAlan, camKart, kose } from "../../ortak/parcalar.js";
+import { aracKaresi, dugme, camAlan, camKart, hap, kose } from "../../ortak/parcalar.js";
 import { ARAC_AD, renk } from "../../ortak/tema.js";
 import { secim } from "./basit.js";
 
@@ -64,7 +64,7 @@ export class KullanimSekmesi {
     const t = renk();
     const simdi = Date.now();
     const ornekler = [["claude", 40], ["codex", ayar.dikkat + 2], ["agy", Math.min(100, ayar.kritik + 2)]];
-    const kutu = camKart(v_flex().flex_none().gap(4).p(12).rounded(kose("alan")).bg(t.sayfa).border_1().border_color(t.border))
+    const kutu = camKart(v_flex().flex_none().gap(4).p(12).rounded(kose("icKart")).bg(t.sayfa).border_1().border_color(t.border), { tur: "icKart" })
       .child(kotaNotu(m("Önizleme")));
     const pencere = (yuzde) => ({ id: "5saat", yuzde, pencereDk: 300, yenilenme: simdi + 10 * 60_000 });
     if (ayar.bicim === "halka") {
@@ -79,7 +79,7 @@ export class KullanimSekmesi {
   secenekDugmesi(id, etiket, secili, tikla) {
     const t = renk();
     return Button.new(id).accessibility_label(secili ? m("{ad}, seçili", { ad: etiket }) : etiket).tooltip(etiket)
-      .flex().flex_none().items_center().justify_center().size(28).rounded(14).cursor_pointer()
+      .flex().flex_none().items_center().justify_center().size(28).rounded(hap(28, 14)).cursor_pointer()
       .border_1().border_color(secili ? t.foreground : "#00000000")
       .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
       .on_click((_e, cx) => tikla(cx));
@@ -93,8 +93,8 @@ export class KullanimSekmesi {
       .child(div().w(56).flex_none().text_size(13).child(m(ad)))
       .children(hazir.map(([kod, adi], i) => this.secenekDugmesi(`kullanim-renk-${alan}-${i}`, `${m(ad)}: ${m(adi)}`,
         secili === kod, (cx) => this.renkSec(alan, kod, cx))
-        .child(div().size(18).rounded(9).bg(kod ?? t.accent))))
-      .child(camAlan(h_flex().w(104).h(32).px(8).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.sayfa))
+        .child(div().size(18).rounded(hap(18, 9)).bg(kod ?? t.accent))))
+      .child(camAlan(h_flex().w(104).h(32).px(8).items_center().rounded(hap(32)).border_1().border_color(t.border).bg(t.sayfa), hap(32))
         .child(Input.new(this.kodlar[alan]).w_full()));
   }
 

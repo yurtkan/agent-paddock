@@ -265,7 +265,7 @@ test("arama yeni bildirimleri bekletir ve kart ölçüden sonra köşeye yerleş
   assert.equal(acilan[0].height, undefined);
   depo.set("OLCU", { ornek: acilan[0].props.ornek, boy: 140, hata: null });
   bildirimler.tik(cx);
-  assert.deepEqual(acilan[1].at, { x: 684, y: 544 });
+  assert.deepEqual(acilan[1].at, { x: 688, y: 548 });
   assert.equal(acilan[1].kind, "window");
   assert.deepEqual(kapanan, ["bildirim-1"]);
   bildirimler.tik(cx);

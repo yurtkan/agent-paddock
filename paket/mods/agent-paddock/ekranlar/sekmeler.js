@@ -5,7 +5,7 @@ import { div } from "gpui-kit";
 import { h_flex, Button, ScrollHandle } from "gpui-base";
 import { panes, run } from "herdr";
 import { renk } from "../ortak/tema.js";
-import { ajanAdi, aracKaresi, ikon, camAcik, camKart, camSatir, kose } from "../ortak/parcalar.js";
+import { ajanAdi, aracKaresi, ikon, camAcik, camKart, camSatir, hap, kose } from "../ortak/parcalar.js";
 import { anahtarYol, seciliProje, yerelSpaceler, ajanMenusuAc } from "../ortak/proje.js";
 import { kapatIste } from "../ortak/kapat.js";
 import { bolmeDugmeleri } from "./bolme.js";
@@ -18,7 +18,7 @@ export default class Sekmeler {
   dugme(id, ad, tikla) {
     const t = renk();
     return Button.new(id).accessibility_label(ad)
-      .flex().flex_none().items_center().justify_center().size(28).rounded(kose("dugme")).cursor_pointer()
+      .flex().flex_none().items_center().justify_center().size(28).rounded(hap(28)).cursor_pointer()
       .border_1().border_color("#00000000").text_color(t.muted)
       .hover((s) => s.bg(t.hover).text_color(t.foreground)).focus((s) => s.border_color(t.odak))
       .on_click(tikla);
@@ -44,7 +44,7 @@ export default class Sekmeler {
     const satir = h_flex().id(`sekme-satir-${s.id}`).relative().flex_none().items_center().h(36).rounded(kose("dugme"))
       .when(s.active, (el) => el.bg(t.selected));
     // Etkin sekme tam haptır.
-    return camSatir(satir, s.active).rounded(kose("dugme")).hover((h) => h.bg(s.active ? t.selected : t.hover))
+    return camSatir(satir, s.active, kose("dugme")).hover((h) => h.bg(s.active ? t.selected : t.hover))
       .on_hover((ustunde, cx) => {
         const id = ustunde ? s.id : this.ustundeki === s.id ? null : this.ustundeki;
         if (id === this.ustundeki) return;
@@ -105,7 +105,7 @@ export default class Sekmeler {
         : uzak && !ogeler.length ? m("Bu makinede açık terminal yok.") : null;
     const serit = h_flex().size_full().min_w_0().items_center().px(12)
       .bg(t.zemin).border_b_1().border_color(t.border);
-    const dolu = camKart(serit)
+    const dolu = camKart(serit, { tur: "panel" })
       .child(div().w(0).flex_grow_1().min_w_0().h_full().overflow_hidden()
         .child(h_flex().id("sekme-serit").size_full().items_center().gap(4)
           .overflow_x_scrollbar().track_scroll(this.kaydir)

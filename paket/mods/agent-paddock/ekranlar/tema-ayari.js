@@ -6,7 +6,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, Button, Input, InputState, Slider, SliderState, SliderTrack, SliderIndicator, SliderThumb } from "gpui-base";
 import { appHome, checking, pickFiles, run, setShared, shared, theme } from "herdr";
 import { arkaUyarisi, gorselUzantisi, renkGecerli, SAYDAMLIK_EN_COK, temaEzilmis, TEMALAR, VARSAYILAN_SECIM, VURGULAR, ZEMINLER } from "../cekirdek/temalar.js";
-import { anahtar, camAlan, camSatir, dugme } from "../ortak/parcalar.js";
+import { anahtar, camAlan, camSatir, dugme, hap, kose } from "../ortak/parcalar.js";
 import { temaSec, temaSecimi, TEMA_HATA } from "../ortak/proje.js";
 import { renk, TEMA_GORSEL_HATA, TEMA_ONIZLEME } from "../ortak/tema.js";
 
@@ -72,7 +72,7 @@ export class TemaAyari {
     const secili = tema.id === secim.tema;
     return camSatir(Button.new(`tema-${tema.id}`).track_focus(this.odak[i])
       .accessibility_label(secili ? m("{ad}, seçili", { ad: m(tema.ad) }) : m(tema.ad))
-      .flex().flex_none().items_center().gap(12).h(36).px(8).rounded(8).cursor_pointer()
+      .flex().flex_none().items_center().gap(12).h(36).px(8).rounded(kose("satir")).cursor_pointer()
       .border_1().border_color("#00000000")
       .when(secili, (el) => el.bg(t.selected))
       .hover((s) => s.bg(secili ? t.selected : t.hover)).focus((s) => s.border_color(t.odak))
@@ -87,11 +87,11 @@ export class TemaAyari {
     const t = renk();
     const secili = secim.vurgu === vurgu;
     return Button.new(`vurgu-${ad}`).accessibility_label(secili ? m("{ad}, seçili", { ad }) : ad).tooltip(ad)
-      .flex().flex_none().items_center().justify_center().size(28).rounded(14).cursor_pointer()
+      .flex().flex_none().items_center().justify_center().size(28).rounded(hap(28, 14)).cursor_pointer()
       .border_1().border_color(secili ? t.foreground : "#00000000")
       .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak))
       .on_click((_e, cx) => this.sec({ vurgu }, cx))
-      .child(div().size(18).rounded(9).bg(renkKodu));
+      .child(div().size(18).rounded(hap(18, 9)).bg(renkKodu));
   }
 
   // Ok tuşları ±5, Home/End uçlar.
@@ -115,11 +115,11 @@ export class TemaAyari {
       ? Slider.new(durum).w_full().child(SliderTrack.new(durum).flex().items_center().h(24).w_full().cursor_pointer()
         .child(SliderIndicator.new(durum).relative().w_full().h(4).rounded(2).bg(t.track)
           .range_style((dolgu) => dolgu.rounded(2).bg(t.birincil))
-          .child(SliderThumb.new(durum).size(16).rounded(8).bg(t.foreground).ml(-8).top(-6))))
+          .child(SliderThumb.new(durum).size(16).rounded(hap(16, 8)).bg(t.foreground).ml(-8).top(-6))))
       : h_flex().items_center().h(24).w_full().child(div().relative().w_full().h(4).rounded(2).bg(t.track));
     return h_flex().flex_none().items_center().gap(12).when(!acik, (el) => el.opacity(0.45))
       .child(div().flex_none().child(ad))
-      .child(h_flex().id(kimlik).track_focus(odak).flex_1().min_w_0().px(8).rounded(4)
+      .child(h_flex().id(kimlik).track_focus(odak).flex_1().min_w_0().px(8).rounded(kose("cip"))
         .border_1().border_color("#00000000").focus((s) => s.border_color(t.odak))
         .accessibility_label(m(acik ? "{ad} %{n}" : "{ad} %{n}, kapalı", { ad, n: deger }))
         .when(acik, (el) => el.on_key_down((e, cx) => this.kaydiriciTusu(e, cx, alan, enCok)))
@@ -131,11 +131,11 @@ export class TemaAyari {
     const t = renk();
     const acik = secim.cam;
     const anahtari = Button.new("tema-cam").track_focus(this.camOdak).accessibility_label(m(acik ? "Cam efekti, açık" : "Cam efekti, kapalı"))
-      .flex().flex_none().items_center().when(acik, (el) => el.justify_end()).w(40).h(24).p(2).rounded(12).cursor_pointer()
+      .flex().flex_none().items_center().when(acik, (el) => el.justify_end()).w(40).h(24).p(2).rounded(hap(24, 12)).cursor_pointer()
       .border_1().border_color(acik ? "#00000000" : t.muted).bg(acik ? t.birincil : t.surface)
       .focus((s) => s.border_color(t.foreground))
       .on_click((_e, cx) => this.sec({ cam: !acik }, cx))
-      .child(div().size(18).rounded(9).bg(acik ? t.birincilYazi : t.muted));
+      .child(div().size(18).rounded(hap(18, 9)).bg(acik ? t.birincilYazi : t.muted));
     return [
       h_flex().flex_none().pt(8).items_center().justify_between().gap(12)
         .child(div().child(m("Cam efekti"))).child(anahtari),
@@ -202,7 +202,7 @@ export class TemaAyari {
         .child(this.nokta(null, m("Temanın rengi"), TEMALAR.find((x) => x.id === secim.tema).vurgu, secim))
         .children(VURGULAR.map(([kod, ad]) => this.nokta(kod, m(ad), kod, secim))))
       .child(h_flex().flex_none().gap(8).items_center()
-        .child(camAlan(h_flex().flex_1().h(36).px(8).items_center().rounded(8).border_1().border_color(t.border).bg(t.sayfa)
+        .child(camAlan(h_flex().flex_1().h(36).px(8).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.sayfa)
           .child(Input.new(this.kod).w_full())))
         .child(dugme("vurgu-uygula", m("Uygula"), (cx) => this.koduUygula(cx))))
       .when(Boolean(this.hata ?? shared(TEMA_HATA)), (el) => el.child(div().text_size(13).text_color(t.blocked)

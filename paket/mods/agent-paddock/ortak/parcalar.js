@@ -14,8 +14,9 @@ export const ikon = (ad, boyut = 16) => svg(`mods/agent-paddock/ekranlar/ikon/${
 export const suruklemesiz = (el) => el.on_mouse_down("left", (_e, cx) => cx.stop_propagation());
 
 export const camAcik = () => secimCoz(shared(TEMA)).cam;
+/** Cam kapalıyken ekran dolu panelde durur: içerik kenara yapışmasın. */
+export const sayfaDolgusu = () => (camAcik() ? 0 : 16);
 
-const CAM_KOSE = 18;
 const PARLAK = "#ffffff73";
 const SONUK = "#ffffff12";
 
@@ -41,47 +42,51 @@ function camKenari(el, r) {
 
 /** Yüzen cam yüzey (menü paneli, üst çubuk kapsülleri). Cam kapalıysa öğe olduğu gibi döner.
  *  Kenarlık saydamlaşır ama kalır: üzerine gelme ve odak onu yine boyar. */
-export function camYuzey(el, kose = CAM_KOSE) {
+export function camYuzey(el, r = kose("panel")) {
   if (!camAcik()) return el;
   const secim = shared(TEMA);
-  return camKenari(el.rounded(kose).bg(camZemini(secim, shared(TEMA_ONIZLEME) ?? undefined))
-    .border_color("#00000000"), kose);
+  return camKenari(el.rounded(r).bg(camZemini(secim, shared(TEMA_ONIZLEME) ?? undefined))
+    .border_color("#00000000"), r);
 }
 
 /** Açılır pencere: zemini dolu kalır (bulanıklık yok), köşe ve kenar ışığı camdır.
  *  cerceve: anlam taşıyan kenarlık (bildirimin turuncusu) korunur. */
 export function camPencere(el, { cerceve = false } = {}) {
   if (!camAcik()) return el;
-  const yuvarlak = el.rounded(CAM_KOSE);
-  return camKenari(cerceve ? yuvarlak : yuvarlak.border_color("#00000000"), CAM_KOSE);
+  const yuvarlak = el.rounded(kose("panel"));
+  return camKenari(cerceve ? yuvarlak : yuvarlak.border_color("#00000000"), kose("panel"));
 }
 
-// Köşeler: [cam açık, kapalı]. Açıkken 36 px düğme tam haptır.
-const KOSE = { dugme: [18, 8], alan: [14, 8], satir: [14, 4], cip: [10, 4], kart: [16, 12] };
+// Köşeler: [cam açık, kapalı]. İç köşe = dış köşe − aradaki dolgu; dıştan büyük olmaz (haplar hariç).
+// panel: menü, pano sütunu, satır listesi taşıyan kart, açılır pencere. icKart: panel ya da kart içindeki kart.
+const KOSE = {
+  panel: [20, 12], kart: [16, 12], icKart: [12, 8], satir: [12, 8], acilir: [16, 8], cip: [8, 4], dugme: [18, 8], alan: [18, 8],
+};
 export const kose = (tur) => KOSE[tur][camAcik() ? 0 : 1];
+/** Tam hap: köşe boyun yarısı. kapali: cam kapalıyken köşe. */
+export const hap = (boy, kapali = 8) => (camAcik() ? boy / 2 : kapali);
 
 // Küçük ve çok tekrarlanan öğelerin parlaması: tek 1 px üst çizgi, paint_path yok.
 const ustParlama = (el, r) => el.child(div().absolute().top(0).left(r).right(r).h(1).bg("#ffffff24"));
 
 /** Yarı saydam ama okunur kart. Öğenin bg/rounded/border ayarlarından SONRA çağrılır.
  *  Cam kapalıyken (aşağıdakilerin hepsinde de) öğe olduğu gibi döner. */
-export function camKart(el, { secili = false, uyari = false } = {}) {
+export function camKart(el, { secili = false, uyari = false, tur = "kart" } = {}) {
   if (!camAcik()) return el;
-  const r = kose("kart");
+  const r = kose(tur);
   return ustParlama(el.rounded(r).bg(kartZemini(shared(TEMA), uyari ? "blok" : secili ? "secili" : "kart"))
     .border_color(uyari ? renk().blockKenar : "#ffffff14"), r);
 }
 
 /** Giriş alanı: koyu iç zemin, yuvarlak köşe. Kenarlık öğede kalır (odak görünür). */
-export function camAlan(el) {
+export function camAlan(el, r = kose("alan")) {
   if (!camAcik()) return el;
-  return el.rounded(kose("alan")).bg(`${renk().zemin}cc`);
+  return el.rounded(r).bg(`${renk().zemin}cc`);
 }
 
 /** Liste ya da sekme satırı. */
-export function camSatir(el, secili = false) {
+export function camSatir(el, secili = false, r = kose("satir")) {
   if (!camAcik()) return el;
-  const r = kose("satir");
   const satir = el.rounded(r);
   return secili ? ustParlama(satir.bg("#ffffff24"), r) : satir;
 }
@@ -93,10 +98,10 @@ export const camGrup = (el, r = 24) => camYuzey(el, r);
 export const camBolum = (el, dolgu = 16) => (camAcik() ? camKart(el.p(dolgu).border_1()) : el);
 
 /** Kart dışında duran başlık ya da not: masaüstü ve görsel zemininde arkasına küçük hap koyar.
- *  Eksi boşluk yazının yerini korur. */
+ *  Hap içeriden başlar: kaydırılan sayfanın kenarında kırpılmaz. */
 export function camEtiket(el) {
   const zemin = etiketZemini(shared(TEMA));
-  return zemin ? el.px(8).mx(-8).py(2).my(-2).rounded(12).bg(zemin) : el;
+  return zemin ? el.px(8).py(2).my(-2).rounded(hap(24)).bg(zemin) : el;
 }
 
 /** Kart dışında duran soluk not. Manzarada soluk renk yetmeyebilir: ana yazı rengiyle yazılır. */
@@ -176,14 +181,14 @@ export function ajanCipi(id, { arac, ad, durum, etiket, ipucu, bas = null }) {
     })
     .flex().items_center().gap(8).min_w_0().h(28).px(8).rounded(kose("cip")).cursor_pointer()
     .border_1().border_color("#00000000").text_size(13).line_height("20px").text_color(t.foreground)
-    .bg(bekliyor ? t.blockbg : t.selected)
+    .bg(bekliyor ? t.blockbg : camAcik() ? "#ffffff14" : t.selected)
     .hover((s) => s.bg(t.cipUstu)).focus((s) => s.border_color(t.odak))
     .accessibility_label(etiket ?? `${ARAC_AD[arac] ?? m("Ajan")}, ${ad}, ${m(DURUM_AD[durum] ?? "Açık")}${ipucu ? `, ${ipucu}` : ""}`)
     .when(Boolean(ipucu), (el) => el.tooltip(ipucu))
     .child(aracKaresi(arac))
     .child(div().flex_1().min_w_0().truncate().child(ad))
     .child(durum === "idle" || !t[durum] ? nokta.bg(t.idle) : nokta.bg(t[durum]));
-  return camAcik() ? ustParlama(cip, kose("cip")) : cip;
+  return cip;
 }
 
 // Metin bağlantısı: altı çizili, sessiz.
@@ -196,13 +201,13 @@ export function baglanti(id, metin, tikla) {
 }
 
 // Boş ve hata halleri: ne olduğu ve ne yapılacağı.
-export function mesaj(ust, alt, { hata = false, eylem = null } = {}) {
+export function mesaj(ust, alt, { hata = false, eylem = null, tur = "kart" } = {}) {
   const t = renk();
-  return camKart(v_flex().gap(4).p(16).rounded(12).border_1().border_dashed().border_color(t.muted)
+  return camKart(v_flex().gap(4).p(16).rounded(kose(tur)).border_1().border_dashed().border_color(t.muted)
     .line_height("20px")
     .child(div().font_medium().text_color(hata ? t.blocked : t.foreground).child(ust))
     .child(div().text_color(t.muted).child(alt))
-    .when(Boolean(eylem), (el) => el.child(h_flex().pt(8).child(eylem))));
+    .when(Boolean(eylem), (el) => el.child(h_flex().pt(8).child(eylem))), { tur });
 }
 
 export function iskelet() {
@@ -220,7 +225,7 @@ export function anahtar(id, secenekler, secili, sec, { sola = false } = {}) {
   return h_flex().id(id).gap(4).p(4).rounded(kose("dugme")).bg(cam ? "#00000050" : t.surface)
     .children(secenekler.map(([deger, ad]) =>
       suruklemesiz(Button.new(`${id}-${deger}`))
-        .flex().flex_1().items_center().when(sola, (el) => el.justify_start()).when(!sola, (el) => el.justify_center()).h(28).px(12).rounded(cam ? 14 : 4).cursor_pointer()
+        .flex().flex_1().items_center().when(sola, (el) => el.justify_start()).when(!sola, (el) => el.justify_center()).h(28).px(12).rounded(hap(28, 4)).cursor_pointer()
         .text_size(13).line_height("20px").text_color(deger === secili ? t.foreground : t.muted)
         .when(deger === secili, (el) => el.bg(cam ? "#ffffff2e" : t.selected))
         .border_1().border_color("#00000000")
@@ -285,7 +290,7 @@ export class Secici {
     const t = renk();
     const metin = secenekler.find(([deger]) => deger === secili)?.[1] ?? bos;
     const tetik = camAlan(Button.new(id).accessibility_label(`${ad}: ${metin}`)
-      .flex().items_center().gap(8).w_full().h(36).px(12).rounded(OLCU.kose).border_1().border_color(t.border)
+      .flex().items_center().gap(8).w_full().h(36).px(12).rounded(kose("alan")).border_1().border_color(t.border)
       .bg(t.raised).text_size(14).text_color(t.foreground)
       .when(!kapali, (el) => el.cursor_pointer().hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak)))
       .when(kapali, (el) => el.disabled(true).opacity(0.45))
@@ -297,11 +302,11 @@ export class Secici {
     const acik = this.acik === id;
     if (acik) this.guncel = secenekler;
     const liste = v_flex().id(`${id}-liste`).track_focus(this.odak).w(this.eni.get(id) ?? 240).max_h(LISTE_BOYU)
-      .overflow_y_scroll().track_scroll(this.kaydir).p(4).rounded(kose("alan")).border_1().border_color(t.border).bg(t.popover)
+      .overflow_y_scroll().track_scroll(this.kaydir).p(4).rounded(kose("acilir")).border_1().border_color(t.border).bg(t.popover)
       .text_size(14).line_height("20px").text_color(t.foreground)
       .on_key_down((e, cx) => this.tus(e, cx, sec))
       .children(secenekler.map(([deger, adi], i) => camSatir(Button.new(`${id}-${i}`)
-        .flex().flex_none().items_center().justify_start().w_full().h(SATIR).px(8).rounded(4).cursor_pointer()
+        .flex().flex_none().items_center().justify_start().w_full().h(SATIR).px(8).rounded(kose("satir")).cursor_pointer()
         .accessibility_label(deger === secili ? m("{ad}, seçili", { ad: adi }) : adi)
         .border_1().border_color(deger === this.vurgu ? t.odak : "#00000000")
         .when(deger === secili, (el) => el.bg(t.selected))
@@ -328,16 +333,16 @@ export class Secici {
 }
 
 // Henüz yazılmamış ekranların boş hali.
-export const bosEkran = (ust, alt) => div().size_full().p(OLCU.bosluk).child(mesaj(ust, alt));
+export const bosEkran = (ust, alt) => div().size_full().child(mesaj(ust, alt));
 
 export function talimatKutusu(talimat, dosya, onayla, vazgec) {
   const t = renk();
-  return camKart(v_flex().gap(8).p(8).rounded(4).border_1().border_color(t.border)
+  return camKart(v_flex().gap(8).p(8).rounded(kose("icKart")).border_1().border_color(t.border)
     .child(baslik(m("Proje talimatını onayla")))
     .child(div().text_size(13).text_color(t.muted).child(dosya))
     .child(v_flex().id("proje-talimat").max_h(160).overflow_y_scrollbar()
       .child(div().text_size(13).child(talimat)))
-    .child(h_flex().gap(4).flex_wrap()
+    .child(h_flex().gap(8).flex_wrap()
       .child(dugme("talimat-onayla", m("Onayla ve başlat"), onayla, { birincil: true }))
-      .child(dugme("talimat-vazgec", m("Vazgeç"), vazgec))));
+      .child(dugme("talimat-vazgec", m("Vazgeç"), vazgec))), { tur: "icKart" });
 }

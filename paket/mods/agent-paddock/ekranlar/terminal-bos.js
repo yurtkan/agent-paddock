@@ -103,7 +103,7 @@ class TerminalSoru {
     const { soru } = kayit.gorev;
     const kapali = this.mesgul.has(id);
     return camKart(v_flex().id(SERIT).size_full().min_h(0).bg(t.blockbg).overflow_y_scrollbar(), { uyari: true })
-      .child(v_flex().flex_none().gap(12).px(20).py(16).when(!camAcik(), (el) => el.border_t_1().border_color(t.blockCizgi))
+      .child(v_flex().flex_none().gap(12).px(16).py(16).when(!camAcik(), (el) => el.border_t_1().border_color(t.blockCizgi))
         .on_size_change(({ height }, cx) => {
           const boy = Math.min(200, Math.ceil(height / settings().zoom));
           cx.spawn(async (cx) => {
@@ -175,6 +175,6 @@ export default class TerminalBos {
   }
 
   render(cx) {
-    return this.serit ? this.serit.render(cx) : div().size_full().p(20).bg(renk().terminal).child(this.icerik());
+    return this.serit ? this.serit.render(cx) : div().size_full().p(16).bg(renk().terminal).child(this.icerik());
   }
 }

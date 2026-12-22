@@ -9,7 +9,7 @@ import { ayarAc, MENU_ALT } from "../ortak/ayarlar.js";
 import { yerelTumAjanlar } from "../ortak/yanit.js";
 import { ajanaGit, araCanli, araKapandi, araKapat, goreveGit } from "../ortak/git.js";
 import { DURUM_AD, renk } from "../ortak/tema.js";
-import { ajanAdi, ajanDurumu, camPencere, camAlan, camSatir, kose } from "../ortak/parcalar.js";
+import { ajanAdi, ajanDurumu, camPencere, camAlan, camSatir, hap, kose } from "../ortak/parcalar.js";
 
 const ASAMA_AD = { plan: "Plan", yapiliyor: "Yapılıyor", denetim: "Denetim", bekliyor: "Seni bekliyor", bitti: "Bitti" };
 
@@ -127,15 +127,15 @@ export default class Ara {
     const t = renk();
     const sonuclar = this.sonuclar();
     const { durum, hatalar } = this.erisim.oku();
-    const kutu = camPencere(v_flex().id("ara").track_focus(this.odak).h(450).min_h(0).p(8).rounded(12)
+    const kutu = camPencere(v_flex().id("ara").track_focus(this.odak).h(450).min_h(0).p(8).rounded(kose("panel"))
       .border_1().border_color(t.border).bg(t.popover).text_color(t.foreground)
       .text_size(14).line_height("20px")
       .on_key_down((e, cx) => this.tus(e, cx))
-      .child(camAlan(h_flex().flex_none().h(44).px(12).mb(8).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.popover))
+      .child(camAlan(h_flex().flex_none().h(44).px(12).mb(8).items_center().rounded(hap(44)).border_1().border_color(t.border).bg(t.popover), hap(44))
         .child(Input.new(this.girdi).w_full().text_size(16)))
       .child(v_flex().id("ara-sonuclar").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.kaydir)
-        .children(sonuclar.map((s, i) => camSatir(Button.new(`ara-${i}`).h(40).flex().flex_none().items_center().gap(12).px(12)
-          .rounded(kose("dugme")).bg(i === this.secili ? t.selected : t.popover), i === this.secili)
+        .children(sonuclar.map((s, i) => camSatir(Button.new(`ara-${i}`).h(40).flex().flex_none().items_center().gap(12).px(8)
+          .rounded(kose("satir")).bg(i === this.secili ? t.selected : t.popover), i === this.secili)
           .hover((el) => el.bg(t.hover)).cursor_pointer()
           .on_click((_e, cx) => this.git(s, cx))
           .child(div().flex_1().min_w_0().truncate().child(s.ad))

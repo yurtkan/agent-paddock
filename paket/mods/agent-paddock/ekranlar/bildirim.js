@@ -139,7 +139,7 @@ export default class Bildirim {
         { birincil: i === 0, kapali })
         .h_auto().min_h(36).max_w_full().py(4).accessibility_label(s));
 
-    const kart = camPencere(v_flex().id("bildirim").w(width).max_h(azamiBoy).rounded(12).overflow_hidden()
+    const kart = camPencere(v_flex().id("bildirim").w(width).max_h(azamiBoy).rounded(kose("panel")).overflow_hidden()
       .border_1().border_color(t.blockKenar).bg(t.popover).text_color(t.foreground).text_size(14).line_height("20px")
       .when(olculuyor, (el) => el.opacity(0))
       .on_size_change(({ height }) => {

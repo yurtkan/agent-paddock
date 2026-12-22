@@ -17,7 +17,8 @@ const moduller = {
   "../ortak/proje.js": proje,
   "./kota.js": modul("export const nodeCalistir = null;"),
   "../ortak/tema.js": modul("export const renk = null, OLCU = {};"),
-  "../ortak/parcalar.js": modul("export const dugme = null, anahtar = null, baslik = null, ikon = null, mesaj = null, iskelet = null, camPencere = null, camAlan = null, kose = () => 8;"),
+  "./tema.js": modul("export const OLCU = {};"),
+  "../ortak/parcalar.js": modul("export const dugme = null, anahtar = null, baslik = null, ikon = null, mesaj = null, iskelet = null, camPencere = null, camAlan = null, hap = () => 8, kose = () => 8;"),
   "./nobet.js": modul('export const surenler = ["istek", "suruyor", "aciliyor"];'),
 };
 
@@ -54,7 +55,7 @@ test("makine menüsü geçici kayıtları atar ve zoom ölçeğinde düğmenin �
   assert.deepEqual(acilan[0].props.adlar, [null, "s1", "s2"]);
   assert.equal(acilan[0].width, 220);
   assert.equal(acilan[0].height, 187);
-  assert.deepEqual(acilan[0].at, { x: 18, y: 900 - (52 + 187) * 1.5 });
+  assert.deepEqual(acilan[0].at, { x: 30, y: 900 - (60 + 187) * 1.5 });
 
   taklit.hc = async () => ({ code: 0, stdout: JSON.stringify({ machines: Array.from({ length: 20 }, (_, i) => ({ name: `s${i}` })) }) });
   makineMenuAc(cx);

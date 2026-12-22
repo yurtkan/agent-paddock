@@ -7,7 +7,7 @@ import { karsitlik } from "../cekirdek/temalar.js";
 import { kullanimAyari } from "./ayarlar.js";
 import { kotaDurumu, kullanimYenilenmeSozu, olcumYasi, olcumZamani, sinirDolu, sureOnce, yenilenmeGecti } from "../cekirdek/sure.js";
 import { kotaOkunuyor, kotaVerisi, kotaYenile } from "./kota-veri.js";
-import { aracKaresi, baslik, ikon, kose, mesaj } from "./parcalar.js";
+import { aracKaresi, baslik, hap, ikon, mesaj } from "./parcalar.js";
 import { ARAC_AD, KOTA_AD, renk } from "./tema.js";
 
 export function kotaNotu(metin, uyari = false) {
@@ -130,7 +130,7 @@ export function kotaBasligi(ekran, ad, simdi = Date.now()) {
     return yas ? [`${arac.ad ?? ARAC_AD[arac.id]}: ${yas}`] : [];
   });
   const ipucu = [m("Yenile"), ...olcumler].join(" · ");
-  const denetim = Button.new("kota-yenile").w(24).h(ekran === "kullanim" ? 20 : 24).flex_none().flex().items_center().justify_center().rounded(kose("cip"))
+  const denetim = Button.new("kota-yenile").w(24).h(ekran === "kullanim" ? 20 : 24).flex_none().flex().items_center().justify_center().rounded(hap(24, 4))
     .accessibility_label(m("Yenile")).tooltip(ipucu).text_color(t.foreground).disabled(kapali)
     .when(kapali, (el) => el.opacity(0.45))
     .when(!kapali, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).focus((s) => s.bg(t.selected)))
@@ -165,7 +165,7 @@ export function kotaIcerigi(simdi, kisa, sutun = false) {
     return govde.child(mesaj(m("Gösterilecek araç yok"), m("Paddock ayarlarının Kullanım sekmesinden bir araç seç.")));
   }
 
-  const liste = (sutun ? h_flex().items_start() : v_flex()).gap(kisa ? 20 : 32);
+  const liste = (sutun ? h_flex().items_start() : v_flex()).gap(kisa ? 16 : 24);
   for (const arac of araclar) {
     const { eski, kayit: veriKaydi } = kotaKaydi(arac, veri.hata);
     const yas = olcumYasi(veriKaydi?.veriZamani, simdi);

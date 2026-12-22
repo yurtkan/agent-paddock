@@ -21,7 +21,7 @@ import { bekleyenler } from "../ortak/bildirimler.js";
 import {
   anahtarYol, duzendekiEkran, ekranaGit, etkinEkran, listeDurumu, platform, projeAdi, projeler, seciliProje, yeniProjeAc, yerelSpaceler, yiginda } from "../ortak/proje.js";
 import { ajanBul, bagliAjanDurumu, IZINDE, projeAjani, projeAjanTerminalleri, soruYanitla, yerelTumAjanlar } from "../ortak/yanit.js";
-import { ajanAdi, ajanCipi, aracAdi, aracKaresi, baglanti, baslik, dugme, ikon, iskelet, mesaj, talimatKutusu, Secici, camAcik, camAlan, camKart, camSatir, kose } from "../ortak/parcalar.js";
+import { ajanAdi, ajanCipi, aracAdi, aracKaresi, baglanti, baslik, dugme, ikon, iskelet, mesaj, talimatKutusu, Secici, camAcik, camAlan, camKart, camSatir, hap, kose, sayfaDolgusu } from "../ortak/parcalar.js";
 import { ARAC_AD, OLCU, renk } from "../ortak/tema.js";
 
 const SUTUNLAR = [["plan", "Plan"], ["yapiliyor", "Yapılıyor"], ["denetim", "Denetim"], ["bekliyor", "Seni bekliyor"], ["bitti", "Bitti"]];
@@ -69,11 +69,11 @@ function secenek(id, metin, secili, tikla, { kapali = false, arac = null } = {})
     .when(kapali, (el) => el.disabled(true).opacity(0.45))
     .when(Boolean(arac), (el) => el.child(aracKaresi(arac)))
     .child(div().max_w(280).truncate().child(metin));
-  return camSatir(oge, secili);
+  return camSatir(oge, secili, kose("cip"));
 }
 
 const etiket = (metin) => div().text_size(13).text_color(renk().muted).child(metin);
-const sira = () => h_flex().flex_wrap().gap(4);
+const sira = () => h_flex().flex_wrap().gap(8);
 
 export default class Gorevler {
   init(cx) {
@@ -179,8 +179,8 @@ export default class Gorevler {
     let hedef = null;
     if (terminalAcik() && this.icerikBoyu) {
       const boy = globalThis.window.viewport_size().height / (settings().zoom ?? 1);
-      // 56 üst çubuk, 8 alt boşluk, 12 aralık, 295 terminal.
-      hedef = Math.round(Math.max(120, Math.min(this.icerikBoyu + OLCU.bosluk, boy - 371)));
+      // Üst çubuk, alt kenar payı, pano ile terminal arası 12 ve 271 px terminal.
+      hedef = Math.round(Math.max(120, Math.min(this.icerikBoyu + 2 * sayfaDolgusu(), boy - (OLCU.ust + 2 * OLCU.kenar + 271))));
     }
     if (hedef === null ? simdiki === null : simdiki !== null && Math.abs(hedef - simdiki) <= 1) return;
     try {
@@ -695,9 +695,9 @@ export default class Gorevler {
       });
     const odak = this.odak.get(anahtarOdak(yol, gorev.no, gorev.asama));
     if (odak) ac = ac.track_focus(odak);
-    const zemin = v_flex().id(`kart-${a}`).flex_none().p(12).rounded(kose("alan")).bg(t.raised).border_1().border_color(t.border);
+    const zemin = v_flex().id(`kart-${a}`).flex_none().p(12).rounded(kose("icKart")).bg(t.raised).border_1().border_color(t.border);
     // Kart, sütunun camından bir ton açık durur; seçim kenarlığı onun üstüne yazılır.
-    return camKart(zemin, { secili: true })
+    return camKart(zemin, { secili: true, tur: "icKart" })
       .when(Boolean(secili || hedef), (el) => el.border_color(t.accent))
       .hover((s) => s.border_color(secili || hedef ? t.accent : t.muted))
       .when(hedef, (el) => el.border_dashed())
@@ -726,11 +726,11 @@ export default class Gorevler {
       .when(!ajanlar.length, (el) => el.child(div().pt(8).text_size(13).text_color(t.muted)
         .child(gorev.yazan ? m(gorev.asama === "bitti" ? "Yazan: {arac}" : "Yazacak: {arac}", { arac: aracAdi(gorev.yazan) }) : m("Yazan seçilmedi"))))
       .when(Boolean(bekleyen), (el) => el.child(div().pt(8).text_size(13).text_color(t.blocked).child(m("Önce T-{no} bitmeli", { no: bekleyen }))))
-      .when(devam.length > 0, (el) => el.child(v_flex().pt(8).gap(4).children(devam)))
+      .when(devam.length > 0, (el) => el.child(v_flex().pt(8).gap(8).children(devam)))
       .when(this.baslayan.has(a), (el) => el.child(div().pt(8).text_size(13).text_color(t.accent).child(m("Başlıyor…"))))
       .when(Boolean(gorev.soru), (el) => el
         .child(div().py(8).text_size(13).text_color(t.foreground).child(gorev.soru.metin))
-        .child(v_flex().pt(4).gap(4).children(gorev.soru.secenekler.length
+        .child(v_flex().pt(4).gap(8).children(gorev.soru.secenekler.length
           ? gorev.soru.secenekler.map((s, i) => this.kartDugmesi(dugme(`kart-yanit-${a}-${i}`, div().min_w_0().child(s),
             (cx) => this.yanitGonder(cx, k, s, soruAdresi), { birincil: i === 0, kapali: this.mesgul.has(a) })).accessibility_label(s))
           : [this.kartDugmesi(dugme(`kart-yaz-${a}`, m("Yanıt yaz"), (cx) => this.sec(k, cx)))])))
@@ -747,9 +747,9 @@ export default class Gorevler {
     const s = this.tasima;
     const hedef = s?.aktif && !s.ajan && s.hedef === asama;
     const sira = asama === "bekliyor";
-    const zemin = v_flex().id(`sutun-${asama}`).flex_1().flex_basis(0).min_w(160).py(12).px(8).rounded(12).bg(t.surface)
+    const zemin = v_flex().id(`sutun-${asama}`).flex_1().flex_basis(0).min_w(160).p(8).rounded(kose("panel")).bg(t.surface)
       .border_1().border_color("#00000000");
-    return camKart(zemin)
+    return camKart(zemin, { tur: "panel" })
       .when(Boolean(hedef || sira), (el) => el.border_color(hedef ? t.accent : t.sutunSira))
       .when(hedef, (el) => el.border_dashed())
       .on_window_mouse_move((e, cx) => {
@@ -781,14 +781,14 @@ export default class Gorevler {
     // Onay isteğinde sıra "Onaylayan"da; ara soruda sorulduğu aşamada kalır.
     const n = !soruyor ? ADIM[gorev.asama] : onayBekliyor(gorev) ? 3 : ADIM[onceki];
     const adimlar = [["Planlayan", m("Yönetici")], ["Yazan", aracAdi(gorev.yazan)], ["Denetleyen", aracAdi(gorev.denetleyen)], ["Onaylayan", m("Sen")]];
-    return v_flex().pt(8).pb(32).children(adimlar.map(([rol, kim], i) => {
+    return v_flex().pt(8).pb(24).children(adimlar.map(([rol, kim], i) => {
       const bitti = i < n;
       const simdi = i === n;
       const c = bitti ? t.done : simdi ? (soruyor ? t.blocked : t.accent) : t.muted;
       const son = i === adimlar.length - 1;
       return h_flex().items_stretch().gap(8)
         .child(v_flex().w(20).flex_none().items_center().pt(4)
-          .child(div().size(12).flex_none().rounded(8).border_2().border_color(c).when(bitti || simdi, (el) => el.bg(c)))
+          .child(div().size(12).flex_none().rounded(hap(12, 6)).border_2().border_color(c).when(bitti || simdi, (el) => el.bg(c)))
           .when(!son, (el) => el.child(div().flex_1().w(2).mt(4).bg(t.track))))
         .child(v_flex().flex_1().min_w_0().when(!son, (el) => el.pb(16))
           .child(div().child(m(rol)))
@@ -819,7 +819,7 @@ export default class Gorevler {
       .child(div().w(80).flex_none().py(8).text_color(t.muted).child(ad))
       .child(div().flex_1().min_w_0().child(icerik));
     const altBaslik = (metin) => div().font_medium().child(metin);
-    return camKart(v_flex().id("gorev-ayrinti").flex_none().p(16).rounded(12).bg(t.raised).border_1().border_color(t.border))
+    return camKart(v_flex().id("gorev-ayrinti").flex_none().p(16).rounded(kose("kart")).bg(t.raised).border_1().border_color(t.border))
       .child(baslik(gorev.ad))
       .child(v_flex().gap(8).py(16).text_size(13)
         .child(satir(m("Aşama"), this.secici("asama", m("Aşama"), SUTUNLAR.map(([k, ad]) => [k, m(ad)]), gorev.asama, (asama, cx) => this.tasi(cx, k, asama), { kapali: mesgul })))
@@ -830,7 +830,7 @@ export default class Gorevler {
         .when(!yazan && gorev.asama !== "bitti" && ajanlar.length > 0, (el) => el.child(satir(m("Ajan"),
           this.secici("ajan-bagla", m("Ajan"), ajanlar.map((x) => [x.address, secimAdi(x)]), null,
             (adres, cx) => this.ajanBagla(cx, k, ajanlar.find((x) => x.address === adres)), { kapali: mesgul, bos: m("Ajan bağla") })))))
-      .when(Boolean(gorev.soru), (el) => el.child(v_flex().gap(8).p(12).mb(16).rounded(kose("alan")).bg(t.blockbg)
+      .when(Boolean(gorev.soru), (el) => el.child(v_flex().gap(8).p(12).mb(16).rounded(kose("icKart")).bg(t.blockbg)
         .child(etiket(soruAdresi ? m("{ajan} soruyor", { ajan: ajanAdi(soruAdresi) }) : m("Ajan bağlı değil")))
         .child(div().font_medium().child(gorev.soru.metin))
         .child(sira().children(gorev.soru.secenekler.map((s, i) => dugme(`yanit-${i}`, div().min_w_0().child(s),
@@ -840,7 +840,7 @@ export default class Gorevler {
           .child(dugme("yanit-gonder", m("Gönder"), (cx) => this.serbestYanit(cx, yanitKarti.anahtar), { kapali: mesgul }))
           .when(this.kartHata.get(a) === IZINDE && Boolean(soran), (el) => el
             .child(dugme("yanit-terminal", terminalYazisi(soran), (cx) => this.terminalAc(cx, soran)))))))
-      .when(this.kartHata.has(a), (el) => el.child(mesaj(m("İşlem yapılamadı"), this.kartHata.get(a), { hata: true }).mb(16)))
+      .when(this.kartHata.has(a), (el) => el.child(mesaj(m("İşlem yapılamadı"), this.kartHata.get(a), { hata: true, tur: "icKart" }).mb(16)))
       .child(altBaslik(m("İş devri")))
       .child(this.adimlarListesi(gorev))
       .when(Boolean(sonraki), (el) => el.child(sira().pb(16).child(dugme("sonraki", m(sonraki[1]),
@@ -891,9 +891,11 @@ export default class Gorevler {
           : sira().child(baglanti("sil", m("Görevi sil"), (cx) => { this.silOnay = true; cx.notify(); }))));
   }
 
-  alan(girdi) {
+  // cok: çok satırlı alan hap değil, iç kart köşesi alır.
+  alan(girdi, cok = false) {
     const t = renk();
-    return camAlan(h_flex().min_h(36).px(12).py(4).items_center().rounded(kose("alan")).border_1().border_color(t.border).bg(t.raised))
+    const r = kose(cok ? "icKart" : "alan");
+    return camAlan(h_flex().min_h(36).px(12).py(4).items_center().rounded(r).border_1().border_color(t.border).bg(t.raised), r)
       .child(girdi.flex_1().text_color(t.foreground));
   }
 
@@ -917,10 +919,10 @@ export default class Gorevler {
         .child(dugme("form-ayrinti", m("Ayrıntı"), (cx) => { this.ayrintiAcik = !this.ayrintiAcik; cx.notify(); })
           .aria_selected(this.ayrintiAcik)))
       .when(form.yukleniyor, (el) => el.child(etiket(m("Proje ayarları okunuyor…"))))
-      .when(Boolean(form.ayarHata), (el) => el.child(mesaj(m("Proje ayarları okunamadı"), form.ayarHata, { hata: true })))
-      .when(Boolean(form.hata), (el) => el.child(mesaj(m("Görev eklenemedi"), form.hata, { hata: true })))
-      .when(this.ayrintiAcik && !form.yukleniyor && !form.ayarHata, (el) => el.child(camKart(v_flex().gap(8).p(16).rounded(12)
-        .bg(t.surface).border_1().border_color(t.border))
+      .when(Boolean(form.ayarHata), (el) => el.child(mesaj(m("Proje ayarları okunamadı"), form.ayarHata, { hata: true, tur: "icKart" })))
+      .when(Boolean(form.hata), (el) => el.child(mesaj(m("Görev eklenemedi"), form.hata, { hata: true, tur: "icKart" })))
+      .when(this.ayrintiAcik && !form.yukleniyor && !form.ayarHata, (el) => el.child(camKart(v_flex().gap(8).p(16).rounded(kose("icKart"))
+        .bg(t.surface).border_1().border_color(t.border), { tur: "icKart" })
         .child(etiket(m("Yazan")))
         .child(secim("yazan", (x) => {
           form.yazan = x;
@@ -936,9 +938,9 @@ export default class Gorevler {
             cx.notify();
           })))))
         .child(etiket(m("Ölçütler")))
-        .child(this.alan(Textarea.new(this.olcutler).h(96)))));
+        .child(this.alan(Textarea.new(this.olcutler).h(96), true))));
     // Cam açıkken form duvar kâğıdının üstünde durmasın.
-    return camAcik() ? camKart(govde.p(12).mb(12)) : govde;
+    return camAcik() ? camKart(govde.p(16).mb(12)) : govde;
   }
 
   // Bir göreve bağlı olmayan, başka ajan da yönetmeyen ajanlar.
@@ -952,7 +954,7 @@ export default class Gorevler {
     const yoneten = new Set(tumu.map((a) => a.parent));
     const liste = tumu.filter((a) => spaceler.has(a.space) && programAraci(a.program) && !bagli.has(a.address) && !yoneten.has(a.address));
     if (!liste.length) return null;
-    const serit = h_flex().id("serbest").flex_none().flex_wrap().items_center().gap(12).px(12).py(8).mb(12).rounded(kose("alan"))
+    const serit = h_flex().id("serbest").flex_none().flex_wrap().items_center().gap(12).px(12).py(8).mb(12).rounded(kose("kart"))
       .border_1().border_color(t.muted).text_size(13);
     return camKart(serit).border_dashed().border_color(t.muted)
       .child(m("Göreve bağlı değil"))
@@ -976,9 +978,9 @@ export default class Gorevler {
         eylem: dugme("gorev-proje", m("Yeni proje ekle"), () => yeniProjeAc(), { birincil: true }),
       });
     const boy = globalThis.window.viewport_size().height / settings().zoom;
-    return h_flex().id("pano").w_full().min_w_0().gap(12).pb(8)
+    return h_flex().id("pano").w_full().min_w_0().gap(12)
       // Pano'da sütunlar eşit boydadır; Bölünmüş'te her biri kendi içeriği kadar.
-      .when(terminalAcik(), (el) => el.items_start()).when(!terminalAcik(), (el) => el.items_stretch()).min_h(Math.round(terminalAcik() ? 248 : Math.min(560, boy * 0.64)) + 8)
+      .when(terminalAcik(), (el) => el.items_start()).when(!terminalAcik(), (el) => el.items_stretch()).min_h(Math.round(terminalAcik() ? 248 : Math.min(560, boy * 0.64)))
       .overflow_x_scroll()
       .children(SUTUNLAR.map((s) => this.sutun(s, veri.gorevler.filter((k) => k.gorev.asama === s[0]), !secili)));
   }
@@ -996,10 +998,10 @@ export default class Gorevler {
     this.cizilenYanitKarti = null;
     this.dizinle();
     // Dar pencerede ayrıntı panonun üstüne geçer.
-    const dar = this.genislik > 0 && this.genislik < 900;
+    const dar = this.genislik > 0 && this.genislik - 2 * sayfaDolgusu() < 852;
     const panel = detay ? div().flex_none().when(!dar, (el) => el.w(280)).when(dar, (el) => el.w_full()).child(this.ayrinti(detay)) : null;
     const pano = div().min_w_0().when(!dar, (el) => el.flex_1()).when(dar, (el) => el.w_full()).child(this.govde(veri));
-    const icerik = dar ? v_flex().flex_none().gap(16) : h_flex().flex_none().w_full().items_start().gap(16);
+    const icerik = dar ? v_flex().flex_none().gap(12) : h_flex().flex_none().w_full().items_start().gap(12);
     if (dar && panel) icerik.child(panel);
     icerik.child(pano);
     if (!dar && panel) icerik.child(panel);
@@ -1021,7 +1023,7 @@ export default class Gorevler {
         cx.stop_propagation();
         cx.notify();
       })
-      .child(v_flex().id("gorev-kaydir").size_full().overflow_y_scrollbar().p(OLCU.bosluk)
+      .child(v_flex().id("gorev-kaydir").size_full().overflow_y_scrollbar().p(sayfaDolgusu())
         .child(v_flex().flex_none().w_full()
           .on_size_change(({ height }) => { this.icerikBoyu = Math.round(height / (settings().zoom ?? 1)); })
         .when(veri.durum === "dolu" && veri.hatalar.length > 0, (el) => el.child(mesaj(m("Bir pano açılamadı"),

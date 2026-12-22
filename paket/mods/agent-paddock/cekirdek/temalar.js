@@ -159,7 +159,7 @@ const DUGUMLER = { ekranlar: "sayfa", "gorev-terminal-kutu": "zemin", main: "ter
 
 // Cam kapalıyken ekran yığınının dolu çerçevesi (cam açıkken kalkar) ve açıkken dolu kalanların köşesi.
 const YIGIN = { radius: 12, border: { width: 1, color: "border" } };
-const CAM_GOVDE_KOSE = 16;
+const CAM_GOVDE_KOSE = 20;
 
 function gez(dugum, is) {
   is(dugum);

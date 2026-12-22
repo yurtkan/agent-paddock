@@ -13,7 +13,7 @@ import { PanoErisim } from "../ortak/pano.js";
 import {
   ekranaGit, etkinEkran, listeDurumu, projeler, projeSec, seciliProje, yeniProjeAc,
 } from "../ortak/proje.js";
-import { ajanAdi, aracKaresi, baglanti, baslik, dugme, durumNoktasi, iskelet, mesaj, camAcik, camAlan, camKart, camSatir, kose } from "../ortak/parcalar.js";
+import { ajanAdi, aracKaresi, baglanti, baslik, dugme, durumNoktasi, iskelet, mesaj, camAcik, camAlan, camKart, camSatir, hap, kose } from "../ortak/parcalar.js";
 import { ARAC_AD, DURUM_AD, OLCU, renk } from "../ortak/tema.js";
 import { soruYanitla, yerelTumAjanlar } from "../ortak/yanit.js";
 
@@ -292,7 +292,7 @@ export default class Ofis {
         .child(m("Açık ajan yok. Boş masaya tıklayıp görev ekleyebilirsin."))))
       .children(gosterilen.map(([durum, ad]) => {
         const basili = this.suzgec === durum;
-        const sayac = Button.new(`ofis-suz-${durum}`).flex().items_center().gap(8).h(28).px(12).rounded(kose("dugme"))
+        const sayac = Button.new(`ofis-suz-${durum}`).flex().items_center().gap(8).h(28).px(12).rounded(hap(28))
           .border_1().border_color("#00000000").bg(t.surface).cursor_pointer().text_size(13)
           .text_color(t[durum] ?? t.muted).font_semibold()
           .when(basili, (el) => el.bg(t.selected))
@@ -305,7 +305,7 @@ export default class Ofis {
           })
           .child(durumNoktasi(durum))
           .child(`${sayilar[durum]} ${m(ad)}`);
-        return camSatir(sayac, basili);
+        return camSatir(sayac, basili, hap(28));
       }));
   }
 
@@ -342,7 +342,7 @@ export default class Ofis {
     const secili = this.secili === adres;
     const ad = `${programAdi(ajan)} ${isim}${yonetici ? `, ${m("yönetici")}` : ""}, ${kisi.projeAd}, ${m(DURUM_AD[durum])}`;
 
-    const dugmesi = Button.new(`ofis-ajan-${adres}`).relative().w(14 * KAT + 2).h(28 * KAT + 2).rounded(4)
+    const dugmesi = Button.new(`ofis-ajan-${adres}`).relative().w(14 * KAT + 2).h(28 * KAT + 2).rounded(kose("cip"))
       .border_1().border_color(secili ? t.odak : "#00000000").cursor_pointer()
       .when(secili, (el) => el.bg(t.selected))
       .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
@@ -369,7 +369,7 @@ export default class Ofis {
     const dx = (14 * kat + 2 - en) / 2;
     const dy = 28 * kat + 1 + (altSira ? 16 : 0);
     return this.karakterKatmani(ajan.address, "ad", durum, k, dx, dy).flex().w(en).h(16).justify_center()
-      .child(div().max_w_full().truncate().rounded(4).px(4).text_size(12).line_height("16px")
+      .child(div().max_w_full().truncate().rounded(kose("cip")).px(4).text_size(12).line_height("16px")
         .font_medium().bg(secili ? t.accent : durum === "blocked" ? t.blocked : `${t.zemin}d9`)
         .text_color(secili ? t.accent_foreground : durum === "blocked" ? t.rozet : t.foreground)
         .child(isim));
@@ -384,7 +384,7 @@ export default class Ofis {
     const sol = (i) => i * ODA_EN * KAT;
     const en = Math.max(EN_AZ_ODA, N) * ODA_EN;
     const ortakEn = ortakOdaEni(N);
-    const sahne = div().relative().flex_none().w(en * KAT).h(SAHNE_BOY * KAT).rounded(8).overflow_hidden();
+    const sahne = div().relative().flex_none().w(en * KAT).h(SAHNE_BOY * KAT).rounded(kose("cip")).overflow_hidden();
 
     for (let i = 0; i < en / ODA_EN; i++) {
       sahne.child(gorsel(KAT, "sahne-zemin", sol(i), 0, ODA_EN * KAT, SAHNE_BOY * KAT));
@@ -431,7 +431,7 @@ export default class Ofis {
     const secili = model.secili;
     liste.forEach((p, i) => {
       sahne.child(Button.new(`ofis-oda-${p.yol}`).absolute().left(sol(i) + 4 * KAT - 1).top(3 * KAT - 1)
-        .flex().items_center().h(22).max_w(ODA_EN * KAT - 16).px(4).rounded(4)
+        .flex().items_center().h(22).max_w(ODA_EN * KAT - 16).px(4).rounded(kose("cip"))
         .border_1().border_color("#00000000").cursor_pointer().text_size(13).font_medium().line_height("20px").text_color(t.foreground)
         .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
         .accessibility_label(secili ? m("Tüm projeleri göster") : m("{ad} projesini seç", { ad: p.ad }))
@@ -442,7 +442,7 @@ export default class Ofis {
       if (bos === null) return;
       const masa = masaKonumu(i, bos);
       sahne.child(Button.new(`ofis-masa-${p.yol}`).absolute().left(masa.x * KAT).top((masa.y - 9) * KAT)
-        .flex().items_center().justify_center().w(36 * KAT).h(32 * KAT).rounded(4)
+        .flex().items_center().justify_center().w(36 * KAT).h(32 * KAT).rounded(kose("cip"))
         .border_1().border_color("#00000000").cursor_pointer().text_size(20).text_color("#00000000")
         .hover((s) => s.text_color(t.accent).border_color(t.muted).bg(t.hover)).focus((s) => s.text_color(t.accent).border_color(t.odak))
         .accessibility_label(m("{ad} için yeni görev: Görevler'e git", { ad: p.ad }))
@@ -459,7 +459,7 @@ export default class Ofis {
       const adresler = tasanlar(yerler, bolge);
       if (!adresler.length) return;
       sahne.child(Button.new(`ofis-tasan-${bolge}`).absolute().left(x).top(y)
-        .flex().items_center().h(20).px(8).rounded(4).bg(t.raised).border_1().border_color(t.border).cursor_pointer()
+        .flex().items_center().h(20).px(8).rounded(hap(20, 4)).bg(t.raised).border_1().border_color(t.border).cursor_pointer()
         .text_size(12).line_height("16px").text_color(t.foreground)
         .hover((s) => s.border_color(t.muted)).focus((s) => s.border_color(t.odak))
         .accessibility_label(m("{n} ajan daha, sırayla göster", { n: adresler.length }))
@@ -534,9 +534,9 @@ export default class Ofis {
     const not = (metin) => div().text_size(13).text_color(t.muted).child(metin);
     const kutu = v_flex().id("ofis-panel").flex_none().min_h(0).overflow_y_scrollbar();
     const zemin = (altta ? kutu.w_full().h(Math.min(PANEL_BOY, Math.floor(this.boyut.boy / 2))) : kutu.w(PANEL_EN).h_full())
-      .rounded(12).bg(t.raised).border_1().border_color(t.border);
+      .rounded(kose("icKart")).bg(t.raised).border_1().border_color(t.border);
     // Alt boşluk: içteki dolu bölümler yuvarlak köşeden taşmasın.
-    return (camAcik() ? camKart(zemin.pb(12)) : zemin)
+    return (camAcik() ? camKart(zemin.pb(12), { tur: "icKart" }) : zemin)
       .child(v_flex().flex_none().px(16).py(12)
         .child(h_flex().items_center().justify_between().gap(8)
           .child(h_flex().flex_1().min_w_0().items_center().gap(8)
@@ -572,7 +572,7 @@ export default class Ofis {
     const t = renk();
     // Ekran ve pencere görünürlüğü burada okunur: değişince render, o da döngüyü başlatır.
     this.baslat(cx);
-    const kok = v_flex().id("ofis").size_full().min_w_0().min_h(0).px(SAHNE_KENAR).pt(12).pb(SAHNE_KENAR).gap(12)
+    const kok = v_flex().id("ofis").size_full().min_w_0().min_h(0).p(SAHNE_KENAR).gap(12)
       .text_size(14).line_height(1.5).text_color(t.foreground)
       .on_size_change(({ width, height }, cx) => {
         const en = Math.round(width / settings().zoom);
@@ -600,7 +600,7 @@ export default class Ofis {
     const altta = Boolean(kisi) && !panelYanda;
     const olcekEni = icEn - (panelYanda ? PANEL_EN + ARA : 0);
     const altPanelBoyu = altta ? Math.min(PANEL_BOY, Math.floor(this.boyut.boy / 2)) + ARA : 0;
-    const olcekBoyu = this.boyut.boy - 12 - SAHNE_KENAR - UST_BOY - altPanelBoyu;
+    const olcekBoyu = this.boyut.boy - 2 * SAHNE_KENAR - UST_BOY - altPanelBoyu;
     this.kat = olcek(sahneEn, olcekEni, olcekBoyu);
 
     if (model.hatalar.length) {

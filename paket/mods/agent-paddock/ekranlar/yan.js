@@ -7,7 +7,7 @@ import { kotaBasligi, kotaIcerigi, kotaNotu } from "../ortak/kota-gorunum.js";
 import { kotaIzle } from "../ortak/kota-veri.js";
 import { ajanAdi, ajanDurumu, aracKaresi, baslik, durumNoktasi, mesaj, camAcik, camKart, camSatir, kose } from "../ortak/parcalar.js";
 import { etkinEkran, listeDurumu, projeAdi, projeAjanlari, seciliProje, yerelAjanlar, yerelSpaceler } from "../ortak/proje.js";
-import { DURUM_AD, renk } from "../ortak/tema.js";
+import { DURUM_AD, OLCU, renk } from "../ortak/tema.js";
 import { uzakAjanlariSec, uzakTerminalOku } from "./nobet.js";
 
 const SIRA = { blocked: 0, done: 1, working: 2, idle: 3 };
@@ -26,7 +26,7 @@ function ajanSatiri(ajan, proje, hal) {
   const t = renk();
   const ad = ajanAdi(ajan);
   const durum = m(DURUM_AD[hal] ?? m("Açık"));
-  const satir = Button.new(`yan-ajan-${ajan.address}`).w_full().flex().flex_none().items_center().h(56).px(8).rounded(kose("dugme"))
+  const satir = Button.new(`yan-ajan-${ajan.address}`).w_full().flex().flex_none().items_center().h(56).px(8).rounded(kose("satir"))
     .border_1().border_color("#00000000")
     .when(ajan.focused, (el) => el.bg(t.selected))
     .hover((s) => s.bg(t.hover)).focus((s) => s.border_color(t.odak)).cursor_pointer()
@@ -61,12 +61,12 @@ export default class Yan {
     if (durum === "loading") return liste.child(kotaNotu(uzak ? m("Uzak makineye bağlanılıyor…") : m("Ajanlar yükleniyor…")));
     if (durum === "unavailable") {
       return liste.child(uzak
-        ? mesaj(m("Uzak makineye ulaşılamıyor"), m("{makine} bağlantısını Makineler menüsünden kontrol et.", { makine: uzak.makine }), { hata: true })
-        : mesaj(m("Ajan listesi alınamadı"), m("Herdr bağlantısını kontrol et."), { hata: true }));
+        ? mesaj(m("Uzak makineye ulaşılamıyor"), m("{makine} bağlantısını Makineler menüsünden kontrol et.", { makine: uzak.makine }), { hata: true, tur: "icKart" })
+        : mesaj(m("Ajan listesi alınamadı"), m("Herdr bağlantısını kontrol et."), { hata: true, tur: "icKart" }));
     }
     if (!ajanlar.length) {
       const baslik = uzak ? m("Bu makinede açık ajan yok") : proje ? m("Bu projede açık ajan yok") : m("Açık ajan yok");
-      return liste.child(mesaj(baslik, m("Bir ajan başlatınca burada görünür.")));
+      return liste.child(mesaj(baslik, m("Bir ajan başlatınca burada görünür."), { tur: "icKart" }));
     }
 
     const alanlar = uzak?.alanlar ?? yerelSpaceler();
@@ -80,16 +80,20 @@ export default class Yan {
     const kullanim = v_flex().flex_none().gap(8)
       .child(kotaBasligi("terminal", m("Kullanım")))
       .child(kotaIcerigi(simdi, true));
+    const cam = camAcik();
+    // Cam kartın dolgusu 8: satırlar kenara oturur, başlık onların yazısıyla (8 px) hizalanır.
     const ajanlar = v_flex().flex_none().gap(12)
-      .child(baslik(m("Açık ajanlar"))).child(v_flex().mx(-8).child(this.ajanlar()));
+      .child(baslik(m("Açık ajanlar")).when(cam, (el) => el.px(8).pt(8)))
+      .child(v_flex().when(!cam, (el) => el.mx(-8)).child(this.ajanlar()));
     const panel = v_flex().id("yan-panel").size_full().min_h(0).overflow_y_scrollbar();
     // Cam açıkken iki yüzen kart; ayraçların yerini kartlar arası boşluk alır.
-    if (camAcik()) {
-      const kart = (el) => camKart(el.p(12).border_1());
-      return panel.p(8).gap(8).child(kart(kullanim)).child(kart(ajanlar));
+    if (cam) {
+      return panel.p(OLCU.kenar).gap(OLCU.kenar)
+        .child(camKart(kullanim.p(16).border_1()))
+        .child(camKart(ajanlar.p(8).border_1(), { tur: "panel" }));
     }
-    return panel.border_l_1().border_color(t.border).bg(t.sayfa).px(16).py(20)
+    return panel.border_l_1().border_color(t.border).bg(t.sayfa).px(16).py(16)
       .child(kullanim)
-      .child(ajanlar.mt(24).pt(20).border_t_1().border_color(t.border));
+      .child(ajanlar.mt(24).pt(16).border_t_1().border_color(t.border));
   }
 }

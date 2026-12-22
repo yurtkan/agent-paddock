@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { Button, v_flex, ScrollHandle } from "gpui-base";
 import { checking, closeOverlay, notify, run } from "herdr";
 import { etkinMakine, makineAdi, makineSec, makineSimgesi, MAKINE_SATIR_BOYU } from "../ortak/ayarlar.js";
-import { camPencere, camSatir, ikon } from "../ortak/parcalar.js";
+import { camPencere, camSatir, ikon, kose } from "../ortak/parcalar.js";
 import { renk } from "../ortak/tema.js";
 
 export default class MakineMenu {
@@ -61,7 +61,7 @@ export default class MakineMenu {
       { ad: m("Makine ekle"), simge: "plus", eylem: () => run("mod.open", { name: "machine-add" }) },
       { ad: m("Makineleri yönet"), simge: "gear", eylem: () => run("app.settings", { section: "machines" }) },
     ];
-    return camPencere(v_flex().id("makine-menu").track_focus(this.odak).w_full().h(this.p.boy).min_h(0).p(8).rounded(8)
+    return camPencere(v_flex().id("makine-menu").track_focus(this.odak).w_full().h(this.p.boy).min_h(0).p(8).rounded(kose("panel"))
       .border_1().border_color(t.border).bg(t.popover).text_color(t.foreground).text_size(13).line_height("20px")
       .on_key_down((e, cx) => this.tus(e, cx, satirlar))
       .child(v_flex().id("makine-listesi").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.kaydir)
@@ -69,7 +69,7 @@ export default class MakineMenu {
           v_flex().flex_none()
             .when(i === this.p.adlar.length, (el) => el.child(div().mx(4).my(4).h(1).bg(t.border)))
             .child(camSatir(Button.new(`makine-${i}`).accessibility_label(etkin ? m("{ad}, seçili", { ad }) : ad)
-              .flex().flex_none().items_center().gap(8).h(MAKINE_SATIR_BOYU).px(8).rounded(4).cursor_pointer()
+              .flex().flex_none().items_center().gap(8).h(MAKINE_SATIR_BOYU).px(8).rounded(kose("satir")).cursor_pointer()
               .border_1().border_color("#00000000")
               .selected(Boolean(etkin))
               .when(i === this.secili, (el) => el.bg(t.selected))

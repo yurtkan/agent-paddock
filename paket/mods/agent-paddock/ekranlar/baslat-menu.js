@@ -90,7 +90,7 @@ export default class BaslatMenu {
   satir(anahtar, simge, ad, ajan) {
     const t = renk();
     return camSatir(Button.new(`baslat-${anahtar}`).track_focus(this.odak.get(anahtar))
-      .flex().flex_none().items_center().justify_start().gap(12).h(32).px(12).rounded(kose("dugme")).cursor_pointer()
+      .flex().flex_none().items_center().justify_start().gap(12).h(32).px(8).rounded(kose("satir")).cursor_pointer()
       .border_1().border_color("#00000000").text_color(t.foreground)
       .hover((s) => s.bg(t.selected)).focus((s) => s.border_color(t.odak))
       .on_click((_e, cx) => this.baslat(cx, ajan))
@@ -103,7 +103,7 @@ export default class BaslatMenu {
     const h = hedef();
     const govde = camPencere(v_flex().id("baslat-menu").size_full().p(8).gap(4).bg(t.popover).text_size(14)
       .on_key_down((e, cx) => this.tus(e, cx)));
-    const not = (metin) => div().px(12).py(4).text_size(13).text_color(t.muted).child(metin);
+    const not = (metin) => div().px(8).py(4).text_size(13).text_color(t.muted).child(metin);
     if (!h) return govde
       .child(not(m("Açılacak proje yok. Önce bir proje seç.")))
       .child(dugme("baslat-sec", m("Proje seç"), () => {
@@ -122,7 +122,7 @@ export default class BaslatMenu {
     }, (cx) => { this.onay = null; cx.notify(); }));
     return govde
       .when(Boolean(this.baslatmaHatasi), (el) => el.child(div().text_color(t.blocked).child(this.baslatmaHatasi)))
-      .child(div().px(12).py(4).truncate().text_size(13).text_color(t.muted).child(m("Proje: {ad}", { ad: h.ad })))
+      .child(div().px(8).py(4).truncate().text_size(13).text_color(t.muted).child(m("Proje: {ad}", { ad: h.ad })))
       .child(v_flex().id("baslat-liste").flex_1().min_h(0).overflow_y_scrollbar()
         .child(this.satir("terminal", ikon("term", 14).text_color(t.foreground), "Terminal"))
         .children((this.ajanlar ?? []).map((a) => this.satir(a.key,
