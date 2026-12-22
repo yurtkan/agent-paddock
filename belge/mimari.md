@@ -41,7 +41,8 @@ Proje = klasör. Liste: `spaces()` klasörleri ile `kokpit.projeler` birleşimi.
 ```
 - `asama`: `plan | yapiliyor | denetim | bekliyor | bitti`. Ekranda: Plan, Yapılıyor, Denetim, Seni bekliyor, Bitti.
 - `arac`: `claude | codex | agy`. `yazanAjan` / `denetleyenAjan`: `hc` terminal adresi (`agents()` içindeki `address`) veya `null`.
-- `soru`: `null` veya `{ "metin": "…", "secenekler": ["…"], "zaman": ms }`.
+- `soru`: `null` veya `{ "metin": "…", "secenekler": ["…"], "zaman": ms, "ajan": "t12" }`. `ajan` soruyu soranın `HC_TERMINAL_ID`'sidir, yoksa `null`; eski kayıtlarda alan hiç olmayabilir.
+- Uygulama panoyu kendisi yazmaz: tek yazıcı `pano.mjs`'tir (`islem`, `geri-al`; kilit altında). Geri alma kayıtları `~/.kokpit/geri/<işlem kimliği>.json` (pano yolu, sonuç özeti, önceki metin; en çok 20); `geri-al <kimlik>` yol ve özet eşleşmezse reddeder, `yanitlaSoru` kayıt yazmaz.
 - Bilinmeyen alanlar korunur. Bozuk dosya asla üzerine yazılmaz.
 
 ## Kota çıktısı (`araclar/kota.mjs`)
@@ -52,3 +53,5 @@ Proje = klasör. Liste: `spaces()` klasörleri ile `kokpit.projeler` birleşimi.
 - `durum`: `tamam | veri-yok | hata`. `yuzde` kullanılan orandır (0-100). Zamanlar epoch ms, bilinmiyorsa `null`.
 
 - `line_height(n)` çıplak sayıda ÇARPANDIR; piksel için `line_height("16px")` yaz.
+
+- Denemelerde sembolik bağ üzerinden dosya yazma; sahte program gerekiyorsa yeni boş bir klasörde yeni dosya oluştur. Gerçek program yollarına asla yazma.

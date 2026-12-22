@@ -15,7 +15,9 @@ function dogrula(kosul, ileti) {
 
 function soruDogrula(soru) {
   dogrula(nesne(soru) && doluMetin(soru.metin) && Array.isArray(soru.secenekler) &&
-    Array.from(soru.secenekler).every(doluMetin) && dogal(soru.zaman), "Soru geçersiz");
+    Array.from(soru.secenekler).every(doluMetin) && dogal(soru.zaman) &&
+    // Eski kayıtlarda "ajan" yoktur.
+    (soru.ajan === undefined || soru.ajan === null || doluMetin(soru.ajan)), "Soru geçersiz");
 }
 
 function alanlariDogrula(gorev) {
@@ -180,9 +182,32 @@ export function bagla(pano, no, rol, adres, simdi) {
   return guncelle(pano, { ...bul(pano, no), [`${rol}Ajan`]: adres }, simdi);
 }
 
-export function sor(pano, no, metin, secenekler, simdi) {
+export function olcutIsaretle(pano, no, sira, ad, tamam, simdi) {
   const gorev = bul(pano, no);
-  const soru = { metin, secenekler, zaman: simdi };
+  dogrula(gorev.olcut[sira]?.ad === ad, "Ölçütler değişti. Yeniden dene.");
+  return duzenle(pano, no, { olcut: gorev.olcut.map((o, i) => (i === sira ? { ...o, tamam } : o)) }, simdi);
+}
+
+/** Yazanı değiştirir: yazan null ise araç aynı kalır, adres null ise ajan bağı kaldırılır. */
+export function devret(pano, no, yazan, adres, simdi) {
+  const sonraki = yazan ? duzenle(pano, no, { yazan }, simdi) : pano;
+  return adres === null ? ayir(sonraki, no, "yazan", simdi) : bagla(sonraki, no, "yazan", adres, simdi);
+}
+
+/** Yanıtlanan soru hâlâ duruyorsa kaldırır; bu arada yeni soru geldiyse o silinmez. */
+export function yanitlaSoru(pano, no, zaman, metin, simdi) {
+  const { soru } = bul(pano, no);
+  return soru?.zaman === zaman && soru.metin === metin ? yanitla(pano, no, simdi) : pano;
+}
+
+export function ayir(pano, no, rol, simdi) {
+  dogrula(rol === "yazan" || rol === "denetleyen", "Ajan rolü geçersiz");
+  return guncelle(pano, { ...bul(pano, no), [`${rol}Ajan`]: null }, simdi);
+}
+
+export function sor(pano, no, metin, secenekler, simdi, ajan) {
+  const gorev = bul(pano, no);
+  const soru = { metin, secenekler, zaman: simdi, ...(ajan !== undefined && { ajan }) };
   soruDogrula(soru);
   asamayaIzinVer(pano, gorev, "bekliyor");
   return guncelle(pano, {

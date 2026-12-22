@@ -1,9 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as bekle } from "node:timers/promises";
-import { bagla, bosPano, coz, ekle, sil, sor, tasi, yanitla, yaz } from "../cekirdek/pano.js";
+import {
+  ayir, bagla, bosPano, coz, devret, duzenle, ekle, olcutIsaretle, sil, sor, tasi, yanitla, yanitlaSoru, yaz,
+} from "../cekirdek/pano.js";
 
 const kilitOneki = "pano.json.lock-";
 const kilitSuresi = 30_000;
@@ -20,6 +23,8 @@ const yardim = `Kullanım: node pano.mjs [--proje klasör] <komut>
   sor 3 "soru" [--secenek "Evet"] [--secenek "Hayır"]
   yanitla 3
   sil 3
+  islem '{"ad":"tasi","args":[3,"denetim"]}'
+  geri-al <özet>
   yardim`;
 
 function dosyaIslemi(islem) {
@@ -156,7 +161,7 @@ async function panoyuDegistir(klasor, yol, islem) {
           const pano = metin === null ? bosPano() : coz(metin);
           let sonuc;
           try {
-            sonuc = islem(pano, Date.now());
+            sonuc = islem(pano, Date.now(), metin);
           } catch (hata) {
             if (panoMetni(yol) !== metin) continue;
             throw hata;
@@ -176,6 +181,77 @@ async function panoyuDegistir(klasor, yol, islem) {
     });
     if (kaydedilen) return kaydedilen;
   }
+}
+
+// Uygulamanın "islem" ile çağırabildikleri. Başka hiçbir ad çalışmaz.
+const ISLEMLER = { ekle, tasi, duzenle, sil, bagla, ayir, devret, olcutIsaretle, yanitlaSoru };
+const GERI_SINIRI = 20;
+
+const ozetle = (metin) => createHash("sha256").update(metin).digest("hex");
+const geriKlasoru = () => join(homedir(), ".kokpit", "geri");
+const geriYolu = (kimlik) => join(geriKlasoru(), `${kimlik}.json`);
+// Sonuç özeti sonNo'yu saymaz: geri alma sonNo'yu düşürmediği halde bir önceki adım eşleşsin.
+const icerikOzeti = (metin) => ozetle(JSON.stringify({ ...coz(metin), sonNo: 0 }));
+
+function geriSakla(kayit) {
+  const klasor = geriKlasoru();
+  const kimlik = randomUUID();
+  mkdirSync(klasor, { recursive: true });
+  writeFileSync(geriYolu(kimlik), JSON.stringify(kayit));
+  const eskiler = readdirSync(klasor).filter((ad) => ad.endsWith(".json"))
+    .map((ad) => join(klasor, ad))
+    .map((dosya) => ({ dosya, zaman: varsa(() => statSync(dosya))?.mtimeMs ?? 0 }))
+    .sort((a, b) => b.zaman - a.zaman);
+  for (const { dosya } of eskiler.slice(GERI_SINIRI)) kaldir(dosya);
+  return kimlik;
+}
+
+async function islemUygula(klasor, yol, json) {
+  let istek;
+  try {
+    istek = JSON.parse(json);
+  } catch {
+    throw new Error("İşlem JSON biçiminde olmalı");
+  }
+  if (!Object.hasOwn(ISLEMLER, istek?.ad) || !Array.isArray(istek.args)) throw new Error("Bu işleme izin yok");
+  const uygula = (pano, simdi) => {
+    // sil zaman almaz.
+    return istek.ad === "sil" ? sil(pano, ...istek.args) : ISLEMLER[istek.ad](pano, ...istek.args, simdi);
+  };
+  // Geçersiz istek .herdr klasörü açmasın.
+  if (panoMetni(yol) === null) uygula(bosPano(), Date.now());
+
+  let ozet;
+  let kimlik;
+  const sonuc = await panoyuDegistir(klasor, yol, (pano, simdi, metin) => {
+    const yeni = uygula(pano, simdi);
+    const yeniMetin = yaz(yeni);
+    ozet = icerikOzeti(yeniMetin);
+    // Gönderilmiş yanıt geri alınamaz: kaydı tutulmaz.
+    kimlik = yeniMetin === metin || istek.ad === "yanitlaSoru"
+      ? undefined : geriSakla({ yol, ozet, onceki: metin ?? yaz(bosPano()) });
+    return yeni;
+  });
+  return { ozet, kimlik, ...(istek.ad === "ekle" ? { no: sonuc.sonNo } : {}) };
+}
+
+/** Pano hâlâ kaydın sonuç halindeyse önceki metni geri yükler; sonNo düşmez. */
+async function geriAl(klasor, yol, kimlik) {
+  if (!/^[0-9a-f-]{36}$/.test(kimlik)) throw new Error("Geri alma kimliği geçersiz");
+  const saklanan = panoMetni(geriYolu(kimlik));
+  if (saklanan === null) throw new Error("Geri alınacak kayıt kalmadı");
+  const kayit = JSON.parse(saklanan);
+  if (kayit.yol !== yol) throw new Error("Geri alma kaydı bu panoya ait değil");
+  let ozet;
+  await panoyuDegistir(klasor, yol, (pano, simdi, metin) => {
+    if (metin === null || icerikOzeti(metin) !== kayit.ozet) throw new Error("Pano bu arada değişti");
+    const eski = coz(kayit.onceki);
+    const sonuc = { ...eski, sonNo: Math.max(eski.sonNo, pano.sonNo) };
+    ozet = icerikOzeti(yaz(sonuc));
+    return sonuc;
+  });
+  kaldir(geriYolu(kimlik));
+  return { ozet };
 }
 
 function ayristir(argumanlar) {
@@ -234,6 +310,8 @@ async function calistir(argumanlar) {
   const { konumlar: [komut = "yardim", ...degerler], secimler } = ayristir(argumanlar);
   const bicimler = new Map([
     ["yardim", [0, 0]],
+    ["islem", [1, 1]],
+    ["geri-al", [1, 1]],
     ["liste", [0, 0, "--json"]],
     ["ekle", [1, 1, "--yazan", "--denetleyen", "--bagimli", "--json"]],
     ["tasi", [2, 2]],
@@ -257,6 +335,16 @@ async function calistir(argumanlar) {
 
   const klasor = join(projeKoku(secimler.get("--proje")), klasorAdi);
   const yol = join(klasor, dosyaAdi);
+  if (komut === "islem" || komut === "geri-al") {
+    const proje = projeKoku(secimler.get("--proje"));
+    // Silinmiş proje klasörü yeniden oluşturulmaz.
+    if (!statSync(proje, { throwIfNoEntry: false })?.isDirectory()) throw new Error("Proje klasörü bulunamadı");
+    const sonuc = komut === "islem"
+      ? await islemUygula(klasor, yol, degerler[0])
+      : await geriAl(klasor, yol, degerler[0]);
+    console.log(JSON.stringify(sonuc));
+    return;
+  }
   if (komut === "liste") {
     const metin = panoMetni(yol);
     const pano = metin === null ? bosPano() : coz(metin);
@@ -293,7 +381,7 @@ async function calistir(argumanlar) {
   const islemler = {
     tasi: (pano, simdi) => tasi(pano, no, ikinci, simdi),
     bagla: (pano, simdi) => bagla(pano, no, ikinci, ucuncu ?? process.env.HC_TERMINAL_ID, simdi),
-    sor: (pano, simdi) => sor(pano, no, ikinci, secimler.get("--secenek") ?? [], simdi),
+    sor: (pano, simdi) => sor(pano, no, ikinci, secimler.get("--secenek") ?? [], simdi, process.env.HC_TERMINAL_ID || null),
     yanitla: (pano, simdi) => yanitla(pano, no, simdi),
     sil: (pano) => sil(pano, no),
   };

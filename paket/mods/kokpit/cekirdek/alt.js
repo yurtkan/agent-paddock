@@ -1,3 +1,5 @@
+import { programAraci } from "./ozet.js";
+
 // Terminal kapanınca birlikte kapanacak, ekranda yeri olmayan alt ajanlar.
 
 /** terminaller: terminals() kayıtları; kapananlar: kapatılan adresler; bolmeli: bölmesi olan adresler.
@@ -18,3 +20,9 @@ export function altTerminaller(terminaller, kapananlar, bolmeli) {
   }
   return alt;
 }
+
+/** Durum bildiren canlı bir ajan programı mı (kabuk değil)? Bölmesiz alt ajanlar da buradadır. */
+export const ajanTerminali = (t) =>
+  // program.agent terminals()'ta Claude için de false gelebiliyor; tanınan araç da yeter.
+  t?.state === "live" && Boolean(t.status) && Boolean(t.program) && !t.program.shell &&
+  (t.program.agent === true || programAraci(t.program) !== null);

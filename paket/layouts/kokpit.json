@@ -44,7 +44,12 @@
             { "id": "ekranlar", "type": "stack", "active": "genel", "background": "#0e191b", "radius": 12, "border": { "width": 1, "color": "border" },
               "children": [
                 { "id": "genel", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "genel" } } },
-                { "id": "gorevler", "type": "block", "content": { "mod": "kokpit", "props": { "parca": "gorevler" } } },
+                { "id": "gorevler", "type": "row", "gap": 8,
+                  "children": [
+                    { "id": "gorev-pano", "type": "block", "size": { "weight": 2 }, "content": { "mod": "kokpit", "props": { "parca": "gorevler" } } },
+                    { "id": "gorev-terminal", "type": "block", "size": { "weight": 3 }, "hidden": true, "background": "#091214",
+                      "content": { "agent": "focused" } }
+                  ] },
                 { "id": "terminal", "type": "row", "padding": [8, 8], "gap": 8, "resizable": false,
                   "children": [
                     { "id": "term-sol", "type": "column",
