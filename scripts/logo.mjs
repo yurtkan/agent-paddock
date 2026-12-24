@@ -1,8 +1,8 @@
-// Piksel logoyu üretir: docs/logo-dark.svg (koyu sayfa) ve docs/logo-light.svg (açık sayfa).
-// Kullanım: node scripts/logo.mjs
+// Generate the light and dark pixel logo variants.
+// Usage: node scripts/logo.mjs.
 import { writeFileSync } from "node:fs";
 
-const HARF = {
+const LETTER = {
   A: [".#####.", "#######", "##...##", "##...##", "#######", "#######", "##...##", "##...##", "##...##"],
   G: [".#####.", "#######", "##...##", "##.....", "##.####", "##.####", "##...##", "#######", ".#####."],
   E: ["#######", "#######", "##.....", "######.", "######.", "##.....", "##.....", "#######", "#######"],
@@ -14,84 +14,84 @@ const HARF = {
   C: [".#####.", "#######", "##...##", "##.....", "##.....", "##.....", "##...##", "#######", ".#####."],
   K: ["##...##", "##..###", "##.###.", "#####..", "####...", "#####..", "##.###.", "##..###", "##...##"],
 };
-const HARF_ARASI = 2;
-const KELIME_ARASI = 6;
-const PIKSEL = 8;
-const PAY = 1;
-const UST = PAY + 6;
+const LETTER_GAP = 2;
+const WORD_GAP = 6;
+const PIXEL = 8;
+const MARGIN = 1;
+const TOP = MARGIN + 6;
 
-// PADDOCK bir çittir: harfler direk, aralarındaki ve uçlardaki tahtalar korkuluk.
-const CIT_UCU = 4;
-const KORKULUK = [3, 6];
-// Çitin üstünde araç renginde üç koyun (y: yapağı, a: gölgesi, k: yüz ve bacak, g: göz).
-const KOYUN = [".yyyyy.k..", "yyyyyykkk.", "yyyyyykgkk", "yyyyyyykkk", ".aaaaaa...", ".k....k..."];
-const KOYUNLU = [1, 3, 5];
-const YAPAGI = [["#e58a67", "#a85c40"], ["#d3e3e6", "#94a9ad"], ["#7db4ef", "#4c7fb5"]];
+// Use letters as fence posts, with boards between and beyond the letters.
+const FENCE_CAP = 4;
+const RAILS = [3, 6];
+// Draw three sheep in the tool colors above the fence.
+const SHEEP = [".yyyyy.k..", "yyyyyykkk.", "yyyyyykgkk", "yyyyyyykkk", ".aaaaaa...", ".k....k..."];
+const SHEEP_LETTERS = [1, 3, 5];
+const WOOL = [["#e58a67", "#a85c40"], ["#d3e3e6", "#94a9ad"], ["#7db4ef", "#4c7fb5"]];
 
-const RENK = {
-  dark: { agent: "#eaf3f1", agentAlt: "#6f8a87", paddock: "#8fdccb", paddockAlt: "#3f7f74", yuz: "#54433b", tahta: "#a9794c", tahtaAlt: "#6b4a2d" },
-  light: { agent: "#142123", agentAlt: "#8fa5a2", paddock: "#1c7f70", paddockAlt: "#0d463d", yuz: "#2b211d", tahta: "#b98652", tahtaAlt: "#7a5431" },
+const COLOR = {
+  dark: { agent: "#eaf3f1", agentChildren: "#6f8a87", paddock: "#8fdccb", paddockShade: "#3f7f74", face: "#54433b", board: "#a9794c", boardChildren: "#6b4a2d" },
+  light: { agent: "#142123", agentChildren: "#8fa5a2", paddock: "#1c7f70", paddockShade: "#0d463d", face: "#2b211d", board: "#b98652", boardChildren: "#7a5431" },
 };
 
-function ciz({ agent, agentAlt, paddock, paddockAlt, yuz, tahta, tahtaAlt }) {
-  const kare = new Map();
-  const koy = (x, y, renk) => kare.set(`${x},${y}`, renk);
-  let x = PAY;
-  const harfArasi = new Set();
-  let koyun = 0;
-  let citBasi = 0;
-  for (const [kelime, ust, alt] of [["AGENT", agent, agentAlt], ["PADDOCK", paddock, paddockAlt]]) {
-    if (kelime === "PADDOCK") {
-      x += CIT_UCU;
-      citBasi = x;
+function draw({ agent, agentChildren, paddock, paddockShade, face, board, boardChildren }) {
+  const square = new Map();
+  const put = (x, y, color) => square.set(`${x},${y}`, color);
+  let x = MARGIN;
+  const letterGaps = new Set();
+  let sheepIndex = 0;
+  let fenceStart = 0;
+  for (const [word, top, bottom] of [["AGENT", agent, agentChildren], ["PADDOCK", paddock, paddockShade]]) {
+    if (word === "PADDOCK") {
+      x += FENCE_CAP;
+      fenceStart = x;
     }
-    for (const [sira, h] of [...kelime].entries()) {
-      const satirlar = HARF[h];
-      const dolu = (i, j) => satirlar[j]?.[i] === "#";
-      for (let j = 0; j <= satirlar.length; j++) for (let i = 0; i < satirlar[0].length; i++) {
-        if (dolu(i, j)) koy(x + i, UST + j, ust);
-        else if (dolu(i, j - 1)) koy(x + i, UST + j, alt);
+    for (const [order, h] of [...word].entries()) {
+      const rows = LETTER[h];
+      const full = (i, j) => rows[j]?.[i] === "#";
+      for (let j = 0; j <= rows.length; j++) for (let i = 0; i < rows[0].length; i++) {
+        if (full(i, j)) put(x + i, TOP + j, top);
+        else if (full(i, j - 1)) put(x + i, TOP + j, bottom);
       }
-      if (kelime === "PADDOCK" && KOYUNLU.includes(sira)) {
-        const [y, a] = YAPAGI[koyun++];
-        const boya = { y, a, k: yuz, g: "#f7f3ea" };
-        KOYUN.forEach((satir, j) => [...satir].forEach((k, i) => { if (boya[k]) koy(x - 1 + i, PAY + j, boya[k]); }));
+      if (word === "PADDOCK" && SHEEP_LETTERS.includes(order)) {
+        const [y, a] = WOOL[sheepIndex++];
+        const paint = { y, a, k: face, g: "#f7f3ea" };
+        SHEEP.forEach((row, j) => [...row].forEach((k, i) => { if (paint[k]) put(x - 1 + i, MARGIN + j, paint[k]); }));
       }
-      x += satirlar[0].length;
-      for (let i = 0; i < HARF_ARASI; i++) harfArasi.add(x++);
+      x += rows[0].length;
+      for (let i = 0; i < LETTER_GAP; i++) letterGaps.add(x++);
     }
-    x += KELIME_ARASI - HARF_ARASI;
+    x += WORD_GAP - LETTER_GAP;
   }
-  const citSonu = x - KELIME_ARASI;
-  // Korkuluk yalnız harflerin arasında ve uçlarda görünür; harfin içinden geçmez.
-  const bos = (i) => i < citBasi || i >= citSonu || harfArasi.has(i);
-  for (let i = citBasi - CIT_UCU; i < citSonu + CIT_UCU; i++) {
-    const direk = i < citBasi - CIT_UCU + 2 || i >= citSonu + CIT_UCU - 2;
-    for (let j = 1; direk && j < 9; j++) koy(i, UST + j, tahta);
-    if (direk) koy(i, UST + 9, tahtaAlt);
-    for (const j of direk || !bos(i) ? [] : KORKULUK) {
-      koy(i, UST + j, tahta);
-      koy(i, UST + j + 1, tahtaAlt);
+  const fenceEnd = x - WORD_GAP;
+  // Keep fence rails between the letters and at the ends.
+  const empty = (i) => i < fenceStart || i >= fenceEnd || letterGaps.has(i);
+  for (let i = fenceStart - FENCE_CAP; i < fenceEnd + FENCE_CAP; i++) {
+    const direk = i < fenceStart - FENCE_CAP + 2 || i >= fenceEnd + FENCE_CAP - 2;
+    for (let j = 1; direk && j < 9; j++) put(i, TOP + j, board);
+    if (direk) put(i, TOP + 9, boardChildren);
+    for (const j of direk || !empty(i) ? [] : RAILS) {
+      put(i, TOP + j, board);
+      put(i, TOP + j + 1, boardChildren);
     }
   }
-  const en = citSonu + CIT_UCU + PAY;
-  const boy = UST + 10 + PAY;
-  // Yan yana aynı renkli kareler tek dikdörtgen olur.
-  const yollar = new Map();
-  for (let j = 0; j < boy; j++) for (let i = 0; i < en;) {
-    const renk = kare.get(`${i},${j}`);
-    let son = i + 1;
-    while (renk && kare.get(`${son},${j}`) === renk) son++;
-    if (renk) yollar.set(renk, `${yollar.get(renk) ?? ""}M${i} ${j}h${son - i}v1h-${son - i}z`);
-    i = son;
+  const width = fenceEnd + FENCE_CAP + MARGIN;
+  const height = TOP + 10 + MARGIN;
+  // Merge adjacent pixels of the same color into one rectangle.
+  const paths = new Map();
+  for (let j = 0; j < height; j++) for (let i = 0; i < width;) {
+    const color = square.get(`${i},${j}`);
+    let last = i + 1;
+    while (color && square.get(`${last},${j}`) === color) last++;
+    if (color) paths.set(color, `${paths.get(color) ?? ""}M${i} ${j}h${last - i}v1h-${last - i}z`);
+    i = last;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${en * PIKSEL}" height="${boy * PIKSEL}" viewBox="0 0 ${en} ${boy}" shape-rendering="crispEdges" role="img" aria-label="Agent Paddock">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width * PIXEL}" height="${height * PIXEL}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges" role="img" aria-label="Agent Paddock">
 <title>Agent Paddock</title>
-${[...yollar].map(([renk, d]) => `<path fill="${renk}" d="${d}"/>`).join("\n")}
+${[...paths].map(([color, d]) => `<path fill="${color}" d="${d}"/>`).join("\n")}
 </svg>
 `;
 }
 
-for (const [ad, renkler] of Object.entries(RENK)) {
-  writeFileSync(new URL(`../docs/logo-${ad}.svg`, import.meta.url), ciz(renkler));
+for (const [name, colors] of Object.entries(COLOR)) {
+  writeFileSync(new URL(`../docs/logo-${name}.svg`, import.meta.url), draw(colors));
 }

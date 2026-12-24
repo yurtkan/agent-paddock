@@ -1,0 +1,9 @@
+{
+  "layout:agent-paddock": {
+    "cmd-k": "agent-paddock.search",
+    "ctrl-shift-k": "agent-paddock.search"
+  },
+  "mod:agent-paddock": {
+    "ctrl-k": "agent-paddock.search"
+  }
+}

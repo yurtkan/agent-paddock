@@ -29,7 +29,7 @@ Agent Paddock, tam olarak bunun için, tamamen kendi iş akışıma göre geliş
 4. **Denetim.** Yazan kartı Denetim'e taşır, işi farklı bir ajan denetler.
 5. **Onay.** Denetim geçince denetleyen onayımı ister. Onaylar ya da geri gönderirim.
 
-Ajanlar kartlarını küçük bir komutla ([`pano.mjs`](paket/mods/agent-paddock/araclar/pano.mjs)) kendileri taşır. Ben de sürükleyebilirim.
+Ajanlar kartlarını küçük bir komutla ([`board.mjs`](package/mods/agent-paddock/tools/board.mjs)) kendileri taşır. Ben de sürükleyebilirim.
 
 ## Ekranlar
 
@@ -73,7 +73,7 @@ Depoyu indirin ya da klonlayın, klasöründe bir terminal açıp çalıştırı
 - `--claude-usage` (yalnız kurulumda) Claude Code kotasını da gösterir; bunun için `~/.claude/settings.json` içindeki `statusLine` ayarlanır. Kendi durum satırınız varsa ona dokunulmaz ve kota kurulmaz.
 - Güncellemek için yeni sürümü alıp kurulum komutunu tekrar çalıştırın.
 
-Düzen görünmezse Herdr'da `Cmd+Shift+L` (macOS) ya da `Ctrl+Shift+L` ile Agent Paddock'u seçin. Yalnız size ait ya da sizin değiştirdiğiniz dosyalar yedeklenir; yedekler Herdr ayar klasöründeki `.agent-paddock-yedekler/` içindedir. Değişen dosyaların tam listesi [İngilizce README'de](README.md#what-gets-changed).
+Düzen görünmezse Herdr'da `Cmd+Shift+L` (macOS) ya da `Ctrl+Shift+L` ile Agent Paddock'u seçin. Yalnız size ait ya da sizin değiştirdiğiniz dosyalar yedeklenir; yedekler Herdr ayar klasöründeki `.agent-paddock-backups/` içindedir. Değişen dosyaların tam listesi [İngilizce README'de](README.md#what-gets-changed).
 
 ## Kullanım verisi
 

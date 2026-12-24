@@ -1,9 +1,0 @@
-{
-  "layout:agent-paddock": {
-    "cmd-k": "agent-paddock.ara",
-    "ctrl-shift-k": "agent-paddock.ara"
-  },
-  "mod:agent-paddock": {
-    "ctrl-k": "agent-paddock.ara"
-  }
-}

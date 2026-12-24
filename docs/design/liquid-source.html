@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Paddock Liquid Glass demo</title>
+<meta name="claude:search" content="Interactive Liquid Glass study for Agent Paddock. Adjust glass style, transparency, blur and refraction, then try usage colors, thresholds and display modes in the settings tabs.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#eaf3f1;--soft:#b4c7c4;--accent:#8fdccb;--accent-text:#06211d;--card:#142123;--surface-rgb:30 48 51;--normal:#8fdccb;--caution:#eec27a;--critical:#ff8f7d;--tint:.45;--blur:14px;--rim:.6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#070d0f;color:var(--ink);font:14px/1.45 Geist,system-ui,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}h2{font-size:15px;font-weight:600}h3{font-size:14px;font-weight:600}
+.soft{color:var(--soft)}.row{display:flex;align-items:center;gap:10px}.sp{flex:1}
+#controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px}
+#controls h1{font-size:15px;font-weight:600}#controls p{color:var(--soft);font-size:13px;flex:1 1 300px}
+#windowPanel{position:relative;flex:1;min-height:0;margin:0 12px 12px;border-radius:18px;overflow:hidden;background:#0e191b url(../../package/mods/agent-paddock/scenery.jpg) center/cover;isolation:isolate}
+#content{position:absolute;inset:0;overflow-y:auto;padding:76px 16px 24px 220px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-content:start;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+.card{background:var(--card);border-radius:16px;padding:16px;box-shadow:0 1px 2px #0005}
+.column{display:grid;gap:16px;align-content:start}
+/* glass */
+.glass{position:absolute;border-radius:22px;background:rgb(var(--surface-rgb)/var(--tint));box-shadow:0 10px 34px #0006,inset 0 1px 0 rgb(255 255 255/calc(var(--rim)*.25));z-index:3}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;opacity:var(--rim);background:linear-gradient(135deg,#fff 0,#ffffff40 22%,#ffffff12 50%,#ffffff30 78%,#ffffffc0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#sidebar{left:12px;top:12px;bottom:12px;width:192px;padding:46px 8px 8px;display:flex;flex-direction:column;gap:2px}
+#sidebar i{position:absolute;top:18px;width:12px;height:12px;border-radius:50%}
+#sidebar button,.settingsTabs button{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 12px;border-radius:14px;text-align:left}
+#sidebar button:hover,.settingsTabs button:hover{background:#ffffff12}.settingsTabs button{flex:none}#sidebar button:active,.button:active{transform:scale(.97)}
+#sidebar [aria-current],.settingsTabs [aria-selected=true]{background:#ffffff24;font-weight:500}
+#sidebar button:disabled{opacity:.5;cursor:default;background:none}
+#header{left:220px;top:12px;height:48px;padding:0 6px 0 18px;border-radius:24px;display:flex;align-items:center;gap:12px}
+#header b{font-size:16px;font-weight:600}
+#toolbar{right:16px;top:12px;height:48px;border-radius:24px;padding:0 6px;display:flex;align-items:center;gap:6px}
+.button{min-height:36px;padding:0 16px;border-radius:18px;background:#ffffff1a;font-weight:500}.button:hover{background:#ffffff2a}
+.primary{background:var(--accent);color:var(--accent-text)}.primary:hover{background:color-mix(in srgb,var(--accent),#fff 25%)}
+/* Settings */
+#settings{left:calc(50% - 250px);top:88px;width:620px;height:min(560px,calc(100% - 104px));display:flex;flex-direction:column;border-radius:26px;z-index:5}
+#settings[hidden]{display:none}
+#settingsHeader{padding:14px 14px 8px 20px;cursor:grab;touch-action:none}#settingsHeader:active{cursor:grabbing}
+#settings .settingsGrid{display:grid;grid-template-columns:150px minmax(0,1fr);flex:1;min-height:0}
+.settingsTabs{padding:4px 8px 12px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+#settingsBody{overflow-y:auto;padding:4px 20px 20px 12px;display:grid;gap:18px;align-content:start;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+.group{display:grid;gap:8px}.group>small,.detail{font-size:13px;color:var(--soft)}
+.seg{display:flex;padding:3px;border-radius:16px;background:#0005}.seg button{flex:1 0 auto;min-height:32px;padding:0 10px;border-radius:13px;white-space:nowrap}
+.seg [aria-pressed=true]{background:#ffffff2e;font-weight:500;box-shadow:0 1px 3px #0005}
+.settingRow{display:flex;align-items:center;gap:12px;min-height:32px}.settingRow>span:first-child{flex:1}
+.settingRow output{width:44px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:180px;accent-color:var(--accent)}input:disabled{opacity:.35}
+input[type=color]{width:44px;height:28px;padding:0;border:0;border-radius:9px;background:none;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:1px solid #ffffff40;border-radius:9px}
+input[type=checkbox]{appearance:none;width:42px;height:25px;border-radius:13px;background:#ffffff2b;position:relative;cursor:pointer;margin:0;transition:background .15s}
+input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform .18s}
+input[type=checkbox]:checked{background:var(--accent)}input[type=checkbox]:checked::after{transform:translateX(17px)}
+.swatches{display:flex;gap:8px}.swatches button{width:32px;height:32px;border-radius:50%;border:3px solid transparent;background-clip:padding-box}.swatches [aria-pressed=true]{outline:2px solid #fff}
+/* usage */
+.quota{display:grid;gap:18px}.quota .ar{display:grid;gap:8px}.frame{width:9px;height:9px;border-radius:3px}
+.bar{position:relative;height:8px;border-radius:4px;background:#ffffff1c;flex:1}.bar b{display:block;height:100%;border-radius:4px;transition:width .25s}
+.bar u{position:absolute;top:-4px;width:2px;height:16px;border-radius:1px;background:#fff}
+.lim{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:13px}.lim strong{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;min-width:38px}.lim p{grid-column:2/-1;color:var(--soft)}
+.rings{display:flex;gap:18px}.ring{text-align:center;font-size:13px}.ring svg{display:block;width:76px}
+.large{display:flex;gap:26px}.large strong{display:block;font-size:28px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+.pro{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.pro div{display:grid;gap:4px}
+.is{display:grid;gap:10px}.is li span:first-child{flex:none;width:34px}.is li{display:flex;gap:12px;padding:10px 0;border-top:1px solid #ffffff14}.is{list-style:none;padding:0;margin:8px 0 0}
+#usageDisplay{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));align-items:start}
+@media(max-width:1000px){#content{grid-template-columns:minmax(0,1fr)}#settings{left:auto;right:12px;width:min(620px,calc(100% - 24px))}}
+@media(max-width:720px){#sidebar{width:60px}#sidebar button{padding:0 14px;font-size:0;gap:0}#sidebar i{display:none}#sidebar{padding-top:8px}#content{padding-left:86px}#header{left:86px;padding-right:18px}#header .button{display:none}#settings .settingsGrid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.settingsTabs{flex-direction:row;padding:0 12px 10px}.settingsTabs button{white-space:nowrap}#settingsBody{padding-left:20px}input[type=range]{width:110px}.seg{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header id="controls"><h1>Agent Paddock glass demo</h1><div class="seg" id="mode" style="background:#ffffff12"></div><p id="modeNote"></p></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="filters"></defs></svg>
+<main id="windowPanel">
+ <div id="content"></div>
+ <nav id="sidebar" class="glass" aria-label="Screens"><i style="left:18px;background:#ff5f57"></i><i style="left:38px;background:#febc2e"></i><i style="left:58px;background:#28c840"></i>
+  <button data-e="overview"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 7l6-5 6 5v7H2z"/></svg>Overview</button>
+  <button data-e="usage"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 13a6.5 6.5 0 1111 0M8 9l3-3"/></svg>Usage</button>
+  <span class="sp"></span>
+  <button id="openSettings"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 5h7m4 0h3M1 11h3m4 0h7"/><circle cx="10" cy="5" r="2"/><circle cx="6" cy="11" r="2"/></svg>Paddock settings</button></nav>
+ <div id="header" class="glass"><b id="screenTitle"></b><button class="button">All projects</button></div>
+ <div id="toolbar" class="glass"><button class="button primary">New task</button></div>
+ <section id="settings" class="glass" role="dialog" aria-label="Paddock settings"><div id="settingsHeader" class="row"><h2>Paddock settings</h2><span class="soft" style="font-size:13px">Drag to try the glass effect</span><span class="sp"></span><button class="button" id="closeSettings">Close</button></div>
+  <div class="settingsGrid"><div class="settingsTabs" role="tablist" id="settingsTabs"></div><div id="settingsBody" role="tabpanel"></div></div></section>
+</main>
+<script>{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const S={mode:'full',screen:'overview',tab:'usage',glass:true,transparency:70,blur:7,refraction:70,rim:70,accent:'#8fdccb',
+ display:'used',shape:'bar',coloring:'byStatus',normal:'#8fdccb',caution:'#eec27a',critical:'#ff8f7d',d:80,k:95,pace:true,elapsedLine:false,forecast:true,reset:true,
+ a_claude:true,a_codex:true,a_agy:true,startup:'last',notifications:true,sound:false,office:true,lighting:true};
+const TOOLS=[['claude','Claude','#d8896a',[['5 h',41,43,'2h 51m'],['Week',80,66,'2d 9h']]],['codex','Codex','#dfe6e5',[['5 h',62,71,'1h 27m'],['Week',34,38,'4d 8h']]],['agy','Antigravity','#7da2ea',[['Week',100,37,'4d 9h']]]];
+const MODES={current:['Current glass','A flat translucent surface without refraction or edge lighting.'],herdr:['Available in Herdr','Rounded floating panels with edge lighting and a translucent sidebar. Overlays stay opaque and do not refract light.'],full:['Full Liquid Glass','The background blurs and refracts at the edges. This would require changes to Herdr.']};
+const chrom=!!(window.chrome||navigator.userAgentData?.brands?.some(b=>/Chromium/.test(b.brand)));
+
+// Displace background samples inward near each edge.
+function displacementMap(el,i){
+ const w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight);if(!w||!h)return;
+ const r=Math.min(parseFloat(getComputedStyle(el).borderRadius),w/2,h/2),band=Math.min(34,h/2.1),c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d'),im=x.createImageData(w,h),p=im.data;
+ for(let y=0;y<h;y++)for(let a=0;a<w;a++){
+  const dx=a+.5-w/2,dy=y+.5-h/2,qx=Math.abs(dx)-(w/2-r),qy=Math.abs(dy)-(h/2-r);let nx=0,ny=0,d;
+  if(qx>0&&qy>0){const l=Math.hypot(qx,qy)||1;nx=qx/l;ny=qy/l;d=r-l}else if(qx>qy){nx=1;d=r-qx}else{ny=1;d=r-qy}
+  const m=d<band?Math.pow(1-Math.max(0,d)/band,2.2):0,o=(y*w+a)*4;
+  p[o]=128-127*nx*Math.sign(dx)*m;p[o+1]=128-127*ny*Math.sign(dy)*m;p[o+2]=128;p[o+3]=255}
+ x.putImageData(im,0,0);
+ let f=document.getElementById('k'+i);
+ if(!f){f=document.createElementNS('http://www.w3.org/2000/svg','filter');f.id='k'+i;$('#filters').append(f)}
+ for(const [k,v] of Object.entries({x:0,y:0,width:w,height:h,filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'}))f.setAttribute(k,v);
+ f.innerHTML=`<feImage href="${c.toDataURL()}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${S.refraction*1.9}" xChannelSelector="R" yChannelSelector="G"/>`}
+function renderGlass(){
+ const full=S.mode==='full',st=document.documentElement.style;
+ const tint=!S.glass?1:S.mode==='current'?.85:1-S.transparency/100;
+ st.setProperty('--tint',tint);st.setProperty('--rim',S.mode==='current'||!S.glass?.12:S.rim/100);
+ $$('.glass').forEach((el,i)=>{let b='none';
+  // Darken and blur panels that contain text.
+  const hasText=el.id==='settings'||el.id==='sidebar';// Without blur, use almost opaque overlays and show the wallpaper through the sidebar.
+  const last=!S.glass?1:full?(hasText?Math.min(1,tint+.22):tint):el.id==='sidebar'?tint:.97;el.style.background=`rgb(var(--surface-rgb)/${last})`;
+  if(full&&S.glass){b=`blur(${hasText?S.blur*1.4:S.blur/2}px) saturate(1.7) brightness(1.15)`;if(chrom&&S.refraction>0&&!matchMedia('(prefers-reduced-transparency:reduce)').matches){displacementMap(el,i);b+=` url(#k${i})`}}
+  el.style.backdropFilter=b;el.style.webkitBackdropFilter=b.replace(/ url.*/,'')})}
+
+const level=u=>u>=S.k?'critical':u>=S.d?'caution':'normal';
+const exceeds=(u,g)=>u<100&&u/g*100>100;
+function fill(u,g,byTool){let s=level(u);if(s==='normal'&&S.pace&&exceeds(u,g))s='caution';return s==='normal'&&S.coloring==='byTool'?byTool:S.coloring==='single'?S.normal:S[s]}
+function usage(wide){
+ const remaining=S.display==='remaining',selectedTools=TOOLS.filter(a=>S['a_'+a[0]]);
+ if(!selectedTools.length)return '<p class="soft">No tools selected.</p>';
+ return selectedTools.map(([id,ad,ar,lim])=>{
+  const sn=lim.map(([n,u,g,z])=>{const v=remaining?100-u:u,t=remaining?100-g:g,r=fill(u,g,ar),y=[];
+   if(S.forecast&&u>=100)y.push('Limit reached.');else if(S.forecast&&exceeds(u,g))y.push('At this pace, usage will run out before reset.');if(S.reset)y.push('Resets in '+z+'.');
+   const nt=y.length?`<p>${y.join(' ')}</p>`:'';
+   if(S.shape==='ring')return `<div class="ring"><svg viewBox="0 0 76 76" role="img" aria-label="${n}: ${v}%"><g fill="none" stroke-width="7" transform="rotate(-90 38 38)"><circle cx="38" cy="38" r="32" stroke="#ffffff1c"/><circle cx="38" cy="38" r="32" stroke="${r}" stroke-linecap="${v?'round':'butt'}" pathLength="100" stroke-dasharray="${v} 100"/></g><text x="38" y="43" text-anchor="middle" fill="#eaf3f1" font-size="15" font-weight="600">${v}%</text></svg>${n}</div>`;
+   if(S.shape==='number')return `<div><strong style="color:${r===S.normal?'inherit':r}">${v}%</strong><span class="soft">${n}</span></div>`;
+   return `<div class="lim"><span class="soft">${n}</span><div class="bar"><b style="width:${v}%;background:${r}"></b>${S.elapsedLine&&u<100?`<u style="left:${t}%" title="Elapsed"></u>`:''}</div><strong>${v}%</strong>${nt}</div>`}).join('');
+  const displayHtml={bar:sn,ring:`<div class="rings">${sn}</div>`,number:`<div class="large">${sn}</div>`}[S.shape];
+  return `<div class="ar ${wide?'card':''}"><div class="row"><span class="frame" style="background:${ar}"></span><h3>${ad}</h3></div>${displayHtml}</div>`}).join('')}
+const usageHeading=()=>`<div class="row"><h2>${S.display==='remaining'?'Remaining usage':'Usage'}</h2><span class="sp"></span><span class="soft" style="font-size:13px">${S.display==='remaining'?'Remaining':'Used'} %</span></div>`;
+function screen(){
+ $('#screenTitle').textContent=S.screen==='overview'?'Overview':'Usage';$$('#sidebar [data-e]').forEach(b=>b.dataset.e===S.screen?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ $('#content').innerHTML=S.screen==='usage'?`<div class="column" style="grid-column:1/-1">${usageHeading()}<div class="quota" id="usageDisplay">${usage(1)}</div></div>`:
+ `<div class="column"><section class="card" style="background:#3a2a24"><h3>Run the migration that upgrades the local database?</h3><p class="soft" style="margin:4px 0 14px">writer-2, mobile-app. Tests need the schema upgrade.</p><div class="row"><button class="button primary">Yes, run it once</button><button class="button">No</button></div></section>
+ <div class="pro">${[['mobile-app','2 of 7 tasks done','4 agents working'],['website','1 of 3 tasks done','1 agent working'],['api-service','1 of 2 tasks done','Agent idle']].map(p=>`<div class="card"><h3>${p[0]}</h3><span>${p[1]}</span><span class="soft">${p[2]}</span></div>`).join('')}</div>
+ <section class="card"><h2>Recent tasks</h2><ul class="is">${['Refresh the session before it expires','Notification settings screen','Keyboard navigable menu','Paginate list endpoints','Profile photo upload','Simplify error messages','Sign-in screen tests','Theme variables','Compress images','Rate limit','Contact form validation'].map((x,i)=>`<li><span class="soft">T-${i+1}</span><span>${x}</span><span class="sp"></span><span class="soft">${['In progress','Review','Review','Review','Plan','Plan','Done','Done','Done','Done','Plan'][i]}</span></li>`).join('')}</ul></section><p class="soft">Projects and percentages are illustrative.</p></div>
+ <aside class="card quota" style="align-self:start">${usageHeading()}${usage()}</aside>`}
+
+const seg=(k,ad,o,n='')=>`<div class="group"><h3>${ad}</h3><div class="seg" role="group" aria-label="${ad}">${o.map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${S[k]===v}">${t}</button>`).join('')}</div>${n?`<small>${n}</small>`:''}</div>`;
+const toggle=(k,ad,n='')=>`<label class="settingRow"><span>${ad}${n?`<br><span class="detail">${n}</span>`:''}</span><input type="checkbox" id="${k}" data-k="${k}" ${S[k]?'checked':''}></label>`;
+const range=(k,ad,a,b,e,kap)=>`<label class="settingRow"><span>${ad}</span><input type="range" id="${k}" data-k="${k}" min="${a}" max="${b}" value="${S[k]}" ${kap?'disabled':''}><output>${e(S[k])}</output></label>`;
+const colorPicker=(k,ad)=>`<label class="settingRow"><span>${ad}</span><input type="color" id="${k}" data-k="${k}" value="${S[k]}"></label>`;
+const percent=v=>'%'+v,px=v=>v+' px';
+const TABS={overview:['General',()=>seg('startup','On startup',[['last','Last screen'],['overview','Overview']])],
+ appearance:['Appearance',()=>{const t=S.mode==='full';return toggle('glass','Glass effect','When glass is off, panels are solid.')+`<div class="group"><h3>Glass settings</h3>${range('transparency','Transparency',0,90,percent,!S.glass||S.mode==='current')}${range('blur','Blur',0,40,px,!S.glass||!t)}${range('refraction','Edge refraction',0,100,percent,!S.glass||!t)}${range('rim','Edge lighting',0,100,percent,!S.glass||S.mode==='current')}${t?(chrom?'':'<small>Open this in Chrome or Edge to see refraction.</small>'):'<small>Select Full Liquid Glass above to enable these controls.</small>'}</div><div class="group"><h3>Accent color</h3><div class="swatches">${[['#8fdccb','Mint'],['#7db4ef','Blue'],['#c4a7f5','Purple'],['#f0a6c8','Pink'],['#eed08a','Yellow'],['#a5d98a','Green']].map(([c,a])=>`<button data-k="accent" data-v="${c}" aria-label="${a}" aria-pressed="${S.accent===c}" style="background-color:${c}"></button>`).join('')}</div></div>`}],
+ usage:['Usage',()=>seg('display','Percentage display',[['used','Used'],['remaining','Remaining']])+seg('shape','Style',[['bar','Bar'],['ring','Ring'],['number','Number only']])+seg('coloring','Coloring',[['byStatus','By status'],['byTool','Tool color'],['single','Single color']],{byStatus:'Start with the normal color and change as usage nears the limit.',byTool:'Start with each tool color and change as usage nears the limit.',single:'Use a single color.'}[S.coloring])
+ +`<div class="group"><h3>Colors</h3>${colorPicker('normal','Normal')}${colorPicker('caution','Caution')}${colorPicker('critical','Critical')}</div><div class="group"><h3>Warning thresholds</h3>${range('d','Caution at',50,95,percent)}${range('k','Critical at',55,100,percent)}${toggle('pace','Pace warning','Show caution if usage may run out before reset.')}</div>
+ <div class="group"><h3>Extra details</h3>${toggle('elapsedLine','Elapsed time line','On bars, fill beyond the line means usage is ahead of elapsed time.')}${toggle('forecast','Exhaustion forecast')}${toggle('reset','Reset time')}</div><div class="group"><h3>Tools shown</h3>${toggle('a_claude','Claude')}${toggle('a_codex','Codex')}${toggle('a_agy','Antigravity')}</div>`],
+ notifications:['Notifications',()=>toggle('notifications','Notification cards')+toggle('sound','Play a sound for questions')],
+ office:['Office',()=>toggle('office','Character motion')+toggle('lighting','Lighting by time of day')],
+ projects:['Projects',()=>'<p class="soft">Project names, instruction files and task settings are available per project.</p>']};
+function settings(focus){
+ $('#settingsTabs').innerHTML=Object.entries(TABS).map(([k,[a]])=>`<button role="tab" data-s="${k}" aria-selected="${S.tab===k}">${a}</button>`).join('');
+ const g=$('#settingsBody'),y=g.scrollTop;g.innerHTML=TABS[S.tab][1]();g.scrollTop=y;
+ if(focus)document.querySelector(focus)?.focus({preventScroll:true})}
+function header(){$('#mode').innerHTML=Object.entries(MODES).map(([k,[a]])=>`<button data-k="mode" data-v="${k}" aria-pressed="${S.mode===k}">${a}</button>`).join('');$('#modeNote').textContent=MODES[S.mode][1]}
+function accent(){document.documentElement.style.setProperty('--accent',S.accent)}
+function renderAll(focus){accent();header();screen();settings(focus);renderGlass()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.k){if(d.k==='accent'&&S.normal===S.accent)S.normal=d.v;S[d.k]=d.v;renderAll(`[data-k="${d.k}"][data-v="${d.v}"]`)}
+ else if(d.s){S.tab=d.s;$('#settingsBody').scrollTop=0;settings(`[data-s="${d.s}"]`)}
+ else if(d.e){S.screen=d.e;screen();$('#content').scrollTop=0}
+ else if(b.id==='openSettings'){const a=$('#settings');a.hidden=!a.hidden;renderGlass()}
+ else if(b.id==='closeSettings'){$('#settings').hidden=true;$('#openSettings').focus()}});
+let frame=0;
+document.addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;
+ S[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;
+ if(k==='d'&&S.k<S.d+5)S.k=Math.min(100,S.d+5);if(k==='k'&&S.d>S.k-5)S.d=S.k-5;
+ if(el.type==='checkbox')return renderAll('#'+k);
+ for(const o of ['d','k']){const r=$('#'+o);if(r){r.value=S[o];r.parentNode.lastChild.textContent=percent(S[o])}}
+ if(el.type==='range'&&!'dk'.includes(k))el.parentNode.lastChild.textContent=(k==='blur'?px:percent)(S[k]);
+ cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{screen();if(['transparency','blur','refraction','rim'].includes(k))renderGlass()})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#settings').hidden=true});
+{const a=$('#settings'),h=$('#settingsHeader');let s=null;
+ h.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;s=[e.clientX-a.offsetLeft,e.clientY-a.offsetTop];h.setPointerCapture(e.pointerId)});
+ h.addEventListener('pointermove',e=>{if(!s)return;const p=$('#windowPanel');a.style.right='auto';a.style.left=Math.max(80-a.offsetWidth,Math.min(p.clientWidth-80,e.clientX-s[0]))+'px';a.style.top=Math.max(0,Math.min(p.clientHeight-60,e.clientY-s[1]))+'px'});
+ for(const x of ['pointerup','pointercancel'])h.addEventListener(x,()=>s=null)}
+let resizeTimer;new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(renderGlass,120)}).observe($('#windowPanel'));
+renderAll();
+}</script></body></html>

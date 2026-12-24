@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-First public version.
+First version.
 
 - Overview, Tasks, Terminal, Usage and Office screens for Herdr
 - Per-project task board with writer and reviewer agents and questions

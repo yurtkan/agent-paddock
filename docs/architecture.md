@@ -4,49 +4,49 @@ One layout and one mod for the Herdr app (0.1.21). Herdr's source is not modifie
 
 ## Rules
 - Mods are gpui-kit JavaScript: no HTML, CSS, webview, Node APIs or `setTimeout`. The reference is `AGENTS.md` in Herdr's settings folder, with types in `herdr.d.ts` and `gpui-kit.d.ts` beside it.
-- Mods cannot import code from each other, so everything lives in `paket/mods/agent-paddock/`. `main.js` picks the view from the layout's `props.parca`.
+- Mods cannot import code from each other, so everything lives in `package/mods/agent-paddock/`. `main.js` picks the view from the layout's `props.component`.
 - A view class has `constructor(view, props)`, `init(cx)`, `render(cx)` and optionally `async close(cx)`. Redraw with `cx.notify()`; do not store `cx`.
 - Animate with the built-ins (`.transition`, `.loop`, `.frames`), not timers.
 - Guard side effects in `init` with `checking()`.
-- Colors come only from `theme()` and `ortak/tema.js`. Spacing is a multiple of 4.
+- Colors come only from `theme()` and `shared/theme.js`. Spacing is a multiple of 4.
 - Every section has four states: loading, empty, error, filled. Errors say what happened and what to do.
 - A bare number in `line_height(n)` is a multiplier; use `line_height("16px")` for pixels.
-- Code names are ASCII Turkish. See [CONTRIBUTING.md](../CONTRIBUTING.md).
-- Never write to your everyday Herdr, `~/.claude` or `~/.codex` while developing; use `scripts/deneme.sh`.
+- Code, comments and tests are in English. See [CONTRIBUTING.md](../CONTRIBUTING.md).
+- Never write to your everyday Herdr, `~/.claude` or `~/.codex` while developing; use `scripts/trial.sh`.
 
 ## Folders
-- `paket/layouts/agent-paddock.json`: the layout
-- `paket/mods/agent-paddock/main.js`: view selector
-- `.../ekranlar/`: screens and dialogs
-- `.../ortak/`: shared gpui parts and data access
-- `.../cekirdek/`: pure logic; imports neither gpui nor Node, runs in both
-- `.../araclar/`: Node commands (`pano.mjs`, `kota.mjs`, `claude-durum.mjs`)
-- `install.*`, `uninstall.*`: thin wrappers around `kurulum/kur.mjs`, the installer; `testler/`: `node --test`; `docs/design/`: prototype and glass demos
+- `package/layouts/agent-paddock.json`: the layout
+- `package/mods/agent-paddock/main.js`: view selector
+- `.../screens/`: screens and dialogs
+- `.../shared/`: shared gpui parts and data access
+- `.../core/`: pure logic; imports neither gpui nor Node, runs in both
+- `.../tools/`: Node commands (`board.mjs`, `quota.mjs`, `claude-status.mjs`)
+- `install.*`, `uninstall.*`: thin wrappers around `installer/install.mjs`, the installer; `tests/`: `node --test`; `docs/design/`: prototype and glass demos
 
 ## Shared state (`shared` / `setShared`)
-- `agent-paddock.ekran`: `genel | gorevler | terminal | kullanim | ofis`
-- `agent-paddock.proje`: absolute folder of the selected project, or `null` (all)
-- `agent-paddock.projeler`: project folders added by hand
+- `agent-paddock.screen`: `overview | tasks | terminal | usage | office`
+- `agent-paddock.project`: absolute folder of the selected project, or `null` (all)
+- `agent-paddock.projects`: project folders added by hand
 
-The project list is the union of the folders of `spaces()` and `agent-paddock.projeler`.
+The project list is the union of the folders of `spaces()` and `agent-paddock.projects`.
 
-## Board file: `<project>/.herdr/pano.json`
+## Board file: `<project>/.herdr/board.json`
 ```json
-{ "surum": 1, "sonNo": 2,
-  "gorevler": [ { "no": 1, "ad": "…", "asama": "plan", "yazan": { "arac": "claude", "model": "sonnet" },
-    "denetleyen": { "arac": "codex", "model": "gpt-6.2-sol" }, "yazanAjan": "t12", "denetleyenAjan": null,
-    "bagimli": [2], "olcut": [ { "ad": "Tests pass", "tamam": false } ], "soru": null,
-    "oncekiAsama": null, "olusma": 1766360000000, "degisme": 1766360000000 } ] }
+{ "version": 1, "lastNumber": 2,
+  "tasks": [ { "number": 1, "name": "…", "stage": "plan", "writer": { "tool": "claude", "model": "sonnet" },
+    "reviewer": { "tool": "codex", "model": "gpt-6.2-sol" }, "writerAgent": "t12", "reviewerAgent": null,
+    "dependsOn": [2], "criteria": [ { "name": "Tests pass", "completed": false } ], "question": null,
+    "previousStage": null, "createdAt": 1766360000000, "changedAt": 1766360000000 } ] }
 ```
-- `asama`: `plan | yapiliyor | denetim | bekliyor | bitti` (Plan, In progress, Review, Waiting for you, Done).
-- `arac`: `claude | codex | agy`. `yazanAjan` / `denetleyenAjan`: an `hc` terminal address (`address` in `agents()`) or `null`.
-- `soru`: `null` or `{ "metin": "…", "secenekler": ["…"], "zaman": ms, "ajan": "t12" }`. `ajan` is the asker's `HC_TERMINAL_ID`, else `null`; old records may lack it.
-- The app never writes the board itself: the only writer is `pano.mjs` (`islem`, `geri-al`, under a lock). Undo records are `~/.agent-paddock/geri/<id>.json` (board path, result digest, previous text; at most 20 per project). `geri-al <id>` refuses when path or digest differ; `yanitlaSoru` writes no record.
+- `stage`: `plan | in-progress | review | waiting | done` (Plan, In progress, Review, Waiting for you, Done).
+- `tool`: `claude | codex | agy`. `writerAgent` / `reviewerAgent`: an `hc` terminal address (`address` in `agents()`) or `null`.
+- `question`: `null` or `{ "text": "…", "options": ["…"], "time": ms, "agent": "t12" }`. `agent` is the asker's `HC_TERMINAL_ID`, else `null`; old records may lack it.
+- The app never writes the board itself: the only writer is `board.mjs` (`operation`, `undo`, under a lock). Undo records are `~/.agent-paddock/undo/<id>.json` (board path, result digest, previous text; at most 20 per project). `undo <id>` refuses when path or digest differ; `answerQuestion` writes no record.
 - Unknown fields are kept. A broken file is never overwritten.
 
-## Quota output (`araclar/kota.mjs`)
+## Quota output (`tools/quota.mjs`)
 ```json
-{ "okundu": 1766360000000, "araclar": [ { "id": "claude", "ad": "Claude", "durum": "tamam", "mesaj": null, "veriZamani": 1766360000000,
-  "pencereler": [ { "id": "5saat", "yuzde": 41, "pencereDk": 300, "yenilenme": 1766366000000 }, { "id": "hafta", "yuzde": 63, "pencereDk": 10080, "yenilenme": 1766700000000 } ] } ] }
+{ "readAt": 1766360000000, "toolList": [ { "id": "claude", "name": "Claude", "state": "ok", "message": null, "dataTime": 1766360000000,
+  "windows": [ { "id": "five-hour", "percent": 41, "windowMinutes": 300, "reset": 1766366000000 }, { "id": "weekly", "percent": 63, "windowMinutes": 10080, "reset": 1766700000000 } ] } ] }
 ```
-`durum`: `tamam | veri-yok | hata`. `yuzde` is the used share (0-100). Times are epoch ms, or `null` when unknown.
+`state`: `ok | no-data | error`. `percent` is the used share (0-100). Times are epoch ms, or `null` when unknown.

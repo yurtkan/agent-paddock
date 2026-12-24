@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "focusable": true,
+  "palette": [{ "title": "Search and go", "command": "agent-paddock.search", "words": "search go project task agent screen" }]
+}

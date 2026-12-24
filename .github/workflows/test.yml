@@ -27,9 +27,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      # "kur --dry-run" needs an installed Herdr, so the installer is only syntax-checked;
+      # "install --dry-run" needs an installed Herdr, so the installer is only syntax-checked;
       # the uninstall dry run also loads it on Node 20.
-      - run: node --check kurulum/kur.mjs
-      - run: node kurulum/kur.mjs kaldir --dry-run
+      - run: node --check installer/install.mjs
+      - run: node installer/install.mjs uninstall --dry-run
         env:
           HERDR_APP_HOME: ${{ runner.temp }}/herdr-app
