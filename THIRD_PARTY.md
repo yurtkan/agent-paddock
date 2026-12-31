@@ -2,13 +2,13 @@
 
 ## Geist font
 
-`package/mods/agent-paddock/fonts/Geist-Medium.ttf` and `Geist-SemiBold.ttf`, version 1.800.
+`agent-paddock/mods/agent-paddock/fonts/Geist-Medium.ttf` and `Geist-SemiBold.ttf`, version 1.800.
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font), as recorded in the font files.
-Licensed under the SIL Open Font License 1.1; the text is in [`fonts/OFL.txt`](package/mods/agent-paddock/fonts/OFL.txt) and is installed with the fonts.
+Licensed under the SIL Open Font License 1.1; the text is in [`fonts/OFL.txt`](agent-paddock/mods/agent-paddock/fonts/OFL.txt) and is installed with the fonts.
 
 ## Icons
 
-In `package/mods/agent-paddock/screens/icons/`, according to the git history:
+In `agent-paddock/mods/agent-paddock/screens/icons/`, according to the git history:
 
 - `close.svg`, `split-down.svg`, `split-right.svg`, `zoom.svg`, `unzoom.svg`: drawn for this project.
 - `box.svg`, `down.svg`, `find.svg`, `home.svg`, `ok.svg`, `plus.svg`, `undo.svg`, `use.svg`: their shapes also appear in the icon table of `docs/design/prototype.html`, the project's design prototype.

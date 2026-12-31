@@ -1,10 +1,10 @@
-import { thresholdSuffix } from "../package/mods/agent-paddock/core/language/core-tr.js";
+import { thresholdSuffix } from "../agent-paddock/mods/agent-paddock/core/language/core-tr.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fillColor, changeThreshold, visiblePercent, ringPoints, USAGE_DEFAULT, parseUsageSettings }
-  from "../package/mods/agent-paddock/core/usage-settings.js";
-import { TOOLS } from "../package/mods/agent-paddock/core/summary.js";
-import { quotaState, usageLevel } from "../package/mods/agent-paddock/core/duration.js";
+  from "../agent-paddock/mods/agent-paddock/core/usage-settings.js";
+import { TOOLS } from "../agent-paddock/mods/agent-paddock/core/summary.js";
+import { quotaState, usageLevel } from "../agent-paddock/mods/agent-paddock/core/duration.js";
 
 const minutes = 60_000;
 const now = Date.UTC(2026, 11, 22);

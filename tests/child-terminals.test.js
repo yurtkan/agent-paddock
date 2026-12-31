@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentTerminal, childTerminals } from "../package/mods/agent-paddock/core/child-terminals.js";
+import { agentTerminal, childTerminals } from "../agent-paddock/mods/agent-paddock/core/child-terminals.js";
 
 const t = (address, parent, extra = {}) => ({ address, parent, die_with_parent: true, labels: {}, state: "live", ...extra });
 const addresses = (list) => list.map((x) => x.address);

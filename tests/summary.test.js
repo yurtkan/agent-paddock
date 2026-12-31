@@ -7,7 +7,7 @@ import { join } from "node:path";
 import {
   agentTable, unlinkedAgents, waiting, pendingList, noCommits, GIT_STATE, GIT_LOG, parseGit, gitError, gitCommand, clearGit,
   hasRepository, programTool, schemaRows, allAgents, writerDistribution,
-} from "../package/mods/agent-paddock/core/summary.js";
+} from "../agent-paddock/mods/agent-paddock/core/summary.js";
 
 const agent = (address, key, status) => ({ address, program: { key }, status });
 const record = (number, fields) => ({ path: "/p", task: { number, stage: "in-progress", writer: null, writerAgent: null, reviewerAgent: null, question: null, previousStage: null, ...fields } });

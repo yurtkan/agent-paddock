@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   emptyDesk, stateCounts, characterLook, position, HALLWAY_Y, roomZone, officeAgents, officeBubble, scale, sharedRoomWidth, lastReader, draftKey,
   isDraftCleared, overflowing, assignSeats, walkPath,
-} from "../package/mods/agent-paddock/core/office-plan.js";
+} from "../agent-paddock/mods/agent-paddock/core/office-plan.js";
 
 const PROJECTS = [{ path: "/a", spaceList: ["s1"] }, { path: "/b", spaceList: ["s2"] }];
 const agent = (address, status = "working", extra = {}) => ({ address, status, space: "s1", ...extra });

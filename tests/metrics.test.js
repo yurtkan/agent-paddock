@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CARD_EDGE } from "../package/mods/agent-paddock/core/speed.js";
+import { CARD_EDGE } from "../agent-paddock/mods/agent-paddock/core/speed.js";
 
-const packageData = new URL("../package/", import.meta.url);
+const packageData = new URL("../agent-paddock/", import.meta.url);
 const mod = new URL("mods/agent-paddock/", packageData);
 const read = (path, root = mod) => readFileSync(new URL(path, root), "utf8");
 // Read the constants from source because the modules require Herdr.

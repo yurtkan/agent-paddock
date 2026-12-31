@@ -9,9 +9,9 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
   link, emptyBoard, parse, edit, add, pastEntries, undoLast, push, remove, ask, move, reply, write,
-} from "../package/mods/agent-paddock/core/board.js";
+} from "../agent-paddock/mods/agent-paddock/core/board.js";
 
-const boardCommand = fileURLToPath(new URL("../package/mods/agent-paddock/tools/board.mjs", import.meta.url));
+const boardCommand = fileURLToPath(new URL("../agent-paddock/mods/agent-paddock/tools/board.mjs", import.meta.url));
 const runScript = promisify(execFile);
 
 async function prepareProject(t) {

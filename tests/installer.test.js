@@ -7,7 +7,7 @@ import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { runInstaller, claudeNode, herdrCandidates, herdrCommands, paths } from "../installer/install.mjs";
-import { themeLayout } from "../package/mods/agent-paddock/core/themes.js";
+import { themeLayout } from "../agent-paddock/mods/agent-paddock/core/themes.js";
 
 const installer = new URL("../installer/install.mjs", import.meta.url);
 const repository = fileURLToPath(new URL("../", import.meta.url));
@@ -259,18 +259,20 @@ test("Foreign statusLine and invalid Claude JSON are preserved byte for byte", (
 });
 
 test("Move the previous repository statusLine and preserve other settings", (t) => {
-  const o = setup(t);
-  const script = nodePath.join(repository, "package/mods/agent-paddock/tools/claude-status.mjs");
-  const previous = { type: "command", command: `node "${script}"`, padding: 2 };
-  o.writeSettings(JSON.stringify({ statusLine: previous, model: "sonnet" }));
-  o.work({ quota: true });
-  const setting = o.readSettings();
-  assert.notEqual(setting.statusLine.command, previous.command);
-  assert.equal(setting.statusLine.padding, 2);
-  setting.model = "opus";
-  o.writeSettings(JSON.stringify(setting));
-  o.work({ uninstall: true });
-  assert.deepEqual(o.readSettings(), { statusLine: previous, model: "opus" });
+  for (const folder of ["package", "agent-paddock"]) {
+    const o = setup(t);
+    const script = nodePath.join(repository, folder, "mods/agent-paddock/tools/claude-status.mjs");
+    const previous = { type: "command", command: `node "${script}"`, padding: 2 };
+    o.writeSettings(JSON.stringify({ statusLine: previous, model: "sonnet" }));
+    o.work({ quota: true });
+    const setting = o.readSettings();
+    assert.notEqual(setting.statusLine.command, previous.command);
+    assert.equal(setting.statusLine.padding, 2);
+    setting.model = "opus";
+    o.writeSettings(JSON.stringify(setting));
+    o.work({ uninstall: true });
+    assert.deepEqual(o.readSettings(), { statusLine: previous, model: "opus" });
+  }
 });
 
 test("Uninstall preserves user-edited files and statusLine", (t) => {
@@ -383,8 +385,8 @@ test("Shell wrappers install and uninstall the package in a temporary environmen
   const project = nodePath.join(o.root, "Agent Paddock source");
   fs.mkdirSync(bin);
   fs.mkdirSync(project);
-  for (const name of ["installer", "package", "install.sh", "uninstall.sh"]) fs.cpSync(nodePath.join(repository, name), nodePath.join(project, name), { recursive: true });
-  const hidden = nodePath.join(project, "package/mods/agent-paddock/.hidden");
+  for (const name of ["installer", "agent-paddock", "install.sh", "uninstall.sh"]) fs.cpSync(nodePath.join(repository, name), nodePath.join(project, name), { recursive: true });
+  const hidden = nodePath.join(project, "agent-paddock/mods/agent-paddock/.hidden");
   fs.mkdirSync(hidden);
   fs.writeFileSync(nodePath.join(hidden, "file.js"), "hidden");
   fs.writeFileSync(nodePath.join(hidden, "../.DS_Store"), "hidden");
@@ -531,7 +533,7 @@ test("Rollback preserves later edits, restores other files and archives the reco
 
 test("Restore the previous Claude command and preserve later settings additions", (t) => {
   const o = setup(t);
-  const previous = { type: "command", command: `node "${nodePath.join(repository, "package/mods/agent-paddock/tools/claude-status.mjs")}"` };
+  const previous = { type: "command", command: `node "${nodePath.join(repository, "agent-paddock/mods/agent-paddock/tools/claude-status.mjs")}"` };
   o.writeSettings(JSON.stringify({ statusLine: previous }));
   o.work({ quota: true });
   const setting = o.readSettings();

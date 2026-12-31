@@ -115,7 +115,7 @@ herdr-app ls | node -e 'const ids=process.argv.slice(1);const v=JSON.parse(requi
 K="$K" WRITER_ONE="$WRITER_ONE" WRITER_TWO="$WRITER_TWO" REVIEWER="$REVIEWER" WEB="$WEB" API="$API" node --input-type=module <<'BOARD'
 import { mkdirSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-const { parse, write } = await import(pathToFileURL(`${process.env.ROOT}/package/mods/agent-paddock/core/board.js`));
+const { parse, write } = await import(pathToFileURL(`${process.env.ROOT}/agent-paddock/mods/agent-paddock/core/board.js`));
 const e = process.env;
 const now = Date.now();
 const MINUTE = 60_000;

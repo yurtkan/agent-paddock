@@ -4,7 +4,7 @@ One layout and one mod for the Herdr app (0.1.21). Herdr's source is not modifie
 
 ## Rules
 - Mods are gpui-kit JavaScript: no HTML, CSS, webview, Node APIs or `setTimeout`. The reference is `AGENTS.md` in Herdr's settings folder, with types in `herdr.d.ts` and `gpui-kit.d.ts` beside it.
-- Mods cannot import code from each other, so everything lives in `package/mods/agent-paddock/`. `main.js` picks the view from the layout's `props.component`.
+- Mods cannot import code from each other, so everything lives in `agent-paddock/mods/agent-paddock/`. `main.js` picks the view from the layout's `props.component`.
 - A view class has `constructor(view, props)`, `init(cx)`, `render(cx)` and optionally `async close(cx)`. Redraw with `cx.notify()`; do not store `cx`.
 - Animate with the built-ins (`.transition`, `.loop`, `.frames`), not timers.
 - Guard side effects in `init` with `checking()`.
@@ -15,8 +15,8 @@ One layout and one mod for the Herdr app (0.1.21). Herdr's source is not modifie
 - Never write to your everyday Herdr, `~/.claude` or `~/.codex` while developing; use `scripts/trial.sh`.
 
 ## Folders
-- `package/layouts/agent-paddock.json`: the layout
-- `package/mods/agent-paddock/main.js`: view selector
+- `agent-paddock/layouts/agent-paddock.json`: the layout
+- `agent-paddock/mods/agent-paddock/main.js`: view selector
 - `.../screens/`: screens and dialogs
 - `.../shared/`: shared gpui parts and data access
 - `.../core/`: pure logic; imports neither gpui nor Node, runs in both

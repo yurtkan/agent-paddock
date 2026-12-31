@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { terminalQuestion } from "../package/mods/agent-paddock/core/terminal-question.js";
+import { terminalQuestion } from "../agent-paddock/mods/agent-paddock/core/terminal-question.js";
 
 const record = (number, agent, writerAgent = null) => ({ path: "/project", task: { number, question: { agent }, writerAgent } });
 const one = { pane: "p1", tab: "t1", terminal: "agent-1" };

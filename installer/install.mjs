@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { homedir } from "node:os";
 import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
-import { isColorValid, THEMES, themeLayout, SURFACES } from "../package/mods/agent-paddock/core/themes.js";
+import { isColorValid, THEMES, themeLayout, SURFACES } from "../agent-paddock/mods/agent-paddock/core/themes.js";
 
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const modRoot = "mods/agent-paddock/";
@@ -285,7 +285,7 @@ function previousClaudeRow(row) {
   if (row?.type !== "command") return false;
   const node = claudeNode();
   const interpreters = ["node", quote(node), quote(process.execPath), `"${process.execPath}"`];
-  for (const name of ["package/" + stateScript, "tools/claude-status.mjs"]) {
+  for (const name of ["agent-paddock/" + stateScript, "package/" + stateScript, "tools/claude-status.mjs"]) {
     const path = nodePath.join(repository, name);
     for (const format of new Set([path, path.replaceAll("\\", "/")])) {
       if ([format, quote(format), `"${format}"`].some((arg) =>
@@ -705,7 +705,7 @@ function prepare({ uninstall, quota, position, herdr, print, source }) {
 /** A partially completed operation returns false. */
 export function runInstaller({ uninstall, quota, trial }, {
   position = paths(),
-  packageRoot = nodePath.join(repository, "package"),
+  packageRoot = nodePath.join(repository, "agent-paddock"),
   herdr,
   print = console.log,
 } = {}) {

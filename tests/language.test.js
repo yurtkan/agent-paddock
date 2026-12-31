@@ -2,15 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { language, setLanguage, t, tIn } from "../package/mods/agent-paddock/core/language.js";
-import core from "../package/mods/agent-paddock/core/language/core-tr.js";
-import screens from "../package/mods/agent-paddock/core/language/screens-tr.js";
-import { validateSettings } from "../package/mods/agent-paddock/core/settings.js";
-import { boardState } from "../package/mods/agent-paddock/core/resume.js";
-import { taskText } from "../package/mods/agent-paddock/core/task-prompt.js";
-import { awaitingApproval } from "../package/mods/agent-paddock/core/task-state.js";
+import { language, setLanguage, t, tIn } from "../agent-paddock/mods/agent-paddock/core/language.js";
+import core from "../agent-paddock/mods/agent-paddock/core/language/core-tr.js";
+import screens from "../agent-paddock/mods/agent-paddock/core/language/screens-tr.js";
+import { validateSettings } from "../agent-paddock/mods/agent-paddock/core/settings.js";
+import { boardState } from "../agent-paddock/mods/agent-paddock/core/resume.js";
+import { taskText } from "../agent-paddock/mods/agent-paddock/core/task-prompt.js";
+import { awaitingApproval } from "../agent-paddock/mods/agent-paddock/core/task-state.js";
 
-const root = fileURLToPath(new URL("../package/mods/agent-paddock/", import.meta.url));
+const root = fileURLToPath(new URL("../agent-paddock/mods/agent-paddock/", import.meta.url));
 const files = readdirSync(root, { recursive: true }).map((d) => d.replaceAll("\\", "/"))
   .filter((d) => /\.m?js$/.test(d) && !d.startsWith("core/language"));
 

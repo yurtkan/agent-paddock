@@ -17,9 +17,9 @@ registerHooks({
   resolve: (name, context, next) => (Object.hasOwn(mocks, name)
     ? { url: mocks[name], shortCircuit: true } : next(name, context)),
 });
-const { findAgent, linkedAgentState, replyQuestion, projectAgentTerminals } = await import("../package/mods/agent-paddock/shared/reply.js");
-const { resumeRoles } = await import("../package/mods/agent-paddock/core/resume.js");
-const { emptyBoard, add, ask, write } = await import("../package/mods/agent-paddock/core/board.js");
+const { findAgent, linkedAgentState, replyQuestion, projectAgentTerminals } = await import("../agent-paddock/mods/agent-paddock/shared/reply.js");
+const { resumeRoles } = await import("../agent-paddock/mods/agent-paddock/core/resume.js");
+const { emptyBoard, add, ask, write } = await import("../agent-paddock/mods/agent-paddock/core/board.js");
 
 let board = add(emptyBoard(), { name: "Work", writer: { tool: "claude", model: "default" } }, 1);
 board = ask(board, 1, "Is it ready?", [], 2, "t1");
@@ -142,7 +142,7 @@ test("hc exit code 9 indicates a permission prompt", async (t) => {
 test("Project agent records identify the terminal to open", async (t) => {
   const { panes, terminals } = h;
   t.after(() => { Object.assign(h, { panes, terminals }); });
-  const { projectAgent } = await import("../package/mods/agent-paddock/shared/reply.js");
+  const { projectAgent } = await import("../agent-paddock/mods/agent-paddock/shared/reply.js");
   h.panes = () => [{ terminal: "t1", tab: "a" }];
   h.terminals = () => [agent("t1"), agent("t3", "t1")];
   assert.equal(projectAgent("/p", "t3").open, "t1");
@@ -196,7 +196,7 @@ test("A live agent in another project blocks startup but does not count as a res
 });
 
 test("The search command closes an existing overlay instead of opening a second one", async (t) => {
-  const { openSearch, searchOpen, onSearchClosed } = await import("../package/mods/agent-paddock/shared/git.js");
+  const { openSearch, searchOpen, onSearchClosed } = await import("../agent-paddock/mods/agent-paddock/shared/git.js");
   const created = [];
   const closed = [];
   const session = new Map();
@@ -225,7 +225,7 @@ test("The search command closes an existing overlay instead of opening a second 
 });
 
 test("Search defers notification cards until they can be measured and positioned", async (t) => {
-  const { Notifications } = await import("../package/mods/agent-paddock/shared/notifications.js");
+  const { Notifications } = await import("../agent-paddock/mods/agent-paddock/shared/notifications.js");
   const previous = { ...h };
   const opening = [];
   const closed = [];

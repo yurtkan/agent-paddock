@@ -6,10 +6,10 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { shellPath } from "../package/mods/agent-paddock/core/shell.js";
-import { unlink, link, emptyBoard, parse, handoff, add, markCriterion, ask, answerQuestion, write } from "../package/mods/agent-paddock/core/board.js";
+import { shellPath } from "../agent-paddock/mods/agent-paddock/core/shell.js";
+import { unlink, link, emptyBoard, parse, handoff, add, markCriterion, ask, answerQuestion, write } from "../agent-paddock/mods/agent-paddock/core/board.js";
 
-const boardCommand = fileURLToPath(new URL("../package/mods/agent-paddock/tools/board.mjs", import.meta.url));
+const boardCommand = fileURLToPath(new URL("../agent-paddock/mods/agent-paddock/tools/board.mjs", import.meta.url));
 const runScript = promisify(execFile);
 
 // Each test uses temporary project and home directories.

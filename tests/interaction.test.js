@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { linkError, shouldClear, formProject, closedItems, taskRequest, requestJob, Drafts } from "../package/mods/agent-paddock/core/interaction.js";
+import { linkError, shouldClear, formProject, closedItems, taskRequest, requestJob, Drafts } from "../agent-paddock/mods/agent-paddock/core/interaction.js";
 
 test("Reply drafts are keyed by question identity", () => {
   const drafts = new Drafts();

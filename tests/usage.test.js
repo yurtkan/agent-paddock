@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { completedTaskDays } from "../package/mods/agent-paddock/core/usage.js";
+import { completedTaskDays } from "../agent-paddock/mods/agent-paddock/core/usage.js";
 
 const dateValue = (day, hours = 0) => +new Date(2026, 2, day, hours);
 const task = (completedAt, tool, extra = {}) => ({

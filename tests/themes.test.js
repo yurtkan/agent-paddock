@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { backgroundWarning, glassBackground, previousSignature, labelBackground, imageExtension, cardBackground, SCENERY_BRIGHTEST, contrast, rootAlpha, palette, parseSelection, isSelectionValid, themeOverridden, THEMES, themeLayout, themeSignature, themeColors, DEFAULT_SELECTION, ACCENTS, SURFACES } from "../package/mods/agent-paddock/core/themes.js";
-import { selectionCache, themeWriter } from "../package/mods/agent-paddock/core/theme-writer.js";
+import { backgroundWarning, glassBackground, previousSignature, labelBackground, imageExtension, cardBackground, SCENERY_BRIGHTEST, contrast, rootAlpha, palette, parseSelection, isSelectionValid, themeOverridden, THEMES, themeLayout, themeSignature, themeColors, DEFAULT_SELECTION, ACCENTS, SURFACES } from "../agent-paddock/mods/agent-paddock/core/themes.js";
+import { selectionCache, themeWriter } from "../agent-paddock/mods/agent-paddock/core/theme-writer.js";
 
-const packageData = JSON.parse(readFileSync(new URL("../package/layouts/agent-paddock.json", import.meta.url), "utf8"));
+const packageData = JSON.parse(readFileSync(new URL("../agent-paddock/layouts/agent-paddock.json", import.meta.url), "utf8"));
 const find = (d, id) => (d.id === id ? d : (d.children ?? []).map((c) => find(c, id)).find(Boolean));
 
 test("The default theme matches the packaged layout and restores it from every theme", () => {

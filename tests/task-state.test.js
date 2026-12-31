@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { splitAgent, awaitingApproval, terminalCandidates, terminalDecision } from "../package/mods/agent-paddock/core/task-state.js";
-import { emptyBoard, add, ask, move } from "../package/mods/agent-paddock/core/board.js";
+import { splitAgent, awaitingApproval, terminalCandidates, terminalDecision } from "../agent-paddock/mods/agent-paddock/core/task-state.js";
+import { emptyBoard, add, ask, move } from "../agent-paddock/mods/agent-paddock/core/board.js";
 
 const inReview = () => move(move(add(emptyBoard(), { name: "Work", writer: { tool: "claude", model: "default" } }, 1),
   1, "in-progress", 2), 1, "review", 3);

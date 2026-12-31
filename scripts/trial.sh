@@ -7,8 +7,8 @@ export HERDR_APP_HOME="$ROOT/.trial" HC_SESSION=agent-paddock-trial HERDR_TELEME
 unset HC_TERMINAL_ID
 sync() {
   mkdir -p "$HERDR_APP_HOME/mods" "$HERDR_APP_HOME/layouts"
-  for m in "$ROOT"/package/mods/*/; do rsync -a --delete "$m" "$HERDR_APP_HOME/mods/$(basename "$m")/"; done
-  rsync -a "$ROOT"/package/layouts/ "$HERDR_APP_HOME/layouts/"
+  for m in "$ROOT"/agent-paddock/mods/*/; do rsync -a --delete "$m" "$HERDR_APP_HOME/mods/$(basename "$m")/"; done
+  rsync -a "$ROOT"/agent-paddock/layouts/ "$HERDR_APP_HOME/layouts/"
 }
 action="$1"; [ $# -gt 0 ] && shift
 case "$action" in

@@ -27,8 +27,8 @@ registerHooks({
     ? { url: modules[name], shortCircuit: true } : next(name, context)),
 });
 
-const { openMachineMenu, selectMachine } = await import("../package/mods/agent-paddock/shared/settings.js");
-const { default: NewProject } = await import("../package/mods/agent-paddock/screens/new-project.js");
+const { openMachineMenu, selectMachine } = await import("../agent-paddock/mods/agent-paddock/shared/settings.js");
+const { default: NewProject } = await import("../agent-paddock/mods/agent-paddock/screens/new-project.js");
 
 test("The machine menu omits temporary entries and opens above the button at the current zoom", async (t) => {
   const previousWindow = globalThis.window;

@@ -1,5 +1,6 @@
 # Local trial Herdr, work notes and agent settings
 .trial/
+.deneme/
 .is/
 .claude/settings.local.json
 

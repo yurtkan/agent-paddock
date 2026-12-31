@@ -26,8 +26,8 @@ registerHooks({
 });
 
 const { default: Watcher, terminalBody, selectRemoteAgents, remoteTerminalScope } =
-  await import("../package/mods/agent-paddock/screens/watcher.js");
-const { default: Tabs } = await import("../package/mods/agent-paddock/screens/tabs.js");
+  await import("../agent-paddock/mods/agent-paddock/screens/watcher.js");
+const { default: Tabs } = await import("../agent-paddock/mods/agent-paddock/screens/tabs.js");
 
 const local = { id: "s1", machine: null, active: false, folder: "/project", tabs: [{ id: "local-tab", active: true }] };
 const otherLocal = { id: "s2", machine: null, active: false, folder: "/project", tabs: [{ id: "other-local", active: true }] };

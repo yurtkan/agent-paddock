@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { inList, moveHighlight } from "../package/mods/agent-paddock/core/selection.js";
+import { inList, moveHighlight } from "../agent-paddock/mods/agent-paddock/core/selection.js";
 
 const list = [["a", "A"], ["b", "B"], ["c", "C"]];
 

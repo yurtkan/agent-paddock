@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { parseAgy, parseClaude, parseCodex, weeklyPoints, addQuotaHistory, forecast } from "../package/mods/agent-paddock/core/quota.js";
+import { parseAgy, parseClaude, parseCodex, weeklyPoints, addQuotaHistory, forecast } from "../agent-paddock/mods/agent-paddock/core/quota.js";
 
 const now = Date.parse("2026-12-22T01:30:53.494Z");
 const hours = 60 * 60 * 1000;
@@ -58,7 +58,7 @@ test("An expired read lock prevents stale quota data from overwriting a newer re
     localStorage: { getItem: () => null, setItem: () => {} },
   };
   t.after(() => { delete globalThis[mock]; });
-  const path = new URL("../package/mods/agent-paddock/shared/quota-data.js", import.meta.url);
+  const path = new URL("../agent-paddock/mods/agent-paddock/shared/quota-data.js", import.meta.url);
   const core = new URL("../core/quota.js", path).href;
   const source = readFileSync(path, "utf8")
     .replace(/import .* from "(herdr|\.\/project\.js|\.\/quota\.js)";\n/g, "")
@@ -112,7 +112,7 @@ function temporaryHome(t) {
 }
 
 function scriptPath(script) {
-  return fileURLToPath(new URL("../package/mods/agent-paddock/tools/" + script, import.meta.url));
+  return fileURLToPath(new URL("../agent-paddock/mods/agent-paddock/tools/" + script, import.meta.url));
 }
 
 function env(home) {
@@ -312,7 +312,7 @@ test("Quota lookup gives the login shell 15 seconds, the script 20 and caches No
     },
   };
   t.after(() => { delete globalThis[mock]; });
-  const path = new URL("../package/mods/agent-paddock/shared/quota.js", import.meta.url);
+  const path = new URL("../agent-paddock/mods/agent-paddock/shared/quota.js", import.meta.url);
   const source = readFileSync(path, "utf8")
     .replace("\"../core/language.js\"", JSON.stringify(new URL("../core/language.js", path).href))
     .replace(

@@ -5,10 +5,10 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { search, notificationHidden, notificationPlacement, lastSelection, questionIdentity } from "../package/mods/agent-paddock/core/speed.js";
-import { agentArgv, parseSettings, taskDefaults } from "../package/mods/agent-paddock/core/settings.js";
-import { resumeRoles, sessionRecord, sessionArgv, boardState, resumeArgv } from "../package/mods/agent-paddock/core/resume.js";
-import { mergeKeys } from "../package/mods/agent-paddock/core/keys.js";
+import { search, notificationHidden, notificationPlacement, lastSelection, questionIdentity } from "../agent-paddock/mods/agent-paddock/core/speed.js";
+import { agentArgv, parseSettings, taskDefaults } from "../agent-paddock/mods/agent-paddock/core/settings.js";
+import { resumeRoles, sessionRecord, sessionArgv, boardState, resumeArgv } from "../agent-paddock/mods/agent-paddock/core/resume.js";
+import { mergeKeys } from "../agent-paddock/mods/agent-paddock/core/keys.js";
 
 const UUID = "6743832a-88e1-4094-9178-b968ac2d52c9";
 
@@ -116,7 +116,7 @@ test("Package shortcuts preserve global and terminal bindings", () => {
   assert.equal(skipped.length, 2);
 });
 
-const board = fileURLToPath(new URL("../package/mods/agent-paddock/tools/board.mjs", import.meta.url));
+const board = fileURLToPath(new URL("../agent-paddock/mods/agent-paddock/tools/board.mjs", import.meta.url));
 test("Settings writes check the prior text and preserve corrupt files and symlinks", (t) => {
   const path = mkdtempSync(join(tmpdir(), "agent-paddock-p7-"));
   t.after(() => rmSync(path, { recursive: true, force: true }));

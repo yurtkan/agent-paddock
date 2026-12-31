@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { elapsedPercent, forecast } from "../package/mods/agent-paddock/core/quota.js";
-import { usageResetText, measurementAge, measurementTime, quotaState, limitReached, duration, timeAgo, forecastText, resetText } from "../package/mods/agent-paddock/core/duration.js";
+import { elapsedPercent, forecast } from "../agent-paddock/mods/agent-paddock/core/quota.js";
+import { usageResetText, measurementAge, measurementTime, quotaState, limitReached, duration, timeAgo, forecastText, resetText } from "../agent-paddock/mods/agent-paddock/core/duration.js";
 
 const minutes = 60_000;
 const now = Date.UTC(2026, 11, 22);

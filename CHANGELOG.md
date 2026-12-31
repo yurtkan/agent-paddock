@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Release the project under the MIT open source license.
+- Move the layout package to `agent-paddock/` with a gallery recipe and preview.
+- Update the installer, development scripts and tests for the example folder.
+
 ## 0.1.0
 
 First version.

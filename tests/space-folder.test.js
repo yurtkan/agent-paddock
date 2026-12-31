@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { spaceFolder } from "../package/mods/agent-paddock/core/space-folder.js";
+import { spaceFolder } from "../agent-paddock/mods/agent-paddock/core/space-folder.js";
 
 test("Use the deepest candidate without treating home as the project root", () => {
   const home = "/home";
@@ -33,8 +33,8 @@ registerHooks({
   },
 });
 
-const { default: Watcher } = await import("../package/mods/agent-paddock/screens/watcher.js");
-const { currentSpaces, localSpaces, findProject } = await import("../package/mods/agent-paddock/shared/project.js");
+const { default: Watcher } = await import("../agent-paddock/mods/agent-paddock/screens/watcher.js");
+const { currentSpaces, localSpaces, findProject } = await import("../agent-paddock/mods/agent-paddock/shared/project.js");
 
 test("Adopt the discovered Git root and ignore brief folder visits", async (t) => {
   let now = 0;

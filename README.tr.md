@@ -29,7 +29,7 @@ Agent Paddock, tam olarak bunun için, tamamen kendi iş akışıma göre geliş
 4. **Denetim.** Yazan kartı Denetim'e taşır, işi farklı bir ajan denetler.
 5. **Onay.** Denetim geçince denetleyen onayımı ister. Onaylar ya da geri gönderirim.
 
-Ajanlar kartlarını küçük bir komutla ([`board.mjs`](package/mods/agent-paddock/tools/board.mjs)) kendileri taşır. Ben de sürükleyebilirim.
+Ajanlar kartlarını küçük bir komutla ([`board.mjs`](agent-paddock/mods/agent-paddock/tools/board.mjs)) kendileri taşır. Ben de sürükleyebilirim.
 
 ## Ekranlar
 
@@ -75,6 +75,14 @@ Depoyu indirin ya da klonlayın, klasöründe bir terminal açıp çalıştırı
 
 Düzen görünmezse Herdr'da `Cmd+Shift+L` (macOS) ya da `Ctrl+Shift+L` ile Agent Paddock'u seçin. Yalnız size ait ya da sizin değiştirdiğiniz dosyalar yedeklenir; yedekler Herdr ayar klasöründeki `.agent-paddock-backups/` içindedir. Değişen dosyaların tam listesi [İngilizce README'de](README.md#what-gets-changed).
 
+## Herdr galerisi
+
+[Agent Paddock tarifi](agent-paddock/RECIPE.md), arayüzü, nasıl yeniden oluşturulacağını ve varsayımlarını açıklar. `agent-paddock/` klasörü, [Herdr örneklerindeki](https://github.com/herdrdev/herdr-layout-examples) gibi `RECIPE.md`, `preview.png`, `layouts/` ve `mods/` içerir.
+
+Kurucu kısayolları birleştirir ve isteğe bağlı Claude kullanımını ayarlar. Elle kurulum için örneğin `layouts/` ve `mods/` klasörlerini Herdr ayar klasörüne kopyalayın; `mods/agent-paddock/keys.json` içindeki kısayolları kendi `keys.json` dosyanızla birleştirin.
+
+Herkese açık deponun `herdr-layout` GitHub konusu, [Herdr galerisinde](https://herdr.dev/gallery/) keşfedilmesini sağlar. Galerinin yenilenmesini Herdr yönetir; konu eklenince anında listelenmesi garanti değildir.
+
 ## Kullanım verisi
 
 Claude Code verisi durum satırından, Codex verisi yerel oturum kayıtlarından, Antigravity verisi `agy usage --json` çıktısından okunur. Oranlar ve geçmiş bilgisayarınızda kalır; Agent Paddock'un kendi kodunda ağ isteği yoktur. `agy`, Git, Herdr ve ajanlarınız kendi ağ davranışı olan ayrı programlardır.
@@ -89,10 +97,6 @@ Arayüz varsayılan olarak İngilizcedir; Türkçe için Paddock settings → Ge
 
 ## Lisans
 
-[PolyForm Noncommercial 1.0.0](LICENSE). Kaynağı görülebilir, ama açık kaynak lisansı değildir:
+[MIT](LICENSE). Ticari amaçlar dahil kullanabilir, değiştirebilir, fork edebilir, paylaşabilir ve satabilirsiniz. Yazılımın kopyalarında veya önemli bölümlerinde telif ve lisans bildirimini koruyun.
 
-- Ticari olmayan amaçlarla kullanabilir, değiştirebilir, fork edebilir ve paylaşabilirsin.
-- Değiştirmiş olsan da olmasan da paylaşırken lisansı ve bu depoyu kaynak gösteren `Required Notice` satırını eklemelisin.
-- Satmak ve ticari amaçla kullanmak yasaktır.
-
-Bu bir özettir, geçerli olan [LICENSE](LICENSE) dosyasıdır. Üçüncü taraf malzemeler [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında.
+Üçüncü taraf malzemeler kendi lisanslarını korur; ayrıntılar [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında.

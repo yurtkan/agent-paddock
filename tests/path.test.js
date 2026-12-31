@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizePathKey, isAbsolutePath } from "../package/mods/agent-paddock/core/path.js";
+import { normalizePathKey, isAbsolutePath } from "../agent-paddock/mods/agent-paddock/core/path.js";
 
 const same = (a, b, p) => assert.equal(normalizePathKey(a, p), normalizePathKey(b, p));
 const different = (a, b, p) => assert.notEqual(normalizePathKey(a, p), normalizePathKey(b, p));

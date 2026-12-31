@@ -3,10 +3,10 @@
 // Draw the sprites without fractional sampling on Retina and 1× displays.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { drawSharedRoom, officeBoard, officePlanter } from "../package/mods/agent-paddock/core/office-plan.js";
+import { drawSharedRoom, officeBoard, officePlanter } from "../agent-paddock/mods/agent-paddock/core/office-plan.js";
 
 const LAYERS = [2, 2.5, 3, 3.5, 4];
-const ROOT = new URL("../package/mods/agent-paddock/", import.meta.url);
+const ROOT = new URL("../agent-paddock/mods/agent-paddock/", import.meta.url);
 const OUTPUT = new URL("screens/office/", ROOT);
 
 // Read tool colors from the shared theme.

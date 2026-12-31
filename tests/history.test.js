@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { History, inOrder } from "../package/mods/agent-paddock/core/history.js";
+import { History, inOrder } from "../agent-paddock/mods/agent-paddock/core/history.js";
 
 test("Record writes in arrival order per project and continue after a failure", async () => {
   const pastEntries = new History();

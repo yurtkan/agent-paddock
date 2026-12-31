@@ -8,7 +8,7 @@ No dependencies. The app and installer run on Node.js 20 or later; the tests nee
 
 File names, identifiers, comments, test names and commit messages are in English. Turkish appears only in the Turkish dictionary (`*-tr.js`), its tests and `README.tr.md`. Issues and pull requests are welcome in English or Turkish.
 
-| Folder in `package/mods/agent-paddock/` | Contents |
+| Folder in `agent-paddock/mods/agent-paddock/` | Contents |
 | --- | --- |
 | `screens/` | Screens and dialogs |
 | `shared/` | Shared interface parts and data access |
